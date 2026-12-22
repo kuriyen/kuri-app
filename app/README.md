@@ -109,6 +109,13 @@ includes app `pub-library`, it reads the home's library; elsewhere it shows a
 sample, and says why. It is a package,
 [`kuri_library`](../packages/kuri_library/README.md).
 
+## Chat
+
+**Chat** is talk between the home's people and their agents. Where the page's
+pairing includes app `chat`, and is for a person of the home, it speaks to the
+home's [kuri-dot](https://github.com/kuriyen/kuri-dot); elsewhere it says what
+is missing. It is a package, [`kuri_chat`](../packages/kuri_chat/README.md).
+
 ## Build
 
 ```sh

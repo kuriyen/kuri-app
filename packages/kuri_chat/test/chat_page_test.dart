@@ -1,0 +1,676 @@
+// Chat as a person has it before them: what they see, press and type, in a
+// home whose chat is made up.
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_chat/kuri_chat.dart';
+import 'package:kuri_chat/src/parts.dart';
+import 'package:kuri_shell/kuri_shell.dart';
+import 'package:kuri_shell/testing.dart';
+import 'package:wabisabi/theme/wab_theme.dart';
+
+import 'fake_chat.dart';
+
+const offline = BackendError('unreachable', offline: true);
+
+class Page {
+  Page(this.tester, this.home, this.host);
+
+  final WidgetTester tester;
+  final FakeChat home;
+  final FakeHost host;
+  late final Running app;
+
+  FakeChatBackend get ana => home.at('ana');
+
+  Finder get field => find.byType(TextField).last;
+
+  Future<void> write(String text) async {
+    await tester.enterText(field, text);
+    await tester.pump();
+  }
+
+  Future<void> press(LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(Object what) async {
+    await tester.tap(switch (what) {
+      final Finder finder => finder,
+      final String words => find.text(words),
+      _ => throw ArgumentError(what),
+    });
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the menu of the message that says [text], and chooses [what].
+  Future<void> choose(String text, String what) async {
+    await tester.longPress(message(text).last);
+    await tester.pumpAndSettle();
+    await tap(
+      find.byTooltip(what).evaluate().isEmpty ? what : find.byTooltip(what),
+    );
+  }
+}
+
+const wide = Size(1100, 800);
+const narrow = Size(400, 800);
+
+Future<Page> open(
+  WidgetTester tester, {
+  Size size = wide,
+  String place = '',
+  Locale locale = const Locale('en'),
+  TargetPlatform platform = TargetPlatform.linux,
+  void Function(FakeChat home)? before,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final home = FakeChat();
+  before?.call(home);
+  final page = Page(tester, home, FakeHost(place: place));
+  page.app = chatApp.start(
+    Shell(who: FakeHousehold('ana'), backend: page.ana, host: page.host),
+  );
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: WabTheme.materialTheme(
+        lightTheme: true,
+      ).copyWith(platform: platform),
+      locale: locale,
+      supportedLocales: const [Locale('en'), Locale('zh')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(body: Builder(builder: page.app.page)),
+    ),
+  );
+  await tester.pumpAndSettle();
+  addTearDown(() => running = null);
+  running = page.app;
+  return page;
+}
+
+/// What the test began.
+Running? running;
+
+/// A test of the page, which goes before the app is stopped, as in a shell.
+///
+/// Nobody has it read out, unless [semantics] says so: the focus goes where a
+/// person writes on then, and stays where it was otherwise.
+void shows(
+  String what,
+  Future<void> Function(WidgetTester tester) body, {
+  bool semantics = false,
+}) => testWidgets(what, semanticsEnabled: semantics, (tester) async {
+  await body(tester);
+  await tester.pumpWidget(const SizedBox());
+  running?.stop();
+});
+
+Finder message(String text) => find.descendant(
+  of: find.byType(Said),
+  matching: find.textContaining(text, findRichText: true),
+);
+
+void main() {
+  late String direct;
+  late String trip;
+
+  /// Ana speaks with Bo, and with Bo, Cy and her agent in a group.
+  void household(FakeChat home) {
+    trip = home.group('Trip', ['bo', 'ana', 'cy', 'ana.helper']);
+    home.say(trip, 'cy', 'where to?');
+    direct = home.direct('ana', 'bo');
+    home.say(direct, 'bo', 'hello');
+  }
+
+  group('the page', () {
+    shows('has the list beside the conversation where there is room', (
+      tester,
+    ) async {
+      final page = await open(tester, before: household);
+      expect(find.text('Nothing open'), findsOneWidget);
+      expect(find.text('Cy: where to?'), findsOneWidget);
+      await page.tap('Bo');
+      expect(page.host.place.value, 'c/$direct');
+      expect(message('hello'), findsOneWidget);
+      expect(find.text('Trip'), findsOneWidget, reason: 'the list is there');
+      await page.tap('Trip');
+      expect(message('where to?'), findsOneWidget);
+      expect(find.text('4 people'), findsOneWidget);
+    });
+
+    shows('has one at a time where there is not, and a way back', (
+      tester,
+    ) async {
+      final page = await open(tester, size: narrow, before: household);
+      await page.tap('Bo');
+      expect(message('hello'), findsOneWidget);
+      expect(find.text('Trip'), findsNothing);
+      await page.tap(find.byTooltip('Back'));
+      expect(page.host.place.value, '');
+      expect(find.text('Trip'), findsOneWidget);
+    });
+
+    shows('leads back to the list from a place come to from outside', (
+      tester,
+    ) async {
+      late String id;
+      final page = await open(
+        tester,
+        size: narrow,
+        before: (home) {
+          household(home);
+          id = direct;
+        },
+      );
+      page.host.go('c/$id', replace: true);
+      await tester.pumpAndSettle();
+      await page.tap(find.byTooltip('Back'));
+      expect(page.host.place.value, '');
+    });
+
+    shows('says so where there is no such conversation', (tester) async {
+      final page = await open(tester, place: 'c/none', before: household);
+      expect(find.text('Not here'), findsOneWidget);
+      page.host.go('with/%');
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing open'), findsOneWidget);
+    });
+
+    shows('finds one that is not in the list yet', (tester) async {
+      late String old;
+      await open(
+        tester,
+        place: 'c/group_1',
+        before: (home) {
+          home.perPage = 1;
+          old = home.group('Old', ['ana', 'bo']);
+          household(home);
+        },
+      );
+      expect(old, 'group_1');
+      expect(find.text('Nothing said yet'), findsOneWidget);
+    });
+
+    shows('is in the language of the app', (tester) async {
+      final page = await open(
+        tester,
+        locale: const Locale('zh'),
+        before: household,
+      );
+      expect(find.text('聊天'), findsOneWidget);
+      await page.tap('Trip');
+      expect(find.text('Ana 的助手'), findsNothing);
+      await page.tap(find.byTooltip('这里有谁'));
+      expect(find.text('Ana 的助手'), findsOneWidget);
+      expect(find.text('群主'), findsOneWidget);
+    });
+
+    shows('says why there is nothing, and asks again', (tester) async {
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          home.at('ana').fails['chat.list'] = const BackendError('not_member');
+        },
+      );
+      expect(find.textContaining('isn\'t paired'), findsOneWidget);
+      page.ana.fails['chat.list'] = const BackendError('denied');
+      await page.tap('Try again');
+      expect(find.textContaining('does not include chat'), findsOneWidget);
+      page.ana.fails.clear();
+      await page.tap('Try again');
+      expect(find.text('Trip'), findsOneWidget);
+
+      page.ana.end('too_many_streams');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('too many places'), findsOneWidget);
+      expect(find.text('Trip'), findsOneWidget);
+      await page.tap('Go on here');
+      expect(page.ana.following, 1);
+      expect(find.textContaining('too many places'), findsNothing);
+    });
+  });
+
+  group('writing', () {
+    shows('sends with Enter, and begins a line with Shift and Enter', (
+      tester,
+    ) async {
+      final page = await open(tester, before: household);
+      await page.tap('Bo');
+      await page.write('one');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await page.press(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(page.ana.count('chat.say'), 0);
+      await page.press(LogicalKeyboardKey.enter);
+      expect(page.ana.count('chat.say'), 1);
+      expect(message('one'), findsOneWidget);
+      expect(tester.widget<TextField>(page.field).controller!.text, '');
+      await page.write('   ');
+      await page.press(LogicalKeyboardKey.enter);
+      expect(page.ana.count('chat.say'), 1, reason: 'nothing to say');
+    });
+
+    for (final aloud in [false, true]) {
+      shows(
+        aloud
+            ? 'leaves the focus on the button for who has the page read out'
+            : 'goes on after the button that sends',
+        semantics: aloud,
+        (tester) async {
+          final page = await open(tester, before: household);
+          bool writes() =>
+              tester.widget<TextField>(page.field).focusNode!.hasFocus;
+          await page.tap('Bo');
+          expect(writes(), !aloud);
+          await page.write('one');
+          FocusManager.instance.primaryFocus?.unfocus();
+          await page.tap(find.byTooltip('Send'));
+          expect(page.ana.count('chat.say'), 1);
+          expect(writes(), !aloud);
+        },
+      );
+    }
+
+    shows('leaves Enter to the input method that puts a word together', (
+      tester,
+    ) async {
+      final page = await open(tester, before: household);
+      await page.tap('Bo');
+      await tester.showKeyboard(page.field);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'ni hao',
+          selection: TextSelection.collapsed(offset: 6),
+          composing: TextRange(start: 0, end: 6),
+        ),
+      );
+      await tester.pump();
+      await page.press(LogicalKeyboardKey.enter);
+      expect(page.ana.count('chat.say'), 0);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '你好',
+          selection: TextSelection.collapsed(offset: 2),
+        ),
+      );
+      await tester.pump();
+      await page.press(LogicalKeyboardKey.enter);
+      expect(message('你好'), findsOneWidget);
+    });
+
+    shows('does not call up the keyboard on a phone by itself', (tester) async {
+      final page = await open(
+        tester,
+        size: narrow,
+        platform: TargetPlatform.iOS,
+        before: household,
+      );
+      await page.tap('Bo');
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    shows('has Enter begin a line on a phone, where a button sends', (
+      tester,
+    ) async {
+      final page = await open(
+        tester,
+        size: narrow,
+        platform: TargetPlatform.android,
+        before: household,
+      );
+      await page.tap('Bo');
+      await page.write('one');
+      await page.press(LogicalKeyboardKey.enter);
+      expect(page.ana.count('chat.say'), 0);
+      await page.tap(find.byTooltip('Send'));
+      expect(page.ana.count('chat.say'), 1);
+    });
+
+    shows('calls the one picked, and nobody by letters alone', (tester) async {
+      final page = await open(tester, before: household);
+      await page.tap('Trip');
+      await page.write('@');
+      expect(find.byType(Card), findsOneWidget);
+      expect(find.text('everyone'), findsOneWidget);
+      expect(find.widgetWithText(Card, 'Ana'), findsNothing);
+      await page.press(LogicalKeyboardKey.arrowDown);
+      await page.press(LogicalKeyboardKey.enter);
+      expect(tester.widget<TextField>(page.field).controller!.text, '@Cy ');
+      expect(find.byType(Card), findsNothing);
+      await page.write('@Cy and @Bo');
+      await page.press(LogicalKeyboardKey.escape);
+      await page.press(LogicalKeyboardKey.enter);
+      expect(page.ana.last('chat.say')['blocks'], [
+        {'type': 'mention', 'dot': 'cy'},
+        {'type': 'text', 'text': ' and @Bo'},
+      ]);
+    });
+
+    shows('keeps what was not sent, and the list says so', (tester) async {
+      final page = await open(tester, before: household);
+      await page.tap('Bo');
+      await page.write('half a');
+      await page.tap('Trip');
+      expect(find.text('Not sent: half a'), findsOneWidget);
+      expect(tester.widget<TextField>(page.field).controller!.text, '');
+      await page.tap('Bo');
+      expect(tester.widget<TextField>(page.field).controller!.text, 'half a');
+      await tester.pump(const Duration(seconds: 1));
+      expect(page.host.store.keys, ['draft/$direct']);
+    });
+
+    shows('says that something is too long, and keeps it', (tester) async {
+      final page = await open(tester, before: household);
+      await page.tap('Bo');
+      final long = '長' * 40000;
+      await page.write(long);
+      await page.press(LogicalKeyboardKey.enter);
+      expect(find.text('That is too long for one message.'), findsOneWidget);
+      expect(page.ana.count('chat.say'), 0);
+      expect(tester.widget<TextField>(page.field).controller!.text, long);
+    });
+
+    shows('shows what the home would not have, to send or discard', (
+      tester,
+    ) async {
+      final page = await open(tester, before: household);
+      await page.tap('Bo');
+      page.ana.fails['chat.say'] = const BackendError('bad_content');
+      await page.write('no');
+      await page.press(LogicalKeyboardKey.enter);
+      await page.write('way');
+      await page.press(LogicalKeyboardKey.enter);
+      expect(find.textContaining('Not sent. Chat does not'), findsNWidgets(2));
+      expect(page.app.loses, isTrue);
+      page.ana.fails.clear();
+      // The newest is the first in the tree.
+      await page.tap(find.text('Try again').last);
+      expect(page.ana.last('chat.say')['blocks'], [
+        {'type': 'text', 'text': 'no'},
+      ]);
+      await page.tap('Discard');
+      expect(find.textContaining('Not sent.'), findsNothing);
+      expect(page.app.loses, isFalse);
+    });
+  });
+
+  group('messages', () {
+    shows('are read when they are before the person\'s eyes', (tester) async {
+      final page = await open(tester, before: household);
+      expect(page.host.count, 2);
+      page.host.seen.value = false;
+      page.host.go('c/$direct');
+      await tester.pumpAndSettle();
+      expect(page.ana.count('chat.read'), 0, reason: 'they look elsewhere');
+      page.host.seen.value = true;
+      await tester.pumpAndSettle();
+      expect(page.ana.count('chat.read'), 1);
+      expect(page.host.count, 1);
+      expect(find.text('New'), findsOneWidget, reason: 'where they begin');
+    });
+
+    shows('wait below while the person reads further up', (tester) async {
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          for (var i = 0; i < 60; i++) {
+            home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      await page.tap('Bo');
+      expect(message('line 59'), findsOneWidget);
+      final list = find.byType(ListView).last;
+      await tester.drag(list, const Offset(0, 500));
+      await tester.pumpAndSettle();
+      final some = message('line 45');
+      final at = tester.getTopLeft(some);
+      final read = page.ana.count('chat.read');
+      page.home
+        ..say(direct, 'bo', 'more')
+        ..say(direct, 'bo', 'and more');
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(some), at, reason: 'nothing moved');
+      expect(page.ana.count('chat.read'), read);
+      await page.tap('2 new messages');
+      expect(message('and more'), findsOneWidget);
+      expect(page.ana.count('chat.read'), read + 1);
+      expect(page.host.count, 1);
+      expect(find.byType(ActionChip), findsNothing);
+    });
+
+    shows('come from further back as the person goes there', (tester) async {
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          home.perPage = 10;
+          for (var i = 0; i < 30; i++) {
+            home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      await page.tap('Bo');
+      final list = find.byType(ListView).last;
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(list, const Offset(0, 1500));
+        await tester.pumpAndSettle();
+      }
+      expect(message('hello'), findsOneWidget);
+      expect(find.text('This is where it begins.'), findsOneWidget);
+    });
+
+    shows('are answered, reacted to, changed and taken back', (tester) async {
+      final page = await open(tester, before: household);
+      await page.tap('Bo');
+      await page.choose('hello', 'Answer');
+      expect(find.text('Answering Bo'), findsOneWidget);
+      await page.write('hi');
+      await page.press(LogicalKeyboardKey.enter);
+      expect(page.ana.last('chat.say')['reply_to'], isNotNull);
+      expect(find.text('Bo: hello'), findsOneWidget);
+      expect(find.text('Answering Bo'), findsNothing);
+
+      await page.choose('hello', 'React with 🎉');
+      expect(find.text('🎉 1'), findsOneWidget);
+      await page.tap('🎉 1');
+      expect(find.text('🎉 1'), findsNothing);
+
+      await tester.longPress(message('hello').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Change'), findsNothing, reason: 'it is Bo\'s');
+      expect(find.text('Take back'), findsNothing);
+      await page.tap('Copy');
+
+      await page.write('a draft');
+      await page.choose('hi', 'Change');
+      final field = tester.widget<TextField>(page.field).controller!;
+      expect(field.text, 'hi');
+      await page.write('hi there');
+      page.ana.fails['chat.edit'] = offline;
+      await page.press(LogicalKeyboardKey.enter);
+      expect(find.text('Chat can\'t be reached right now.'), findsOneWidget);
+      expect(field.text, 'hi there', reason: 'nothing is lost');
+      page.ana.fails.clear();
+      await page.press(LogicalKeyboardKey.enter);
+      expect(message('hi there  changed'), findsOneWidget);
+      expect(field.text, 'a draft', reason: 'as it was before');
+
+      await page.choose('hi there', 'Take back');
+      expect(find.text('Took this message back.'), findsOneWidget);
+    });
+
+    shows('open links by the shell, and say where they lead', (tester) async {
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          home.say(
+            direct,
+            'bo',
+            '',
+            blocks: [
+              {
+                'type': 'link',
+                'url': 'https://example.org/a',
+                'text': 'https://bank.example',
+              },
+              {'type': 'link', 'url': 'javascript:alert(1)', 'text': 'press'},
+              {'type': 'hologram', 'of': 'a cat'},
+            ],
+          );
+        },
+      );
+      await page.tap('Bo');
+      final said = message('bank.example');
+      final text = tester.widget<RichText>(said).text;
+      expect(
+        text.toPlainText(),
+        'https://bank.example (example.org)press'
+        '[something this version cannot show]',
+      );
+      await tester.tapOnText(
+        find.textRange.ofSubstring(
+          'bank.example',
+          descendentOf: find.byType(Said),
+        ),
+      );
+      expect(page.host.links, [Uri.parse('https://example.org/a')]);
+      final spans = <String>[];
+      text.visitChildren((span) {
+        if (span case TextSpan(recognizer: _?, text: final said?)) {
+          spans.add(said);
+        }
+        return true;
+      });
+      expect(spans, ['https://bank.example']);
+    });
+
+    shows('can be reached by the keys alone', (tester) async {
+      final page = await open(tester, before: household);
+      await page.tap('Bo');
+      final more = find.byTooltip('More');
+      final node = Focus.of(
+        tester.element(
+          find.descendant(of: more, matching: find.byIcon(Icons.more_horiz)),
+        ),
+      );
+      node.requestFocus();
+      await tester.pumpAndSettle();
+      await page.press(LogicalKeyboardKey.enter);
+      expect(find.text('Answer'), findsOneWidget);
+    });
+  });
+
+  group('people', () {
+    shows('one is talked to, several are a group', (tester) async {
+      final page = await open(tester);
+      expect(find.text('No conversations yet'), findsOneWidget);
+      await page.tap(find.byTooltip('New conversation'));
+      expect(find.text('Ana\'s agent'), findsOneWidget);
+      await page.tap('Cy');
+      await page.tap('Talk');
+      expect(page.host.place.value, 'c/direct_ana_cy');
+
+      await page.tap(find.byTooltip('New conversation'));
+      await page.tap('Bo');
+      await page.tap(find.widgetWithText(CheckboxListTile, 'Cy'));
+      final make = find.widgetWithText(FilledButton, 'Make a group');
+      expect(tester.widget<FilledButton>(make).enabled, isFalse);
+      await page.write('Garden');
+      await page.tap(make);
+      expect(page.home.conversations.values.last.name, 'Garden');
+      expect(find.text('3 people'), findsOneWidget);
+    });
+
+    shows('are found by name', (tester) async {
+      final page = await open(tester);
+      await page.tap(find.byTooltip('New conversation'));
+      await page.write('help');
+      await tester.pumpAndSettle();
+      expect(find.text('Helper'), findsOneWidget);
+      expect(find.text('Bo'), findsNothing);
+      await page.write('zed');
+      await tester.pumpAndSettle();
+      expect(find.text('Nobody by that name.'), findsOneWidget);
+    });
+
+    shows('are begun with by the first word, not by the place', (tester) async {
+      final page = await open(tester, place: 'with/cy');
+      expect(page.home.conversations, isEmpty);
+      page.ana.fails['chat.direct'] = offline;
+      await page.write('hey');
+      await page.press(LogicalKeyboardKey.enter);
+      expect(find.text('Chat can\'t be reached right now.'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(page.field).controller!.text,
+        'hey',
+        reason: 'what was written is there again',
+      );
+      page.ana.fails.clear();
+      await page.press(LogicalKeyboardKey.enter);
+      expect(message('hey'), findsOneWidget);
+      expect(page.host.store, isEmpty);
+      expect(tester.widget<TextField>(page.field).focusNode!.hasFocus, isTrue);
+      expect(find.byType(ListTile), findsOneWidget);
+      expect(tester.widget<ListTile>(find.byType(ListTile)).selected, isTrue);
+    });
+
+    shows('join a group, and leave it', (tester) async {
+      final page = await open(
+        tester,
+        before: (home) => trip = home.group('Trip', ['ana', 'bo']),
+      );
+      await page.tap('Trip');
+      await page.tap(find.byTooltip('Who is here'));
+      await page.tap('Add people');
+      expect(find.widgetWithText(CheckboxListTile, 'Bo'), findsNothing);
+      await page.tap('Cy');
+      await page.tap(find.widgetWithText(FilledButton, 'Add people'));
+      expect(page.home.conversations[trip]!.members, {'ana', 'bo', 'cy'});
+      await page.tap(find.byTooltip('Take Bo out'));
+      expect(page.home.conversations[trip]!.members, {'ana', 'cy'});
+      await page.tap('Leave');
+      await page.tap(find.widgetWithText(FilledButton, 'Leave'));
+      expect(page.home.conversations[trip]!.members, {'cy'});
+      expect(find.text('No conversations yet'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    shows('are taken out by the keeper alone', (tester) async {
+      final page = await open(tester, before: household);
+      await page.tap('Trip');
+      await page.tap(find.byTooltip('Who is here'));
+      expect(find.byTooltip('Take Cy out'), findsNothing);
+      await page.tap('Close');
+      await page.tap('Bo');
+      await page.tap(find.byTooltip('Who is here'));
+      expect(find.text('Leave'), findsNothing, reason: 'it is no group');
+    });
+  });
+
+  testWidgets('tells of a message before the page was ever shown', (
+    tester,
+  ) async {
+    final home = FakeChat();
+    household(home);
+    final host = FakeHost()..seen.value = false;
+    final app = chatApp.start(
+      Shell(who: FakeHousehold('ana'), backend: home.at('ana'), host: host),
+    );
+    await tester.pump();
+    home.say(direct, 'bo', 'are you there?');
+    await tester.pump();
+    expect(host.notices.values.single.title, 'Bo');
+    expect(host.notices.values.single.place, 'c/$direct');
+    app.stop();
+    await tester.pump(const Duration(minutes: 1));
+  });
+}

@@ -75,7 +75,7 @@ class Chats extends ChangeNotifier {
     Shell shell, {
     this.patience = const Duration(seconds: 4),
     this.rest = const Duration(milliseconds: 500),
-    String Function(String? dot)? nameOf,
+    this.now = DateTime.now,
   }) : client = ChatClient(shell.backend),
        host = shell.host,
        names = Names(shell.who);
@@ -87,6 +87,9 @@ class Chats extends ChangeNotifier {
   /// How long chat may take to say that it listens before the list is asked
   /// for all the same: that says what is wrong.
   final Duration patience;
+
+  /// The time, which a test sets.
+  final DateTime Function() now;
 
   /// How long what is written has to rest before it is kept.
   final Duration rest;
@@ -346,6 +349,11 @@ class Chats extends ChangeNotifier {
 
   Future<Conversation> begin(String dot) => asked(() => client.direct(dot));
 
+  Future<Conversation> beginGroup(String name, List<String> members) {
+    final id = newId();
+    return asked(() => client.group(id: id, name: name, members: members));
+  }
+
   // What was being written, by conversation.
 
   final _drafts = <String, Draft>{};
@@ -356,6 +364,9 @@ class Chats extends ChangeNotifier {
 
   /// Whether [key] has something written and not sent, of those read here.
   bool hasDraft(String key) => !(_drafts[key]?.isEmpty ?? true);
+
+  /// What is written there, in one line.
+  String draftOf(String key) => _drafts[key]?.text.trim() ?? '';
 
   void setDraft(String key, Draft draft) {
     if (_done) return;

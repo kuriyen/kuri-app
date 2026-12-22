@@ -22,6 +22,9 @@ dependencies:
   # client.
   kuri_home:
     path: ../packages/kuri_home
+  # Chat.
+  kuri_chat:
+    path: ../packages/kuri_chat
   # The library.
   kuri_library:
     path: ../packages/kuri_library

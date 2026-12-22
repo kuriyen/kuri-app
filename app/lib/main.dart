@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:kuri_chat/kuri_chat.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/page.dart';
 import 'package:kuri_home/paired_page.dart';
@@ -29,7 +30,11 @@ Future<void> main() async {
   final ticket = takeTicket();
   final front = Front()..downloads.save = saveFile;
   runApp(
-    KuriPub(front: front, packages: const [libraryApp], device: thisDevice()),
+    KuriPub(
+      front: front,
+      packages: const [libraryApp, chatApp],
+      device: thisDevice(),
+    ),
   );
   unawaited(loadFullKai());
   final ready = () async {
