@@ -1,6 +1,6 @@
 // An app's versions as its owner sees them: the one in use, what waits for a
-// decision, and the others. What the person asked for is what a change is
-// called here; its version stands beside it, small.
+// decision, and the others. What it was asked for, as the assistant tells it,
+// is what a change is called here; its version stands beside it, small.
 
 import 'package:flutter/material.dart';
 import 'package:kuri_home/depot.dart' show VersionEntry;
@@ -230,7 +230,7 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// A version: what was asked for, where it came from, and what can be done.
+/// A version: what it is for, where it came from, and what can be done.
 class _VersionCard extends StatelessWidget {
   const _VersionCard({
     required this.versions,
@@ -267,7 +267,7 @@ class _VersionCard extends StatelessWidget {
                   ),
                 ),
                 if (version.heldFor case final person?)
-                  Text('asked by $person', style: muted),
+                  Text('made for $person', style: muted),
                 Text(when(version.published), style: muted),
               ],
             ),
@@ -292,7 +292,10 @@ class _VersionCard extends StatelessWidget {
   }
 }
 
-/// What the person asked for, a line each, in their own words.
+/// What a change was asked for, a line each, as the assistant that made it
+/// says. Nobody held that against what the person said, and something the
+/// assistant read may have talked it into another change, and into these words
+/// for it. So it is never shown as the person's own.
 class Asked extends StatelessWidget {
   const Asked(this.asked, {super.key});
 
@@ -302,6 +305,13 @@ class Asked extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      if (asked.isNotEmpty)
+        Text(
+          'The assistant says it was asked for this:',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: WabColors.of(context).mutedColor,
+          ),
+        ),
       for (final what in asked)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),

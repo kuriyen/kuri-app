@@ -33,7 +33,10 @@ void main() {
     );
     await page.show();
     expect(find.text('Make the buttons bigger'), findsOneWidget);
-    expect(find.text('asked by ana'), findsOneWidget);
+    // Never as if these were the person's own words, here or in the question.
+    final told = find.text('The assistant says it was asked for this:');
+    expect(told, findsOneWidget);
+    expect(find.text('made for ana'), findsOneWidget);
 
     await page.press(button('Look at it'));
     expect(page.tabs.single.at!.host, 'preview.example');
@@ -46,6 +49,7 @@ void main() {
 
     await page.press(button('Keep it'));
     expect(find.text('Use 2.0+p1 at home?'), findsOneWidget);
+    expect(told, findsNWidgets(2));
     expect(find.textContaining('have not looked'), findsNothing);
     expect(page.home.inUse, '2.0', reason: 'nothing yet');
     await page.press(button('Use 2.0+p1'));

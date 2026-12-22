@@ -59,7 +59,7 @@ class PatchOrigin {
 class PatchRecord {
   const PatchRecord(this.asked, {this.agent, this.made});
 
-  /// Everything that was asked for, in the person's words and in order.
+  /// Everything that was asked for, in order, as whoever made it says.
   final List<String> asked;
 
   /// What wrote the change, where it says.

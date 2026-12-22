@@ -18,7 +18,7 @@ const channel = 'stable';
 class Origin {
   const Origin({this.asked = const [], this.agent, this.made, this.from});
 
-  /// What was asked for, in the person's words; empty for a version that is
+  /// What it was asked for, as the assistant tells it; empty for a version that is
   /// no change to another.
   final List<String> asked;
 

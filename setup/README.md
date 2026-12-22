@@ -12,9 +12,10 @@ release and never from a home's own changed copy, the builder is never given
 it, and an app's page only leads here.
 
 - **Versions.** The version in use, the changes that wait for a decision, and
-  the others. A change shows what was asked for, in the person's words. One
-  that did not begin with the version in use says so, since keeping it changes
-  more than was asked for. Choosing a version is refused if someone chose
+  the others. A change shows what it was asked for as the assistant
+  tells it, and says that these are the assistant's words: nobody held them
+  against the person's. One that did not begin with the version in use says
+  so, since keeping it changes more than was asked for. Choosing a version is refused if someone chose
   another meanwhile, and can be taken back.
 - **Look at it** opens a candidate in a tab of its own, through the home's
   previewer: a link that works once. The candidate needs the home to show
