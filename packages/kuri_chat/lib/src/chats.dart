@@ -309,10 +309,10 @@ class Chats extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whose words these are, in one line; set by the page's language.
-  String Function(Conversation c, Message m)? preview;
+  /// What a message says, in one line. The page sets it in its language.
+  String Function(Conversation c, Message m) preview = (c, m) => '';
 
-  /// The last message told of in each, as it may be told again unchanged.
+  /// The last message the person is told of in each.
   final _told = <String, String>{};
 
   void _tell(Conversation? before, Conversation now) {
@@ -321,8 +321,7 @@ class Chats extends ChangeNotifier {
         last.recalled ||
         now.unread == 0 ||
         now.unread <= (before?.unread ?? 0) ||
-        names.isMe(last.by) ||
-        _told[now.id] == last.id) {
+        names.isMe(last.by)) {
       return;
     }
     _told[now.id] = last.id;
@@ -337,7 +336,7 @@ class Chats extends ChangeNotifier {
       Notice(
         id: c.id,
         title: titleOf(c),
-        body: preview?.call(c, m) ?? '',
+        body: preview(c, m),
         place: 'c/${c.id}',
       ),
     );

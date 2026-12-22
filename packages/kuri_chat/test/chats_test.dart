@@ -217,10 +217,16 @@ void main() {
         time,
       ) {
         home.host.seen.value = false;
-        home.chat.say(home.group, 'ana', 'from another device');
+        home.chat
+          ..say(home.group, 'ana', 'from another device')
+          // Bo's words and their own answer to them, told of as one.
+          ..tells = false
+          ..say(home.direct, 'bo', 'and?')
+          ..tells = true
+          ..say(home.direct, 'ana', 'answered there');
         time.flushMicrotasks();
         expect(home.host.notices, isEmpty);
-        expect(home.chats.unread, 1);
+        expect(home.chats.unread, 2);
       });
     });
   });
@@ -274,15 +280,16 @@ void main() {
         home.chat.perPage = 2;
         final talk = home.talk(home.direct)..opened();
         time.flushMicrotasks();
-        final held = home.ana.holds['chat.changes'] = Completer();
         final first = talk.messages.single.id;
+        home.chat.tells = false;
         for (final t in ['b', 'c', 'd', 'e']) {
           home.chat.say(home.direct, 'bo', t);
         }
         home.chat
           ..edit(home.direct, first, 'A')
-          ..react(home.direct, 'bo', first, '👍');
-        held.complete();
+          ..react(home.direct, 'bo', first, '👍')
+          ..tells = true
+          ..tell(home.direct);
         time.flushMicrotasks();
         expect(said(talk), ['A', 'b', 'c', 'd', 'e']);
         expect(talk.messages.first.edited, isTrue);

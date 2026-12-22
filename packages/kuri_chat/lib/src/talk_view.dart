@@ -303,7 +303,7 @@ class _TalkViewState extends State<TalkView> {
       child: _talk.fromStart
           ? Text(
               ChatStrings.of(context).beginning,
-              style: TextStyle(color: WabColors.of(context).hintColor),
+              style: TextStyle(color: WabColors.of(context).mutedColor),
             )
           : SizedBox.square(
               dimension: 20,
@@ -320,7 +320,7 @@ class _TalkViewState extends State<TalkView> {
     return switch (row) {
       _Day(:final at) => _Line(
         words.day(at, _chats.now()),
-        color: wab.hintColor,
+        color: wab.mutedColor,
       ),
       _New() => _Line(words.fresh, color: wab.sealColor),
       _Said(:final message, :final named) => MessageRow(
@@ -364,7 +364,13 @@ class _Line extends StatelessWidget {
         Expanded(child: Divider(color: color.withValues(alpha: 0.4))),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(text, style: TextStyle(fontSize: 12, color: color)),
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              color: WabColors.of(context).mutedColor,
+            ),
+          ),
         ),
         Expanded(child: Divider(color: color.withValues(alpha: 0.4))),
       ],
@@ -484,14 +490,14 @@ class _MessageRowState extends State<MessageRow> {
       padding: const EdgeInsets.only(bottom: 2),
       child: Row(
         children: [
-          Icon(Icons.reply, size: 14, color: wab.hintColor),
+          Icon(Icons.reply, size: 14, color: wab.mutedColor),
           const SizedBox(width: 4),
           Expanded(
             child: Text(
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: wab.hintColor),
+              style: TextStyle(fontSize: 13, color: wab.mutedColor),
             ),
           ),
         ],
@@ -509,7 +515,7 @@ class _MessageRowState extends State<MessageRow> {
         !mine && !m.recalled && (m.callsAll || m.calls.any(_chats.names.isMe));
     final time = Text(
       ChatStrings.clock(m.at),
-      style: TextStyle(fontSize: 12, color: wab.hintColor),
+      style: TextStyle(fontSize: 12, color: wab.mutedColor),
     );
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -531,7 +537,7 @@ class _MessageRowState extends State<MessageRow> {
                     words.agentOf(
                       dot!.agentOf == null ? '' : _chats.names.of(dot.agentOf!),
                     ),
-                    style: TextStyle(fontSize: 12, color: wab.hintColor),
+                    style: TextStyle(fontSize: 12, color: wab.mutedColor),
                   ),
                 time,
               ],
@@ -540,7 +546,10 @@ class _MessageRowState extends State<MessageRow> {
         if (m.recalled)
           Text(
             words.takenBack,
-            style: TextStyle(color: wab.hintColor, fontStyle: FontStyle.italic),
+            style: TextStyle(
+              color: wab.mutedColor,
+              fontStyle: FontStyle.italic,
+            ),
           )
         else
           Said(
@@ -587,7 +596,7 @@ class _MessageRowState extends State<MessageRow> {
           padding: const EdgeInsets.fromLTRB(6, 3, 0, 3),
           decoration: BoxDecoration(
             color: calls
-                ? wab.primaryColor.withValues(alpha: 0.10)
+                ? wab.accentColor.withValues(alpha: 0.14)
                 : _over || _open
                 ? wab.lineColor.withValues(alpha: 0.12)
                 : null,
@@ -689,20 +698,22 @@ class _UnsentRow extends StatelessWidget {
             blocks: unsent.blocks,
             names: chats.names,
             openLink: chats.host.openLink,
-            style: TextStyle(color: wab.hintColor),
+            style: TextStyle(color: wab.mutedColor),
           ),
           if (failed == null)
             Text(
               words.sending,
-              style: TextStyle(fontSize: 12, color: wab.hintColor),
+              style: TextStyle(fontSize: 12, color: wab.mutedColor),
             )
           else
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                Icon(Icons.error_outline, size: 16, color: wab.sealColor),
+                const SizedBox(width: 6),
                 Text(
                   '${words.notSent} ${words.why(failed)}',
-                  style: TextStyle(fontSize: 12, color: wab.sealColor),
+                  style: const TextStyle(fontSize: 12),
                 ),
                 TextButton(
                   onPressed: () => talk.sendAgain(unsent),

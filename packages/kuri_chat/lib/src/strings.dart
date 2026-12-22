@@ -72,7 +72,10 @@ final class ChatStrings {
   });
 
   static ChatStrings of(BuildContext context) =>
-      Localizations.maybeLocaleOf(context)?.languageCode == 'zh' ? zh : en;
+      forLocale(Localizations.maybeLocaleOf(context));
+
+  static ChatStrings forLocale(Locale? locale) =>
+      locale?.languageCode == 'zh' ? zh : en;
 
   final String chat;
   final String newTalk;

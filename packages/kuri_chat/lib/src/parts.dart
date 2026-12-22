@@ -6,6 +6,7 @@ import 'package:kuri_shell/kuri_shell.dart';
 import 'package:wabisabi/theme/wab_colors.dart';
 import 'package:wabisabi/theme/wab_theme.dart' show kWabMonoFallback;
 
+import 'api.dart';
 import 'blocks.dart';
 import 'names.dart';
 import 'strings.dart';
@@ -96,9 +97,11 @@ class _SaidState extends State<Said> {
   InlineSpan _span(BuildContext context, Block block) {
     final wab = WabColors.of(context);
     final words = ChatStrings.of(context);
+    // The kit has no colour of its own that small text can be read in: what
+    // is called or leads somewhere is told by its weight, ground and line.
     final called = TextStyle(
-      color: wab.primaryColor,
       fontWeight: FontWeight.w600,
+      backgroundColor: wab.accentColor.withValues(alpha: 0.16),
     );
     switch (block) {
       case Words(:final text):
@@ -109,7 +112,7 @@ class _SaidState extends State<Said> {
           text: '@$name',
           style: widget.names.isMe(dot)
               ? called.copyWith(
-                  backgroundColor: wab.primaryColor.withValues(alpha: 0.15),
+                  backgroundColor: wab.accentColor.withValues(alpha: 0.4),
                 )
               : called,
         );
@@ -123,9 +126,9 @@ class _SaidState extends State<Said> {
             TextSpan(
               text: text ?? url,
               style: TextStyle(
-                color: wab.primaryColor,
                 decoration: TextDecoration.underline,
-                decorationColor: wab.primaryColor,
+                decorationColor: wab.accentColor,
+                decorationThickness: 2,
               ),
               mouseCursor: SystemMouseCursors.click,
               recognizer: _taps[url] ??= TapGestureRecognizer()
@@ -135,14 +138,14 @@ class _SaidState extends State<Said> {
             if (text != null && text != url)
               TextSpan(
                 text: ' (${to.host.isEmpty ? to.path : to.host})',
-                style: TextStyle(color: wab.hintColor),
+                style: TextStyle(color: wab.mutedColor),
               ),
           ],
         );
       case Code() || Unknown():
         return TextSpan(
           text: words.cannotShow,
-          style: TextStyle(color: wab.hintColor),
+          style: TextStyle(color: wab.mutedColor),
         );
     }
   }
@@ -195,7 +198,7 @@ class _SaidState extends State<Said> {
       line.add(
         TextSpan(
           text: line.isEmpty ? after : '  $after',
-          style: TextStyle(fontSize: 12, color: wab.hintColor),
+          style: TextStyle(fontSize: 12, color: wab.mutedColor),
         ),
       );
     }
@@ -213,4 +216,31 @@ void tellTrouble(BuildContext context, Object e) {
   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
     SnackBar(content: Text(e is BackendError ? words.why(e) : words.trouble)),
   );
+}
+
+/// A part of the page that is read out as one, before what follows it.
+///
+/// Flutter reads what lies side by side in an order it takes from where each
+/// thing is, so one that comes or goes may change places for the rest. In a
+/// browser a field that changes places loses the keyboard: it is in a part,
+/// where only what is in it can move it.
+class Apart extends StatelessWidget {
+  const Apart({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, explicitChildNodes: true, child: child);
+}
+
+/// What was last said in [c], in one line: by whom, where that is not plain.
+String previewOf(ChatStrings words, Names names, Conversation c, Message m) {
+  final says = m.recalled
+      ? words.takenBack
+      : inOneLine(
+          m.blocks,
+          (dot) => dot == null ? words.everyone : names.of(dot),
+        );
+  if (names.isMe(m.by)) return '${words.you}: $says';
+  return c.isGroup ? '${names.of(m.by)}: $says' : says;
 }

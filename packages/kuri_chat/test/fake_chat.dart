@@ -99,8 +99,13 @@ class FakeChat {
     tell(conversation);
   }
 
+  /// Whether anyone is told: without, much happens before the next word of
+  /// it, as on a line that was cut.
+  bool tells = true;
+
   /// Tells those in it how it is now.
   void tell(String conversation) {
+    if (!tells) return;
     final c = conversations[conversation]!;
     for (final dot in c.members) {
       _at[dot]?._emit('conversation', {'conversation': c.seen(dot)});

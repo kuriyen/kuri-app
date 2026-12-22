@@ -262,24 +262,31 @@ class _HomeShellState extends State<HomeShell> {
     final listed = _listed;
     final at = _at.app;
     _shown.add(at);
-    final body = Stack(
-      key: _body,
-      children: [
-        for (final id in [
-          for (final app in listed)
-            if (app is KuriApp) app.id,
-          settingsId,
-        ])
-          Offstage(
-            // Another account's apps are other apps.
-            key: ValueKey((_me, id)),
-            offstage: id != at,
-            child: TickerMode(
-              enabled: id == at,
-              child: _shown.contains(id) ? _page(id) : const SizedBox.shrink(),
+    // Read out as one, so that nothing beside the app moves what is in it.
+    final body = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: Stack(
+        key: _body,
+        children: [
+          for (final id in [
+            for (final app in listed)
+              if (app is KuriApp) app.id,
+            settingsId,
+          ])
+            Offstage(
+              // Another account's apps are other apps.
+              key: ValueKey((_me, id)),
+              offstage: id != at,
+              child: TickerMode(
+                enabled: id == at,
+                child: _shown.contains(id)
+                    ? _page(id)
+                    : const SizedBox.shrink(),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
     final selected = at == settingsId
         ? listed.length

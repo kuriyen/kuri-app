@@ -154,7 +154,7 @@ class _PickPeopleState extends State<_PickPeople> {
                                         ? ''
                                         : widget.names.of(dot.agentOf!),
                                   ),
-                                  style: TextStyle(color: wab.hintColor),
+                                  style: TextStyle(color: wab.mutedColor),
                                 )
                               : null,
                         ),
@@ -339,7 +339,7 @@ class _About extends StatelessWidget {
                             ? null
                             : Text(
                                 notes.join(' · '),
-                                style: TextStyle(color: wab.hintColor),
+                                style: TextStyle(color: wab.mutedColor),
                               ),
                         trailing: keeps && !chats.names.isMe(id)
                             ? IconButton(

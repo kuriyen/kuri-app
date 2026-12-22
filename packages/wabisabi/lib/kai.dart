@@ -11,15 +11,24 @@ import 'theme/wab_theme.dart';
 /// The theme, light and dark. The kit's own names WenKai only as the
 /// fallback, which leaves Latin text in Material's Roboto.
 final wabLight = _allKai(
-  _allWab(WabTheme.materialTheme(lightTheme: true), WabColors.light()),
+  _allWab(
+    WabTheme.materialTheme(lightTheme: true),
+    WabColors.light(),
+    onInverse: WabColors.dark().accentColor,
+  ),
 );
 final wabDark = _allKai(
-  _allWab(WabTheme.materialTheme(lightTheme: false), WabColors.dark()),
+  _allWab(
+    WabTheme.materialTheme(lightTheme: false),
+    WabColors.dark(),
+    onInverse: WabColors.light().sealColor,
+  ),
 );
 
 /// The kit names some of Material's colours and leaves the others at
-/// Material's own, a purple: what is chosen, bars, outlines.
-ThemeData _allWab(ThemeData t, WabColors wab) {
+/// Material's own, a purple: what is chosen, bars, outlines. [onInverse] is
+/// what is pressed on a bar in the colours of the other brightness.
+ThemeData _allWab(ThemeData t, WabColors wab, {required Color onInverse}) {
   Color over(Color c, double alpha) =>
       Color.alphaBlend(c.withValues(alpha: alpha), wab.surfaceColor);
   final chosen = over(wab.accentColor, 0.22);
@@ -33,6 +42,9 @@ ThemeData _allWab(ThemeData t, WabColors wab) {
       outline: wab.hintColor,
       outlineVariant: wab.lineColor,
       surfaceTint: Colors.transparent,
+      inverseSurface: wab.textColor,
+      onInverseSurface: wab.surfaceColor,
+      inversePrimary: onInverse,
       surfaceContainerLowest: wab.surfaceColor,
       surfaceContainerLow: wab.surfaceColor,
       surfaceContainer: wab.surfaceColor,

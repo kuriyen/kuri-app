@@ -2,6 +2,8 @@
 // home whose chat is made up.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show DebugSemanticsDumpOrder;
+import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +64,7 @@ const narrow = Size(400, 800);
 Future<Page> open(
   WidgetTester tester, {
   Size size = wide,
+  double bar = 0,
   String place = '',
   Locale locale = const Locale('en'),
   TargetPlatform platform = TargetPlatform.linux,
@@ -84,7 +87,19 @@ Future<Page> open(
       locale: locale,
       supportedLocales: const [Locale('en'), Locale('zh')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: Scaffold(body: Builder(builder: page.app.page)),
+      home: Scaffold(
+        body: Row(
+          children: [
+            // A shell's bar, from the top of the page to its end.
+            Semantics(
+              container: true,
+              label: 'the shell',
+              child: SizedBox(width: bar, height: double.infinity),
+            ),
+            Expanded(child: Builder(builder: page.app.page)),
+          ],
+        ),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -110,6 +125,40 @@ void shows(
   running?.stop();
 });
 
+/// Does [what], and sees that the field stays where it is in the order a
+/// screen reader goes in. In a browser, one that is put elsewhere among those
+/// beside it loses the keyboard, and what is typed next is lost.
+Future<void> fieldStays(
+  WidgetTester tester,
+  Future<void> Function() what,
+) async {
+  List<List<int>> beside() => [
+    for (
+      SemanticsNode? n = tester.getSemantics(find.byType(EditableText)).parent;
+      n != null;
+      n = n.parent
+    )
+      [
+        n.id,
+        for (final child in n.debugListChildrenInOrder(
+          DebugSemanticsDumpOrder.traversalOrder,
+        ))
+          child.id,
+      ],
+  ];
+  final before = beside();
+  await what();
+  final now = beside();
+  expect([for (final l in now) l.first], [for (final l in before) l.first]);
+  for (final (i, l) in now.indexed) {
+    expect(
+      l.where(before[i].contains),
+      before[i].where(l.contains),
+      reason: 'the order of those in ${l.first}',
+    );
+  }
+}
+
 Finder message(String text) => find.descendant(
   of: find.byType(Said),
   matching: find.textContaining(text, findRichText: true),
@@ -126,6 +175,40 @@ void main() {
     direct = home.direct('ana', 'bo');
     home.say(direct, 'bo', 'hello');
   }
+
+  shows('leaves a screen reader\'s field where it is', semantics: true, (
+    tester,
+  ) async {
+    late String garden;
+    final page = await open(
+      tester,
+      size: const Size(1200, 800),
+      bar: 80,
+      before: (home) {
+        household(home);
+        garden = home.group('Garden', ['ana', 'bo', 'ana.helper']);
+      },
+    );
+    await page.tap('Garden');
+    final field = find.byType(EditableText);
+    await tester.tap(field);
+    await fieldStays(tester, () async {
+      await tester.enterText(field, '@');
+      await tester.pumpAndSettle();
+      expect(find.text('everyone'), findsOneWidget);
+    });
+    await fieldStays(tester, () async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('everyone'), findsNothing);
+    });
+    await fieldStays(tester, () async {
+      page.home.say(garden, 'bo', 'anyone?');
+      page.home.say(direct, 'bo', 'and here?');
+      await tester.pumpAndSettle();
+      expect(message('anyone?'), findsOneWidget);
+    });
+  });
 
   group('the page', () {
     shows('has the list beside the conversation where there is room', (
@@ -669,6 +752,7 @@ void main() {
     home.say(direct, 'bo', 'are you there?');
     await tester.pump();
     expect(host.notices.values.single.title, 'Bo');
+    expect(host.notices.values.single.body, 'are you there?');
     expect(host.notices.values.single.place, 'c/$direct');
     app.stop();
     await tester.pump(const Duration(minutes: 1));

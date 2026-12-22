@@ -49,7 +49,7 @@ class _ChatPageState extends State<ChatPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final words = ChatStrings.of(context);
-    _chats.preview = (c, m) => _preview(words, c, m);
+    _chats.preview = (c, m) => previewOf(words, _chats.names, c, m);
   }
 
   @override
@@ -60,17 +60,6 @@ class _ChatPageState extends State<ChatPage> {
 
   void _look() {
     if (_host.seen.value) _chats.look();
-  }
-
-  String _preview(ChatStrings words, Conversation c, Message m) {
-    final says = m.recalled
-        ? words.takenBack
-        : inOneLine(
-            m.blocks,
-            (dot) => dot == null ? words.everyone : _chats.names.of(dot),
-          );
-    if (_chats.names.isMe(m.by)) return '${words.you}: $says';
-    return c.isGroup ? '${_chats.names.of(m.by)}: $says' : says;
   }
 
   void _goTo(Conversation c, {bool replace = false}) {
@@ -118,16 +107,21 @@ class _ChatPageState extends State<ChatPage> {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(width: _listWidth, child: _list(context, place)),
+            SizedBox(
+              width: _listWidth,
+              child: Apart(child: _list(context, place)),
+            ),
             VerticalDivider(width: 1, color: WabColors.of(context).lineColor),
             Expanded(
-              child:
-                  pane ??
-                  Empty(
-                    icon: Icons.forum_outlined,
-                    title: ChatStrings.of(context).choose,
-                    body: ChatStrings.of(context).chooseOne,
-                  ),
+              child: Apart(
+                child:
+                    pane ??
+                    Empty(
+                      icon: Icons.forum_outlined,
+                      title: ChatStrings.of(context).choose,
+                      body: ChatStrings.of(context).chooseOne,
+                    ),
+              ),
             ),
           ],
         );
@@ -232,7 +226,9 @@ class _ChatPageState extends State<ChatPage> {
                     (!c.isGroup &&
                         place ==
                             'with/${Uri.encodeComponent(_chats.otherOf(c))}'),
-                preview: c.last == null ? '' : _preview(words, c, c.last!),
+                preview: c.last == null
+                    ? ''
+                    : previewOf(words, _chats.names, c, c.last!),
                 onTap: () => _goTo(c),
               ),
             if (_chats.hasMore)
@@ -351,7 +347,7 @@ class _Bar extends StatelessWidget {
                     under!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: wab.hintColor),
+                    style: TextStyle(fontSize: 12, color: wab.mutedColor),
                   ),
               ],
             ),
@@ -389,7 +385,7 @@ class _ConversationTile extends StatelessWidget {
     return ListTile(
       selected: chosen,
       selectedColor: wab.textColor,
-      selectedTileColor: wab.primaryColor.withValues(alpha: 0.14),
+      selectedTileColor: wab.accentColor.withValues(alpha: 0.18),
       leading: Sign(
         dot: c.isGroup ? null : chats.names[chats.otherOf(c)],
         group: c.isGroup,
@@ -408,7 +404,7 @@ class _ConversationTile extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             words.when(c.active, chats.now()),
-            style: TextStyle(fontSize: 12, color: wab.hintColor),
+            style: TextStyle(fontSize: 12, color: wab.mutedColor),
           ),
         ],
       ),
@@ -419,17 +415,14 @@ class _ConversationTile extends StatelessWidget {
               draft ? '${words.draft}${chats.draftOf(c.id)}' : preview,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: draft ? wab.sealColor : wab.hintColor),
+              style: TextStyle(color: draft ? null : wab.mutedColor),
             ),
           ),
           if (fresh)
             Semantics(
               label: words.unread(c.unread),
               excludeSemantics: true,
-              child: Badge(
-                backgroundColor: wab.primaryColor,
-                label: Text(c.unread > 99 ? '99+' : '${c.unread}'),
-              ),
+              child: Badge(label: Text(c.unread > 99 ? '99+' : '${c.unread}')),
             ),
         ],
       ),

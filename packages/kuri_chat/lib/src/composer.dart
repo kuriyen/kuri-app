@@ -277,7 +277,7 @@ class ComposerState extends State<Composer> {
                   ListTile(
                     dense: true,
                     selected: i == _choice,
-                    selectedTileColor: wab.primaryColor.withValues(alpha: 0.12),
+                    selectedTileColor: wab.accentColor.withValues(alpha: 0.18),
                     leading: Sign(
                       dot: who.dot == null ? null : _chats.names[who.dot!],
                       group: who.dot == null,
@@ -297,13 +297,13 @@ class ComposerState extends State<Composer> {
                 Icon(
                   _changing ? Icons.edit_outlined : Icons.reply,
                   size: 16,
-                  color: wab.hintColor,
+                  color: wab.mutedColor,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     about,
-                    style: TextStyle(color: wab.hintColor),
+                    style: TextStyle(color: wab.mutedColor),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
