@@ -124,6 +124,7 @@ class LinkBackend implements Backend {
     this.silence = const Duration(seconds: 50),
     this.steady = const Duration(seconds: 5),
     this.longest = const Duration(seconds: 30),
+    this.refusal = const Duration(seconds: 10),
   }) : _reach = reach;
 
   final Future<LinkClient> Function(String service) _reach;
@@ -143,6 +144,11 @@ class LinkBackend implements Backend {
   /// at most.
   final Duration steady;
   final Duration longest;
+
+  /// How long the answer to a file is waited for once writing it failed. A
+  /// service that refuses has said so by then; one whose stream broke never
+  /// will.
+  final Duration refusal;
 
   final _apps = <String, HomeApp>{};
 
@@ -202,6 +208,7 @@ class LinkBackend implements Backend {
       bytes: bytes,
       length: length,
       read: wire.read,
+      refusal: refusal,
     );
   }
 
@@ -228,6 +235,7 @@ class _Sending implements Transfer {
     required this.bytes,
     required this.length,
     required this.read,
+    required this.refusal,
   }) {
     // Whoever only watches the progress is told nothing by an error here.
     _done.future.ignore();
@@ -238,6 +246,7 @@ class _Sending implements Transfer {
   final Stream<List<int>> bytes;
   final int length;
   final Object? Function(Map<String, Object?> reply) read;
+  final Duration refusal;
 
   /// The most that is written at once, which is how finely it is counted.
   static const _part = 256 << 10;
@@ -283,7 +292,14 @@ class _Sending implements Transfer {
       } catch (e) {
         failed = e;
       }
-      _end(answer: read(await _answer(stream, failed)));
+      final answer = _answer(stream, failed);
+      _end(
+        answer: read(
+          failed == null
+              ? await answer
+              : await answer.timeout(refusal, onTimeout: () => throw failed!),
+        ),
+      );
     } catch (e) {
       _end(error: _error(e));
     }

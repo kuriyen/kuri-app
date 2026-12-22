@@ -81,8 +81,22 @@ class _Streams extends FakeClient {
 
 /// A service that reads no more: a write after [reads] of them fails.
 class _Deaf extends FakeStream {
-  _Deaf(super.incoming, {this.reads = 0});
+  _Deaf(
+    super.incoming, {
+    this.reads = 0,
+    this.after = Duration.zero,
+    super.holds,
+  });
   final int reads;
+
+  /// How long it takes to answer.
+  final Duration after;
+
+  @override
+  Future<Uint8List> read({required int max}) async {
+    await Future<void>.delayed(after);
+    return super.read(max: max);
+  }
 
   @override
   Future<void> write({required List<int> data}) async {
@@ -490,9 +504,11 @@ void main() {
       FakeClient? client,
       Stream<List<int>>? bytes,
       int length = 6,
+      Duration refusal = const Duration(seconds: 10),
     }) =>
         LinkBackend(
           (_) async => client ?? FakeClient(const {}, streams: {'put': stream}),
+          refusal: refusal,
         ).upload(
           'pub-drive/1',
           'put',
@@ -587,6 +603,32 @@ void main() {
         );
         expect(stream.disposed, 1);
       }
+    });
+
+    test('that could not be written waits only so long for a refusal, and '
+        'one that was as long as it takes', () async {
+      const soon = Duration(milliseconds: 20);
+      // The service keeps its side open, and has nothing to say.
+      final stream = _Deaf(Uint8List(0), holds: true);
+      await expectLater(
+        put(stream, refusal: soon).done,
+        throwsA(_refused('unreachable', offline: true)),
+      );
+      expect((stream.finished, stream.disposed), (0, 1));
+
+      final refuses = _Deaf(
+        _cbor({
+          'error': {'code': 'storage', 'detail': 'no space left'},
+        }),
+        after: soon ~/ 4,
+      );
+      await expectLater(
+        put(refuses, refusal: soon * 10).done,
+        throwsA(_refused('storage')),
+      );
+
+      final slow = _Deaf(_cbor(kept), reads: 2, after: soon * 5);
+      expect(await put(slow, refusal: soon).done, kept);
     });
 
     test('that is not as long as it was is not ended', () async {
