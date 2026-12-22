@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: rust
+    runs-on: linux-rust
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Rust toolchain from rust-toolchain.toml
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
+              | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          # rust-toolchain.toml is the only pin; this is a no-op when the
+          # toolchain it names is already installed.
+          rustup toolchain install
+          rustup show active-toolchain
+          rustc --version
+
+      - name: Fetch dependencies
+        run: cargo fetch --locked
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --offline --locked -- -D warnings
+
+      - name: Tests
+        run: cargo test --offline --locked
+
+      # ring, under Kuri Link, compiles C for wasm32 with clang, which the
+      # runner's image may lack.
+      - name: Clang
+        run: |
+          if ! command -v clang >/dev/null 2>&1; then
+            SUDO=$(command -v sudo || true)
+            $SUDO apt-get update -qq
+            $SUDO apt-get install -y -qq clang
+          fi
+
+      # The front end's library, as app/build.sh builds it for the page.
+      - name: Build the front end's library for wasm32-unknown-unknown
+        run: cargo build --release -p kuri-pub-ffi --offline --locked --target wasm32-unknown-unknown
+
+  # The app's Dart: its analysis, and its tests, which decode replies the
+  # home's services wrote (app/test/golden) and drive the screen against a
+  # fake depot. Building the page itself
+  # (app/build.sh) needs wasm-bindgen and the fallback fonts, and stays a
+  # local check with its harness.
+  app:
+    name: app
+    runs-on: linux-docker
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      FLUTTER_VERSION: 3.47.2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Flutter SDK
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" \
+            https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          "$HOME/flutter/bin/flutter" --disable-analytics
+          "$HOME/flutter/bin/flutter" --version
+
+      - name: Format and analyze
+        working-directory: app
+        run: |
+          flutter pub get --enforce-lockfile
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze --fatal-infos
+
+      - name: Tests
+        working-directory: app
+        run: flutter test
