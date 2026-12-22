@@ -256,6 +256,34 @@ void main() {
       );
     });
 
+    test('asks for none before a page that says there are none', () {
+      run(
+        before: (home) {
+          home.chat
+            ..perPage = 2
+            ..namesStart = true;
+          for (var i = 0; i < 3; i++) {
+            home.chat.say(home.direct, 'bo', '$i');
+          }
+        },
+        (home, time) {
+          final talk = home.talk(home.direct)..opened();
+          time.flushMicrotasks();
+          for (var i = 0; i < 3; i++) {
+            unawaited(talk.older());
+            time.flushMicrotasks();
+          }
+          expect(said(talk), ['0', '1', '2']);
+          expect(talk.fromStart, isTrue);
+          expect(home.ana.count('chat.messages'), 2);
+
+          final short = home.talk(home.group)..opened();
+          time.flushMicrotasks();
+          expect(short.fromStart, isTrue);
+        },
+      );
+    });
+
     test('misses nothing said while its messages were on their way', () {
       run(before: (home) => home.chat.say(home.direct, 'bo', 'one'), (
         home,

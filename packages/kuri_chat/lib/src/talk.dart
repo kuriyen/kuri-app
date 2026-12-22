@@ -102,7 +102,7 @@ class Talk extends ChangeNotifier {
         ..addAll(page.messages);
       _sentAlready();
       _before = page.before;
-      _fromStart = page.messages.isEmpty;
+      _fromStart = page.before == null;
       _loaded = true;
       _known = place;
       _caught = place;
@@ -152,15 +152,13 @@ class Talk extends ChangeNotifier {
     try {
       final page = await _client.messages(id, before: _before);
       if (_over || round != _round) return;
-      if (page.messages.isEmpty) {
-        _fromStart = true;
-      } else {
-        final came = {for (final m in page.messages) m.id};
-        _messages
-          ..removeWhere((m) => came.contains(m.id))
-          ..insertAll(0, page.messages);
-        _before = page.before;
-      }
+      final came = {for (final m in page.messages) m.id};
+      _messages
+        ..removeWhere((m) => came.contains(m.id))
+        ..insertAll(0, page.messages);
+      _before = page.before;
+      // Asked for before nothing, a service gives the newest again.
+      _fromStart = page.before == null;
     } on BackendError {
       // Asked for again when their end is next in sight.
     } finally {
