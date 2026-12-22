@@ -10,6 +10,7 @@ final class DriveStrings {
     required this.drive,
     required this.nothingShared,
     required this.nothingSharedWhy,
+    required this.own,
     required this.readOnly,
     required this.empty,
     required this.emptyWrite,
@@ -99,6 +100,7 @@ final class DriveStrings {
   final String drive;
   final String nothingShared;
   final String nothingSharedWhy;
+  final String own;
   final String readOnly;
   final String empty;
   final String emptyWrite;
@@ -205,6 +207,7 @@ final class DriveStrings {
     nothingSharedWhy:
         'The folders this home shares with you are here, once an owner of '
         'the home adds one.',
+    own: 'Only you see what is in it',
     readOnly: 'You can look here, and not change anything.',
     empty: 'Nothing in here',
     emptyWrite: 'Send files, or let go of some over this page.',
@@ -293,6 +296,9 @@ final class DriveStrings {
           'This device isn\'t paired for a person of this home. Ask '
           'whoever keeps the home to pair it for you.',
       'denied': 'This page\'s pairing does not include the drive.',
+      'not_ready':
+          'The drive does not run yet: an owner has to finish setting up the '
+          'home.',
       'not_found': 'It is not there any more.',
       'read_only': 'You may look there, and not change anything.',
       'conflict':
@@ -321,6 +327,7 @@ final class DriveStrings {
     drive: '文件',
     nothingShared: '还没有共享的文件夹',
     nothingSharedWhy: '家里的主人添加文件夹以后，共享给你的会出现在这里。',
+    own: '里面的东西只有你看得到',
     readOnly: '这里只能看，不能改。',
     empty: '这里是空的',
     emptyWrite: '上传文件，或者把文件拖到这一页上。',
@@ -399,6 +406,7 @@ final class DriveStrings {
     troubles: const {
       'no_person': '这台设备还没有配对给家里的某个人。请管家的人为你配对。',
       'denied': '这一页的配对不包括文件。',
+      'not_ready': '文件服务还没开始工作：主人要先把家里的设置做完。',
       'not_found': '它已经不在了。',
       'read_only': '那里只能看，不能改。',
       'conflict': '它在别处被改动了。请重新载入，看看现在的样子。',

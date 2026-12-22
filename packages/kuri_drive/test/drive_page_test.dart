@@ -236,6 +236,28 @@ void main() {
       );
     });
 
+    testWidgets('a drive that waits for its setup says for whom', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        before: (home) => home.trouble = const BackendError('not_ready'),
+      );
+      expect(find.textContaining('an owner has to finish'), findsOneWidget);
+    });
+
+    testWidgets('a place of one\'s own says that nobody else sees it', (
+      tester,
+    ) async {
+      final home = FakeDrive([FakePlace('Mine', own: true), FakePlace('Ours')]);
+      await open(tester, home: home, size: narrow);
+      expect(find.text('Only you see what is in it'), findsOneWidget);
+      expect(
+        tester.getCenter(find.text('Only you see what is in it')).dy,
+        lessThan(tester.getTopLeft(find.text('Ours')).dy),
+      );
+    });
+
     testWidgets('a place to look at offers no change', (tester) async {
       final page = await open(
         tester,

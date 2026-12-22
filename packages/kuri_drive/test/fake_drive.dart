@@ -37,10 +37,16 @@ class Node {
 }
 
 class FakePlace {
-  FakePlace(this.name, {this.write = true, this.kind = 'files'});
+  FakePlace(
+    this.name, {
+    this.write = true,
+    this.kind = 'files',
+    this.own = false,
+  });
   final String name;
   final bool write;
   final String kind;
+  final bool own;
   final top = Node.folder();
   final trash = <String, (String path, Node node, int removed)>{};
 }
@@ -150,7 +156,13 @@ class FakeDrive implements Backend {
       case 'places':
         return [
           for (final p in places)
-            {'place': p.name, 'name': p.name, 'kind': p.kind, 'write': p.write},
+            {
+              'place': p.name,
+              'name': p.name,
+              'kind': p.kind,
+              'write': p.write,
+              if (p.own) 'own': true,
+            },
         ];
       case 'list':
         final folder = _node(_place(a), a['dir']! as String);

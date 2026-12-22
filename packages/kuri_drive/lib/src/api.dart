@@ -12,6 +12,7 @@ final class Place {
     required this.name,
     this.kind = 'files',
     this.write = false,
+    this.own = false,
   });
 
   final String id;
@@ -20,6 +21,9 @@ final class Place {
   /// `files`, `books`, `video`, `music`, `games`, or one not known here.
   final String kind;
   final bool write;
+
+  /// What is in it is this person's alone: each has a folder of their own.
+  final bool own;
 }
 
 /// A file, a folder or a link.
@@ -213,6 +217,7 @@ Place _place(Map p) => Place(
   name: p['name'] as String,
   kind: p['kind'] as String,
   write: p['write'] as bool,
+  own: p['own'] as bool? ?? false,
 );
 
 Item _item(Map e) => Item(

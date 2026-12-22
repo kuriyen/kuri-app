@@ -288,6 +288,9 @@ class _DrivePageState extends State<DrivePage> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
+              subtitle: place.own
+                  ? Text(DriveStrings.of(context).own, style: small(context))
+                  : null,
               onTap: () => _go(InFolder(place.id)),
             ),
         ],
