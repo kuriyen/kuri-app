@@ -101,6 +101,9 @@ jobs:
       - name: Apps go through their shell
         run: tools/check-apps.sh
 
+      - name: One version of each library
+        run: tools/check-locks.sh
+
       - name: Tests
         run: |
           for at in packages/kuri_shell packages/kuri_home packages/kuri_chat packages/kuri_library packages/pub_shelf packages/tinker_view app setup; do
