@@ -100,8 +100,8 @@ class Front extends PairedPage {
   Object? depotTrouble;
 
   /// The depot is one of the home's services: where it does not answer, the
-  /// others may, and the page has those. Only a home of which nothing answers
-  /// is not connected.
+  /// others may, and the page has those. Only a home of which nothing answers,
+  /// not even to say that it has no depot, is not connected.
   @override
   Future<void> connected() async {
     final backend = LinkBackend(connection.reach);
@@ -114,7 +114,7 @@ class Front extends PairedPage {
       ).then((w) => who = w),
       tryDepot(),
     ]);
-    if (depotTrouble case final why? when !who.answered && !_refused(why)) {
+    if (depotTrouble case final why? when !who.answered && !homeAnswered(why)) {
       await connection.close?.call();
       throw why;
     }
@@ -122,9 +122,6 @@ class Front extends PairedPage {
     this.who = who;
     notifyListeners();
   }
-
-  /// Whether the home answered, if only to refuse.
-  static bool _refused(Object why) => why is LinkError && why.fault != null;
 
   /// Asks the depot what it has, and notes why if it does not say.
   Future<void> tryDepot() async {

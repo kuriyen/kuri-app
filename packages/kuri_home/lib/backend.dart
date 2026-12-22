@@ -444,10 +444,23 @@ BackendError _error(Object e) => switch (e) {
     'unknown',
     message: e.message,
   ),
+  LinkError() when homeAnswered(e) => BackendError(
+    'unavailable',
+    message: e.message,
+    offline: true,
+  ),
   FormatException() => BackendError('bad_answer', message: e.message),
   // The home could not be reached, or the way there broke.
   _ => BackendError('unreachable', message: '$e', offline: true),
 };
+
+/// Whether the home itself answered with [why], if only to refuse, or to say
+/// that it has no such service. Of the last Kuri Link tells in words alone,
+/// which its own tests hold it to.
+bool homeAnswered(Object why) =>
+    why is LinkError &&
+    (why.fault != null ||
+        why.message.contains('it answered, but does not serve that app'));
 
 /// Opening again may mend these: nothing was answered.
 bool _passes(BackendError e) => e.offline || e.code == 'unknown';

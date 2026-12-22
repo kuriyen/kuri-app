@@ -179,6 +179,22 @@ void main() {
       );
     });
 
+    test('to a home that has no such service is offline, not lost', () async {
+      const none = LinkError(
+        message:
+            'connecting to 8db75aa775 for x: it answered, but does not '
+            'serve that app in wire format 1',
+      );
+      final backend = LinkBackend((_) async => throw none);
+      await expectLater(
+        backend.call('x/1', 'm'),
+        throwsA(_refused('unavailable', offline: true)),
+      );
+      expect(homeAnswered(none), isTrue);
+      expect(homeAnswered(const LinkError(message: 'no route')), isFalse);
+      expect(homeAnswered(StateError('no relay')), isFalse);
+    });
+
     test('to a home out of reach is offline', () async {
       final backend = LinkBackend((_) async => throw StateError('no relay'));
       await expectLater(
