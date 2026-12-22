@@ -206,8 +206,8 @@ void main() {
 
   test('a command shows what it hides', () {
     expect(
-      undisguised('rm \u202Etxt.a\u200B\u0007\u{E0041} ok\n\tb 你好'),
-      'rm [U+202E]txt.a[U+200B][U+0007][U+E0041] ok\n\tb 你好',
+      undisguised('rm \u202Etxt.a\u200B\u0007\u{E0041}\u2028 ok\n\tb 你好'),
+      'rm [U+202E]txt.a[U+200B][U+0007][U+E0041][U+2028] ok\n\tb 你好',
     );
   });
 }

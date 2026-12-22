@@ -1,9 +1,9 @@
 /// The characters that turn the direction of writing around, that take no
-/// room, or that control something.
+/// room, that break a line without being its end, or that control something.
 final _hidden = RegExp(
-  '[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u00ad\\u061c'
-  '\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u206f\\ufeff\\ufff9-\\ufffb'
-  '\\u{e0000}-\\u{e007f}]',
+  '[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c'
+  '\\u115f\\u1160\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\u3164'
+  '\\ufe00-\\ufe0f\\ufeff\\ufff9-\\ufffb\\u{e0000}-\\u{e01ef}]',
   unicode: true,
 );
 

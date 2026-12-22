@@ -9,6 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # For the face of commands; the colours come from the theme around it.
+  wabisabi:
+    path: ../wabisabi
 
 dev_dependencies:
   flutter_lints: ^6.0.0

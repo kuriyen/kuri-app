@@ -4,7 +4,9 @@ final _heading = RegExp(r'^#{1,6} +');
 final _item = RegExp(r'^( *)[-*+] ');
 final _tableRule = RegExp(r'^\|[-:| ]*-[-:| ]*$');
 final _fence = RegExp(r'^ *(```|~~~)');
-final _mark = RegExp(r'\*\*|`|\[([^\[\]]*)\]\(([^)]*)\)');
+// None of its parts runs past where the next could begin, so a long line of
+// brackets is read once and not once for each.
+final _mark = RegExp(r'\*\*|`|\[([^\[\]]*)\]\(([^()]*)\)');
 
 /// The assistant's words, which are Markdown, as text to look at: headings
 /// and strong words in [strong], code in [code], list items with a bullet.

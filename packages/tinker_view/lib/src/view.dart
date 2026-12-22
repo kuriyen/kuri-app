@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:wabisabi/theme/typography.dart';
+import 'package:wabisabi/theme/wab_theme.dart';
 
 import 'conversation.dart';
 import 'markup.dart';
@@ -16,8 +18,8 @@ const _width = 760.0;
 /// The face of commands and files. Each character is drawn as itself: no
 /// two look the same, and none are joined into one.
 const _code = TextStyle(
-  fontFamily: 'WabMono',
-  fontFamilyFallback: ['WabKai', 'WabKaiFull', 'monospace'],
+  fontFamily: kWabMonoFamily,
+  fontFamilyFallback: kWabMonoFallback,
   fontFeatures: [FontFeature.disable('calt'), FontFeature.disable('liga')],
 );
 

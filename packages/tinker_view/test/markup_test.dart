@@ -33,6 +33,14 @@ void main() {
     expect(read(''), '');
   });
 
+  test('a long line of brackets takes no long time', () {
+    final time = Stopwatch()..start();
+    for (final part in ['[', '[a](', '[](x', '**[`']) {
+      read(part * 8000);
+    }
+    expect(time.elapsedMilliseconds, lessThan(1000));
+  });
+
   test('a link shows where it goes', () {
     expect(
       read('see [Nexus](https://evil.example) x'),
