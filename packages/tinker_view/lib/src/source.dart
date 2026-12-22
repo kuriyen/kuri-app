@@ -1,4 +1,4 @@
-/// The conversation as the app that shows it reaches it: the four methods of
+/// The conversation as the app that shows it reaches it: the methods of
 /// `docs/tinker.md`, "The methods". The app writes this over whatever link it
 /// has. Nothing in this package opens a connection, a file or a page.
 abstract interface class TinkerSource {
@@ -22,6 +22,17 @@ abstract interface class TinkerSource {
 
   /// `call stop`: ends [turn] of [log].
   Future<void> stop({required String log, required String turn});
+
+  /// `call link`, and its reply, decoded: asks for the person's Tinker. Where
+  /// there is no such method it fails with [TinkerFault.unknownHere], as the
+  /// two below do.
+  Future<Map<Object?, Object?>> link();
+
+  /// `call linking`, and its reply: how that question stands.
+  Future<Map<Object?, Object?>> linking();
+
+  /// `call stop_linking`, and its reply: takes the question back.
+  Future<Map<Object?, Object?>> stopLinking();
 }
 
 /// Why something was refused, by its name in `docs/tinker.md`, "Faults".
@@ -32,6 +43,10 @@ class TinkerFault implements Exception {
   /// Not one of the server's: the app could not reach it, so that nothing
   /// was sent.
   static const unreachable = TinkerFault('unreachable');
+
+  /// Not one of the bridge's either: it is older than what was asked of it,
+  /// or was set up without it.
+  static const unknownHere = TinkerFault('no_such_method');
 
   /// `not_found`, `busy` and so on.
   final String name;

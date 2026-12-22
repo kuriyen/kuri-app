@@ -69,6 +69,37 @@ void main() {
     ]);
   });
 
+  test('a link is asked for, looked at and taken back', () async {
+    Uint8List says(Map<String, Object> state) =>
+        Uint8List.fromList(cbor.encode(CborValue(state)));
+    final waits = {'state': 'asked', 'until': 1797840300000, 'in': 'home'};
+    final client = FakeClient({
+      'link': says(waits),
+      'linking': says({'state': 'linked', 'account': 'ana'}),
+      'stop_linking': says({'state': 'none'}),
+    });
+    final tinker = over(client);
+    expect(await tinker.link(), waits);
+    expect(await tinker.linking(), {'state': 'linked', 'account': 'ana'});
+    expect(await tinker.stopLinking(), {'state': 'none'});
+    expect(client.asked.map((a) => (a.method, '${a.args}')), [
+      ('link', '{}'),
+      ('linking', '{}'),
+      ('stop_linking', '{}'),
+    ]);
+  });
+
+  test('a bridge that links nobody is told from one out of reach', () async {
+    const older = LinkError(
+      fault: FaultCode.methodNotFound,
+      message: 'linking',
+    );
+    await expectLater(
+      over(FakeClient({'linking': older})).linking(),
+      throwsA(equals(TinkerFault.unknownHere)),
+    );
+  });
+
   test('a first look asks for everything, naming nothing', () async {
     final client = FakeClient(
       {},

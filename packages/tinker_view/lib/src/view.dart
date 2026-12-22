@@ -9,6 +9,7 @@ import 'package:wabisabi/theme/typography.dart';
 import 'package:wabisabi/theme/wab_theme.dart';
 
 import 'conversation.dart';
+import 'linking.dart';
 import 'markup.dart';
 import 'plain.dart';
 import 'source.dart';
@@ -174,39 +175,72 @@ class _TinkerViewState extends State<TinkerView> {
           children: [
             Expanded(child: _conversation()),
             if (remark != null) _Line(remark, bad: true),
-            _state(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Focus(
-                      canRequestFocus: false,
-                      skipTraversal: true,
-                      onKeyEvent: _key,
-                      child: TextField(
-                        controller: _words,
-                        focusNode: _field,
-                        minLines: 1,
-                        maxLines: 6,
-                        textInputAction: TextInputAction.newline,
-                        decoration: const InputDecoration(
-                          hintText: 'Say something to Tinker',
+            if (_link() case final link?)
+              link
+            else ...[
+              _state(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Focus(
+                        canRequestFocus: false,
+                        skipTraversal: true,
+                        onKeyEvent: _key,
+                        child: TextField(
+                          controller: _words,
+                          focusNode: _field,
+                          minLines: 1,
+                          maxLines: 6,
+                          textInputAction: TextInputAction.newline,
+                          decoration: const InputDecoration(
+                            hintText: 'Say something to Tinker',
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(onPressed: _send, child: const Text('Send')),
-                ],
+                    const SizedBox(width: 8),
+                    FilledButton(onPressed: _send, child: const Text('Send')),
+                  ],
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
     );
   }
+
+  /// How the person gets a Tinker, while they have none and can ask for it.
+  /// It is in place of the field: there is no one to speak to yet.
+  Widget? _link() => switch (_c.notLinked ? _talk.linking : const Unknown()) {
+    Unknown() || NotOffered() || Agreed() => null,
+    Waits(:final until, :final place) => _Card(
+      title: place.isEmpty
+          ? 'Answer in the app of your account.'
+          : 'Answer in $place.',
+      text:
+          'Say yes there, and Tinker is here. '
+          'The question lapses at ${_when(until)}.',
+      action: OutlinedButton(
+        onPressed: _talk.linkingSent ? null : _talk.stopLinking,
+        child: const Text('Cancel'),
+      ),
+    ),
+    final Offered last => _Card(
+      title: 'Connect your Tinker',
+      warning: _whyNotLinked(last),
+      text:
+          'Tinker works with your own account. You are asked in the app of '
+          'that account whether it may work here.',
+      action: FilledButton(
+        onPressed: _talk.linkingSent ? null : _talk.link,
+        child: const Text('Connect Tinker'),
+      ),
+    ),
+  };
 
   /// How things stand, and what can be done about it. It is always there, so
   /// that the conversation does not move when a turn begins or ends.
@@ -215,6 +249,10 @@ class _TinkerViewState extends State<TinkerView> {
     final (text, bad) = switch (_c.link) {
       Connecting() => ('Connecting…', false),
       Broken() => ('The connection broke. Trying again…', true),
+      Down() when _c.notLinked && _talk.linking is Agreed => (
+        'Connecting…',
+        false,
+      ),
       Down(:final fault) => (_whyDown(fault), true),
       Up() when _c.stopping => ('Stopping…', false),
       Up() when _c.stopFailed => (
@@ -223,7 +261,14 @@ class _TinkerViewState extends State<TinkerView> {
       ),
       Up() when asks => ('Tinker waits for your answer.', false),
       Up() when _c.running != null => ('Tinker is at work…', false),
-      Up() => ('Tinker is ready.', false),
+      Up() => (
+        switch (_c.account) {
+          // Whose it is, for who said yes with another account than they meant.
+          final account? => 'Tinker is ready, with the account $account.',
+          null => 'Tinker is ready.',
+        },
+        false,
+      ),
     };
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
@@ -388,6 +433,27 @@ String _whyDown(TinkerFault fault) => switch (fault.name) {
   _ => 'Tinker does not run now: ${_reason(fault)}',
 };
 
+/// Why the last question came to nothing.
+String? _whyNotLinked(Offered last) => switch (last) {
+  Offered(:final fault?) => switch (fault.name) {
+    'unreachable' => 'You were not asked: there is no connection.',
+    'no_conversation' => 'You were not asked: Tinker does not run now.',
+    _ => 'You were not asked: ${_reason(fault)}',
+  },
+  Offered(ended: null) => null,
+  Offered(ended: 'refused') => 'The answer was no.',
+  Offered(ended: 'expired') => 'Nobody answered in time.',
+  Offered(ended: 'taken') =>
+    'Another link is in the way: that account’s Tinker is with someone else '
+        'here, or yours is another account’s. Take the old one away first, '
+        'where you just answered.',
+  Offered(ended: 'no_assistant') => 'That account has no Tinker.',
+  Offered(ended: 'unreachable') =>
+    'You were not asked: the accounts cannot be reached now.',
+  Offered(:final why) when why.isNotEmpty => 'That did not work: $why',
+  _ => 'That did not work.',
+};
+
 String _whyNotSent(TinkerFault fault) => switch (fault.name) {
   'unreachable' => 'Not sent: there is no connection.',
   'busy' => 'Not sent: too many messages wait already.',
@@ -426,6 +492,46 @@ class _Line extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       heightFactor: 1,
       child: Text(text, style: bad ? context.warning : context.faint),
+    ),
+  );
+}
+
+/// Something the person is to do before anything else.
+class _Card extends StatelessWidget {
+  const _Card({
+    required this.title,
+    required this.text,
+    required this.action,
+    this.warning,
+  });
+
+  final String title;
+  final String? warning;
+  final String text;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+              if (warning case final warning?)
+                Text(warning, style: context.warning),
+              Text(text),
+              Align(alignment: AlignmentDirectional.centerEnd, child: action),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }

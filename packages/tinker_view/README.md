@@ -5,8 +5,8 @@ what it says and does, what it may not do without being allowed, and a field
 to speak to it. The conversation itself is `docs/tinker.md`.
 
 The widget opens no connection, no file and no page. The app that shows it
-says where the conversation comes from, as a `TinkerSource` with the four
-methods of `docs/tinker.md`:
+says where the conversation comes from, as a `TinkerSource` with the methods
+of `docs/tinker.md`:
 
 ```dart
 Scaffold(body: TinkerView(source: MySource(link)))
@@ -20,6 +20,11 @@ that broke: the widget follows again, from where it was.
 Where not to put it: in a page the assistant can change. Code it wrote could
 press the buttons.
 
+A person who has no Tinker here is offered to connect theirs, in place of the
+field. They answer in the app of their account, and the widget finds out by
+itself, also when the page was closed or asleep meanwhile. Where the home's
+bridge links nobody, it only says that there is none.
+
 What it takes care of:
 
 - **An answer reaches the question the person saw.** It goes with the `log`
@@ -32,6 +37,8 @@ What it takes care of:
 - **Nothing is said twice by itself.** When it is not certain that words
   arrived, the widget first looks for them in the conversation, and then leaves
   it to the person to send them again.
+- **Nothing waits for a Tinker that was taken away.** The messages in the
+  queue and the questions leave the screen; the other side dropped them.
 - **What the assistant wrote is only text.** Nothing in it can be pressed,
   and a link shows its address.
 

@@ -239,6 +239,9 @@ class Conversation {
   /// The most entries kept. The oldest go first.
   static const maxEntries = 2000;
 
+  /// The refusal of someone who has no Tinker here, or no longer.
+  static const _notLinked = 'not_linked';
+
   /// How many of the newest messages' names are remembered, to know a message
   /// whose reply comes after the event about it.
   static const _maxSeen = 64;
@@ -250,6 +253,10 @@ class Conversation {
   int _newest = 0;
   int _history = 0;
   TinkerFault? _down;
+
+  /// The name of the account whose Tinker this is, if the other side says it.
+  String? get account => _account;
+  String? _account;
   final _entries = ListQueue<Entry>();
   final _seen = ListQueue<String>();
   final List<Waiting> _waiting = [];
@@ -304,8 +311,14 @@ class Conversation {
     final missed = _number(welcome['missed']);
     if (log != _log || missed != 0) _forget();
     _log = log;
+    _account = switch (welcome['account']) {
+      final String account when account.isNotEmpty => account,
+      _ => null,
+    };
     _letGo |= missed != 0;
     _history = _number(welcome['last']);
+    // Whoever is welcomed has a Tinker: one taken back was given again.
+    if (_down?.name == _notLinked) _down = null;
     // A `down` this stream had already does not come again.
     link = switch (_down) {
       null => const Up(),
@@ -413,8 +426,12 @@ class Conversation {
         if (event['how'] == 'failed') _push(Failed(at, _text(event['why'])));
         if (_running == turn) _runs(null);
       case 'down':
-        _down = TinkerFault(_text(event['error']), _text(event['why']));
-        link = Down(_down!);
+        final fault = TinkerFault(_text(event['error']), _text(event['why']));
+        if (fault.name == _notLinked) _takenAway();
+        // Taken back before this stream was opened, and given again.
+        final past = fault.name == _notLinked && n <= _history;
+        _down = past ? null : fault;
+        link = past ? const Up() : Down(fault);
       case 'up':
         _down = null;
         link = const Up();
@@ -422,6 +439,28 @@ class Conversation {
         _push(Notice(at, text));
     }
     _look();
+  }
+
+  /// Whether the person has no Tinker here, or no longer.
+  bool get notLinked => switch (link) {
+    Down(fault: TinkerFault(name: _notLinked)) => true,
+    _ => false,
+  };
+
+  /// The person's Tinker was taken back. Nothing that waited for it will
+  /// come of it, not even when they link it again.
+  void _takenAway() {
+    for (final question in _questions.toList()) {
+      settle(question.id, Settled.gone);
+    }
+    _waiting.clear();
+    _runs(null);
+  }
+
+  /// A stream was refused, or ended, because of [fault].
+  void refused(TinkerFault fault) {
+    link = Down(fault);
+    if (notLinked) _takenAway();
   }
 
   /// [question] waits no longer.

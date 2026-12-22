@@ -16,9 +16,15 @@ class Followed {
   /// Whether the view closed it.
   bool left = false;
 
-  void welcome(String log, {int last = 0, int missed = 0}) => items.add({
-    'welcome': {'log': log, 'last': last, 'missed': missed},
-  });
+  void welcome(String log, {int last = 0, int missed = 0, String? account}) =>
+      items.add({
+        'welcome': {
+          'log': log,
+          'last': last,
+          'missed': missed,
+          'account': ?account,
+        },
+      });
 
   void still() => items.add({'still': true});
 
@@ -39,6 +45,12 @@ class FakeSource implements TinkerSource {
 
   /// Answers the next follow with this instead of a stream.
   Object? refuseFollow;
+
+  /// What `linking` answers, a map or an error. It is not among [calls].
+  Object linkingSays = TinkerFault.unknownHere;
+
+  /// How often that was asked.
+  int looks = 0;
 
   /// Each call's reply, in turn; without one, a call waits.
   final replies = <Object>[];
@@ -84,6 +96,20 @@ class FakeSource implements TinkerSource {
   @override
   Future<void> stop({required String log, required String turn}) =>
       _call('stop $log $turn');
+
+  @override
+  Future<Map<Object?, Object?>> link() async => await _call('link') as Map;
+
+  @override
+  Future<Map<Object?, Object?>> linking() async {
+    looks++;
+    if (linkingSays case final Exception error) throw error;
+    return linkingSays as Map;
+  }
+
+  @override
+  Future<Map<Object?, Object?>> stopLinking() async =>
+      await _call('stop linking') as Map;
 }
 
 /// Moves the clock on by [time], and lets everything come of it. The end of a

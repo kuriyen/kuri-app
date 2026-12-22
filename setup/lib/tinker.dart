@@ -1,6 +1,6 @@
 // The person's conversation with their assistant, through the home's bridge:
-// the four methods of app `pub-tinker` (docs/tinker.md), as the widget that
-// shows it asks for them. They are here and not in the package this page
+// the methods of app `pub-tinker` (docs/tinker.md), as the widget that shows
+// it asks for them. They are here and not in the package this page
 // shares: the home's other page is what the assistant changes, and code it
 // wrote is not to speak to it.
 
@@ -45,6 +45,7 @@ class HomeTinker implements TinkerSource {
     } on LinkError catch (e) {
       // The gateway refuses what the pairing does not include.
       if (isRefusal(e)) throw TinkerFault('read_only', e.message);
+      if (e.fault == FaultCode.methodNotFound) throw TinkerFault.unknownHere;
       // Nothing serves the bridge's name now.
       if (e.fault == FaultCode.unavailable) throw TinkerFault.unreachable;
       rethrow;
@@ -128,4 +129,16 @@ class HomeTinker implements TinkerSource {
   @override
   Future<void> stop({required String log, required String turn}) =>
       _told(_app.call('stop', {'log': log, 'turn': turn}));
+
+  Future<Map<Object?, Object?>> _linking(String method) async =>
+      await _told(_app.call(method, const {})) as Map<Object?, Object?>;
+
+  @override
+  Future<Map<Object?, Object?>> link() => _linking('link');
+
+  @override
+  Future<Map<Object?, Object?>> linking() => _linking('linking');
+
+  @override
+  Future<Map<Object?, Object?>> stopLinking() => _linking('stop_linking');
 }

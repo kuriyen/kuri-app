@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'conversation.dart';
+import 'linking.dart';
 import 'source.dart';
 
 /// What came of something the person did, where the conversation cannot say
@@ -35,10 +36,22 @@ class Talk extends ChangeNotifier {
   /// How long a call may take. After it, whether it arrived is not known.
   static const _patience = Duration(seconds: 30);
 
+  /// How often a question that waits in another app is asked after.
+  static const _askAfter = Duration(seconds: 2);
+
   final TinkerSource _source;
 
   /// The conversation as far as it is known.
   final conversation = Conversation();
+
+  /// Whether the person's Tinker can be asked for, while they have none.
+  Linking get linking => _linking;
+  Linking _linking = const Unknown();
+
+  /// Whether the bridge is being told to ask, or to take that back.
+  bool get linkingSent => _linkingSent;
+  bool _linkingSent = false;
+  Timer? _askingAfter;
 
   /// What came of the last thing the person did.
   Remark? get remark => _remark;
@@ -53,6 +66,7 @@ class Talk extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _askingAfter?.cancel();
     again();
     super.dispose();
   }
@@ -79,15 +93,18 @@ class Talk extends ChangeNotifier {
       try {
         await _follow();
       } on TinkerFault catch (fault) {
-        conversation.link = fault == TinkerFault.unreachable
-            ? const Broken()
-            : Down(fault);
+        fault == TinkerFault.unreachable
+            ? conversation.link = const Broken()
+            : conversation.refused(fault);
       } on Object {
         conversation.link = const Broken();
       }
       failures = short.isActive ? failures + 1 : 0;
       short.cancel();
       _changed();
+      // Asked for again with each stream that is refused: a page that comes
+      // back finds the question where it stands.
+      if (conversation.notLinked && !_linkingSent) unawaited(_lookAtLinking());
       if (failures > 0 && !_now) {
         final pause = _pause = Completer<void>();
         final timer = Timer(
@@ -113,6 +130,7 @@ class Talk extends ChangeNotifier {
           case {'welcome': final Map<Object?, Object?> welcome}:
             conversation.welcome(welcome);
             welcomed = true;
+            if (!conversation.notLinked) _stands(const Unknown());
           case {'event': final Map<Object?, Object?> event} when welcomed:
             conversation.happened(event);
           // `still`, or what only a newer program says.
@@ -125,6 +143,77 @@ class Talk extends ChangeNotifier {
       items.cancel().ignore();
     }
     if (!welcomed && !_now) throw const FormatException('no welcome');
+  }
+
+  void _stands(Linking linking) {
+    _linking = linking;
+    _askingAfter?.cancel();
+    if (linking is Waits && !_disposed) {
+      _askingAfter = Timer(_askAfter, () => unawaited(_lookAtLinking()));
+    }
+  }
+
+  /// Learns how the question for the person's Tinker stands.
+  Future<void> _lookAtLinking() async {
+    final before = _linking;
+    try {
+      final stands = Linking.of(await _source.linking().timeout(_patience));
+      // Something the person did, or a conversation, came first.
+      if (_disposed || _linkingSent || !identical(before, _linking)) return;
+      if (stands is! Agreed) {
+        // How an earlier question ended is not why the last was not put.
+        if (stands is Offered && before is Offered && before.fault != null) {
+          return;
+        }
+        _stands(stands);
+      } else if (before is Waits) {
+        _stands(stands);
+        again();
+      } else {
+        // They agreed once, and it was taken back since.
+        _stands(const Offered());
+      }
+    } on TinkerFault catch (fault) {
+      if (_disposed || _linkingSent || !identical(before, _linking)) return;
+      _stands(switch (fault.name) {
+        'no_such_method' || 'read_only' || 'no_person' => const NotOffered(),
+        _ => before,
+      });
+    } on Object {
+      // The link broke. What was known stands until it is asked again.
+      if (!_disposed && !_linkingSent) _stands(_linking);
+    }
+    _changed();
+  }
+
+  /// Asks for the person's Tinker. They answer in another app.
+  Future<void> link() => _tellLinking(_source.link);
+
+  /// Takes that question back.
+  Future<void> stopLinking() => _tellLinking(_source.stopLinking);
+
+  Future<void> _tellLinking(
+    Future<Map<Object?, Object?>> Function() tell,
+  ) async {
+    if (_linkingSent) return;
+    final before = _linking;
+    _linkingSent = true;
+    _changed();
+    Linking stands;
+    try {
+      stands = Linking.of(await tell().timeout(_patience));
+    } on TinkerFault catch (fault) {
+      stands = before is Waits ? before : Offered(fault: fault);
+    } on Object {
+      stands = before is Waits
+          ? before
+          : const Offered(fault: TinkerFault.unreachable);
+    }
+    _linkingSent = false;
+    if (_disposed) return;
+    _stands(stands);
+    if (stands is Agreed) again();
+    _changed();
   }
 
   /// Says [text], after what was said before it. Whether it went on its way:
