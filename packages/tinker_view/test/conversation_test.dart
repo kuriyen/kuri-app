@@ -98,7 +98,7 @@ void main() {
   });
 
   test('what is not known is passed over, and what came is not read twice', () {
-    event('sang', {'text': 'la'});
+    event('unheard', {'text': 'la'});
     event('remark', {'text': 7});
     c.happened({'n': 1, 'kind': 'remark', 'text': 'again'});
     c.happened({'kind': 'remark', 'text': 'no number'});

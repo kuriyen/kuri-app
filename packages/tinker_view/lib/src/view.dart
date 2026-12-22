@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:wabisabi/theme/typography.dart';
@@ -380,7 +381,7 @@ class _TinkerViewState extends State<TinkerView> {
 String _whyDown(TinkerFault fault) => switch (fault.name) {
   'no_person' => 'This device belongs to nobody of this home.',
   'read_only' =>
-    'Only an owner can talk with Tinker, in the app or on the setup page.',
+    'Only an owner can talk with Tinker, and this page is not paired for one.',
   'not_linked' => 'You have no Tinker here yet.',
   'busy' => 'Too many devices show this conversation already.',
   'no_conversation' => 'Tinker does not run now. It may come back by itself.',
@@ -550,18 +551,51 @@ class _Question extends StatefulWidget {
 }
 
 class _QuestionState extends State<_Question> {
-  late final Timer _look;
+  /// The buttons, and whether they have been in sight for long enough: a press
+  /// that was meant for what was there a moment ago is no answer. It counts
+  /// from when they are in sight, as a list builds a question before it is
+  /// scrolled to, and again each time they come back.
+  final _buttons = GlobalKey();
+  Timer? _look;
+  bool _inSight = false;
+  bool _seen = false;
 
   @override
   void initState() {
     super.initState();
-    // A press that was meant for what was here a moment ago is no answer.
-    _look = Timer(const Duration(milliseconds: 800), () => setState(() {}));
+    WidgetsBinding.instance.addPostFrameCallback(_watch);
+  }
+
+  /// After each frame there is, and it asks for none itself.
+  void _watch(Duration _) {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback(_watch);
+    final now = _buttonsInSight();
+    if (now == _inSight) return;
+    _inSight = now;
+    _look?.cancel();
+    if (_seen) setState(() => _seen = false);
+    if (!now) return;
+    _look = Timer(
+      const Duration(milliseconds: 800),
+      () => setState(() => _seen = true),
+    );
+  }
+
+  bool _buttonsInSight() {
+    final buttons = _buttons.currentContext?.findRenderObject();
+    if (buttons is! RenderBox || !buttons.hasSize) return false;
+    final RenderObject? list = RenderAbstractViewport.maybeOf(buttons);
+    if (list is! RenderBox) return true;
+    final middle = list.globalToLocal(
+      buttons.localToGlobal(buttons.size.center(Offset.zero)),
+    );
+    return list.size.contains(middle);
   }
 
   @override
   void dispose() {
-    _look.cancel();
+    _look?.cancel();
     super.dispose();
   }
 
@@ -571,7 +605,7 @@ class _QuestionState extends State<_Question> {
     final detail = undisguised(asked.detail);
     final lines = '\n'.allMatches(detail).length + 1;
     VoidCallback? answer(bool allow) =>
-        _look.isActive ? null : () => widget.onAnswer(allow);
+        _seen ? () => widget.onAnswer(allow) : null;
     return Semantics(
       container: true,
       liveRegion: true,
@@ -617,6 +651,7 @@ class _QuestionState extends State<_Question> {
                 else
                   // Alike, so that neither is the one to press unread.
                   Wrap(
+                    key: _buttons,
                     alignment: WrapAlignment.end,
                     spacing: 8,
                     runSpacing: 8,

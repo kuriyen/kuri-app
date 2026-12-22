@@ -43,7 +43,7 @@ void main() {
         'detail': 'page.html',
       })
       ..event(6, 'answered', {'question': 'q1', 'answer': 'deny'})
-      ..event(7, 'sang', {'text': 'a kind from the future'})
+      ..event(7, 'unheard', {'text': 'a kind from the future'})
       ..event(8, 'notice', {'text': 'the login expires soon'})
       ..event(9, 'ended', {
         'turn': 't1',
@@ -132,6 +132,7 @@ void main() {
     source.reply(Exception('the link broke'));
     await settle(tester);
     expect(find.textContaining('Answer again'), findsOneWidget);
+    await settle(tester, const Duration(milliseconds: 800));
     await tester.tap(find.text('Do not allow'));
     await settle(tester);
     source.reply(const TinkerFault('not_found'));
@@ -142,6 +143,46 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Allow'), findsNothing);
+  });
+
+  testWidgets('a question counts as read from when it is in sight', (
+    tester,
+  ) async {
+    await open(tester);
+    source.now.welcome('a');
+    for (var i = 1; i <= 40; i++) {
+      source.now.event(i, 'text', {'turn': 't0', 'text': 'line $i'});
+    }
+    source.now
+      ..event(41, 'turn', {'turn': 't1', 'text': ''})
+      ..event(42, 'question', {
+        'question': 'q1',
+        'turn': 't1',
+        'tool': 'Bash',
+        'detail': 'ls',
+        'cut': false,
+      });
+    await settle(tester, const Duration(seconds: 1));
+    final list = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final end = list.position.pixels;
+    final up = end == list.position.minScrollExtent ? 60.0 : -60.0;
+    // Far enough that the buttons are out of sight, and not so far that the
+    // list lets go of them.
+    list.position.jumpTo(end + up);
+    await settle(tester, const Duration(seconds: 5));
+    expect(find.text('Allow'), findsOneWidget);
+    expect(find.text('Allow').hitTestable(), findsNothing);
+    list.position.jumpTo(end);
+    await settle(tester);
+    await settle(tester, const Duration(milliseconds: 700));
+    await tester.tap(find.text('Allow'));
+    expect(source.calls, isEmpty);
+    await settle(tester, const Duration(milliseconds: 100));
+    await tester.tap(find.text('Allow'));
+    await settle(tester);
+    expect(source.calls, ['answer a q1 true']);
+    source.reply(true);
+    await settle(tester);
   });
 
   testWidgets('a question that is long says so beside the buttons', (
