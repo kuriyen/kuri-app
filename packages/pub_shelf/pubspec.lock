@@ -224,6 +224,13 @@ packages:
       url: "https://github.com/kuriyen/kuri-link"
     source: git
     version: "0.8.0"
+  kuri_look:
+    dependency: "direct main"
+    description:
+      path: "../kuri_look"
+      relative: true
+    source: path
+    version: "0.1.0"
   kuri_shell:
     dependency: transitive
     description:
@@ -519,10 +526,12 @@ packages:
   wabisabi:
     dependency: "direct main"
     description:
-      path: "../wabisabi"
-      relative: true
-    source: path
-    version: "0.2.4"
+      path: "."
+      ref: e03f0c932cf281f30fce4520e9ebc14096ab8631
+      resolved-ref: e03f0c932cf281f30fce4520e9ebc14096ab8631
+      url: "https://github.com/bayanasar/wabisabi.git"
+    source: git
+    version: "0.3.1"
   web:
     dependency: "direct main"
     description:

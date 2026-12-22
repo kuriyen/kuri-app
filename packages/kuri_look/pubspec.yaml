@@ -1,0 +1,20 @@
+name: kuri_look
+description: "How these pages look: wabisabi's theme in WenKai, and the few widgets they share."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  wabisabi:
+    git:
+      url: https://github.com/bayanasar/wabisabi.git
+      ref: e03f0c932cf281f30fce4520e9ebc14096ab8631
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

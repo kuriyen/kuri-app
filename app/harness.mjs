@@ -381,7 +381,7 @@ async function main() {
   const apps = await evaluate("window.kuriPub.showNames('app')");
   check(apps.items.map((i) => i.name).join() === "筆記", "the app's name");
   await until("a CJK font from this origin", async () => requested.slice(sinceReload).some((r) =>
-    r.startsWith("/fonts/notosans") || r === "/assets/packages/wabisabi/fonts/WabKai-Regular.ttf"));
+    r.startsWith("/fonts/notosans") || r === "/assets/packages/wabisabi/assets/fonts/WabKai-Regular.ttf"));
   result.fallback_fonts_loaded = requested.filter((r) => r.startsWith("/fonts/")).map((r) => r.split("/")[2]);
   if (process.env.SHOT_CJK) {
     await sleep(1000);

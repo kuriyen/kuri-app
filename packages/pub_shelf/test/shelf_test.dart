@@ -17,7 +17,7 @@ import 'package:pub_shelf/nexus.dart';
 import 'package:pub_shelf/shelf.dart';
 import 'package:pub_shelf/shelf_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:wabisabi/kai.dart';
+import 'package:kuri_look/kai.dart';
 
 Uint8List bytes(String s) => Uint8List.fromList(utf8.encode(s));
 

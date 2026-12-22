@@ -6,7 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:wabisabi/parts.dart' show Empty;
+import 'package:kuri_look/parts.dart' show Empty;
 
 import 'folder_pick.dart';
 import 'parts.dart' show NotRead, iconOfPlace, small;

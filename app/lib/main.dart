@@ -13,7 +13,7 @@ import 'package:kuri_home/paired_page.dart';
 import 'package:kuri_library/kuri_library.dart';
 import 'package:kuri_link/kuri_link.dart' show KuriLinkLib;
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:wabisabi/kai.dart';
+import 'package:kuri_look/kai.dart';
 
 import 'apps.dart';
 import 'front.dart';

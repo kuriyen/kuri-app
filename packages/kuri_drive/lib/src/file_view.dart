@@ -7,9 +7,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:wabisabi/parts.dart' show Empty;
+import 'package:kuri_look/parts.dart' show Empty;
 import 'package:wabisabi/theme/wab_colors.dart';
-import 'package:wabisabi/theme/wab_theme.dart' show kWabMonoFallback;
+import 'package:wabisabi/theme/wab_theme.dart' show kWabHansMonoFallback;
 
 import 'acts.dart';
 import 'api.dart';
@@ -391,8 +391,8 @@ class _PreviewState extends State<_Preview> {
               child: Text(
                 utf8.decode(bytes, allowMalformed: true),
                 style: TextStyle(
-                  fontFamily: kWabMonoFallback.first,
-                  fontFamilyFallback: kWabMonoFallback,
+                  fontFamily: kWabHansMonoFallback.first,
+                  fontFamilyFallback: kWabHansMonoFallback,
                   fontSize: 13,
                   height: 1.45,
                   color: wab.textColor,

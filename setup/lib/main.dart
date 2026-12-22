@@ -15,7 +15,7 @@ import 'package:pub_shelf/browser.dart';
 import 'package:pub_shelf/shelf.dart' show PickedArchive;
 import 'package:pub_shelf/shelf_view.dart';
 import 'package:tinker_view/tinker_view.dart';
-import 'package:wabisabi/kai.dart';
+import 'package:kuri_look/kai.dart';
 import 'package:wabisabi/theme/wab_colors.dart';
 
 import 'item_versions.dart';

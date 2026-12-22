@@ -22,7 +22,7 @@ const _width = 760.0;
 /// two look the same, and none are joined into one.
 const _code = TextStyle(
   fontFamily: kWabMonoFamily,
-  fontFamilyFallback: kWabMonoFallback,
+  fontFamilyFallback: kWabHansMonoFallback,
   fontFeatures: [FontFeature.disable('calt'), FontFeature.disable('liga')],
 );
 

@@ -44,7 +44,7 @@ digits of both homes' ids, and staying is the first choice.
 What this page shares with the setup page is in packages beside it:
 `packages/kuri_home` pairs, keeps the connection and speaks to the home's
 services, `packages/pub_shelf` is the patch tab (below), and
-`packages/wabisabi` is the theme and its fonts. The depot is spoken to in CBOR
+`packages/kuri_look` is the theme and its fonts. The depot is spoken to in CBOR
 from Dart (`packages/kuri_home/lib/depot.dart`), as
 [the contract](https://github.com/kuriyen/kuri-pub/blob/main/docs/contract.md) writes it down: Kuri Link's Dart package
 carries the calls, and its bindings are the only generated API the library
@@ -205,8 +205,8 @@ them in; they are split, so a browser loads only the few it shows. The harness
 names an app in Chinese and checks that its font came from this origin: WenKai
 whole, or a Noto fallback from `fonts/` if WenKai is not in yet.
 
-The page's own face is wabisabi's WenKai (`packages/wabisabi/README.md`). Its
-Latin cut, 220 KB, comes with the first frame; the whole font, 15 MB, is
+The page's own face is wabisabi's WenKai (`packages/kuri_look/README.md`). Its
+Latin cut, 270 KB, comes with the first frame; the whole font, 15 MB, is
 fetched after it. Until then a Chinese character is drawn in the Noto
 fallback above, and once WenKai is in, text is laid out again in it.
 

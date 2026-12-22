@@ -1,8 +1,7 @@
 // What more than one part of the pages is drawn with.
 
 import 'package:flutter/material.dart';
-
-import 'theme/wab_colors.dart';
+import 'package:wabisabi/theme/wab_colors.dart';
 
 /// Below this width a part of a page lays itself out for a phone.
 const narrowWidth = 600.0;

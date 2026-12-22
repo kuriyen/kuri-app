@@ -43,6 +43,14 @@ cd "$here"
 # asks pub.dev for advisories.
 flutter build web --release --no-pub --no-web-resources-cdn --csp
 
+# A page fetches every font of its manifest before its first frame. The kit's
+# whole Chinese faces come off it, and the page loads the one it draws with
+# after (packages/kuri_look). The others, 69 MB, are not served at all.
+(cd "$root/packages/kuri_look" && dart run wabisabi:defer_web_fonts "$here/build/web")
+kit=build/web/assets/packages/wabisabi/assets/fonts
+rm "$kit"/WabZhengKai*.ttf "$kit"/WabKaiCommon*.ttf "$kit"/WabKai-Medium.ttf
+[ -s "$kit/WabKai-Regular.ttf" ] || { echo "the kit has no WabKai-Regular.ttf" >&2; exit 1; }
+
 # The fallback fonts this engine names, as paths under Google's /s/.
 grep -o -E '"[a-z0-9]+/v[0-9]+/[^"]+\.woff2"' build/web/main.dart.js | tr -d '"' | sort -u \
   > build/fallback-fonts.txt

@@ -24,8 +24,12 @@ dependencies:
       path: dart
   shared_preferences: ^2.5.0
   # The theme and the fonts.
+  kuri_look:
+    path: ../kuri_look
   wabisabi:
-    path: ../wabisabi
+    git:
+      url: https://github.com/bayanasar/wabisabi.git
+      ref: e03f0c932cf281f30fce4520e9ebc14096ab8631
   web: ^1.1.0
 
 dev_dependencies:

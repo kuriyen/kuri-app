@@ -6,7 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:wabisabi/parts.dart';
+import 'package:kuri_look/parts.dart';
 import 'package:wabisabi/theme/wab_colors.dart';
 
 import 'api.dart';

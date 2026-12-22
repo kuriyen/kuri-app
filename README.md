@@ -17,7 +17,9 @@ and its history here is that front end's.
   ([its README](packages/kuri_chat/README.md)) and `kuri_drive`
   ([its README](packages/kuri_drive/README.md)) are such apps; `kuri_home`
   pairs a browser, keeps its connection and speaks to the home's services;
-  `wabisabi` is the theme; `tinker_view` is the conversation with the home's
+  `kuri_look` is how they look, which is the widget kit
+  [wabisabi](https://github.com/bayanasar/wabisabi)'s theme
+  ([its README](packages/kuri_look/README.md)); `tinker_view` is the conversation with the home's
   assistant; `pub_shelf` is the home's mods and lists, as an owner tends them.
 - `crates/kuri-pub-ffi`: the one native library it loads, which is
   [Kuri Link](https://github.com/kuriyen/kuri-link)'s bindings: how it

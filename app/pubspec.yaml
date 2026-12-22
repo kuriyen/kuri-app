@@ -41,8 +41,8 @@ dependencies:
     path: ../packages/pub_shelf
   shared_preferences: ^2.5.0
   # The theme and the fonts, shared with the setup page.
-  wabisabi:
-    path: ../packages/wabisabi
+  kuri_look:
+    path: ../packages/kuri_look
   web: ^1.1.0
 
 dev_dependencies:

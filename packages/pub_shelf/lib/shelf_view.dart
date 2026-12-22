@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/format.dart';
-import 'package:wabisabi/parts.dart';
+import 'package:kuri_look/parts.dart';
 import 'package:wabisabi/theme/typography.dart' show kWabMonoFamily;
 import 'package:wabisabi/theme/wab_colors.dart';
 

@@ -10,7 +10,7 @@ import 'package:kuri_pub_app/apps.dart';
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/patch.dart';
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:wabisabi/kai.dart';
+import 'package:kuri_look/kai.dart';
 
 /// The services an app of this page may call. A change to the page is code
 /// that the home's assistant may have written, so none is here that acts for

@@ -4,7 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
 import 'package:wabisabi/theme/wab_colors.dart';
-import 'package:wabisabi/theme/wab_theme.dart' show kWabMonoFallback;
+import 'package:wabisabi/theme/wab_theme.dart' show kWabHansMonoFallback;
 
 import 'api.dart';
 import 'blocks.dart';
@@ -181,8 +181,8 @@ class _SaidState extends State<Said> {
               child: Text(
                 block.text,
                 style: TextStyle(
-                  fontFamily: kWabMonoFallback.first,
-                  fontFamilyFallback: kWabMonoFallback,
+                  fontFamily: kWabHansMonoFallback.first,
+                  fontFamilyFallback: kWabHansMonoFallback,
                   fontSize: 13,
                   height: 1.45,
                   color: style.color,

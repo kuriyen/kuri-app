@@ -1,15 +1,16 @@
 // The kit's theme with its WenKai as the face of all text, as the kit means
 // it, and WenKai whole, which comes after the first frame.
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
+import 'package:wabisabi/theme/typography.dart';
+import 'package:wabisabi/theme/wab_colors.dart';
+import 'package:wabisabi/theme/wab_theme.dart';
 
-import 'theme/typography.dart';
-import 'theme/wab_colors.dart';
-import 'theme/wab_theme.dart';
-
-/// The theme, light and dark. The kit's own names WenKai only as the
-/// fallback, which leaves Latin text in Material's Roboto.
+/// The theme, light and dark. The kit's own names its faces only as the
+/// fallback, which leaves Latin text in Material's Roboto, and draws Chinese
+/// in another one first.
 final wabLight = _allKai(
   _allWab(
     WabTheme.materialTheme(lightTheme: true),
@@ -57,14 +58,14 @@ ThemeData _allWab(ThemeData t, WabColors wab, {required Color onInverse}) {
 }
 
 ThemeData _allKai(ThemeData t) {
-  // WabKai is only WenKai's Latin cut here, so every style names the chain
-  // that goes on to the whole font (README.md).
   TextStyle? kai(TextStyle? s) => s?.copyWith(
-    fontFamily: kWabKaiFamily,
-    fontFamilyFallback: kWabKaiFallback,
+    fontFamily: kWabHansKaiFamily,
+    fontFamilyFallback: kWabHansKaiFallback,
   );
-  TextTheme all(TextTheme tt) =>
-      tt.apply(fontFamily: kWabKaiFamily, fontFamilyFallback: kWabKaiFallback);
+  TextTheme all(TextTheme tt) => tt.apply(
+    fontFamily: kWabHansKaiFamily,
+    fontFamilyFallback: kWabHansKaiFallback,
+  );
   return t.copyWith(
     textTheme: all(t.textTheme),
     primaryTextTheme: all(t.primaryTextTheme),
@@ -77,17 +78,24 @@ ThemeData _allKai(ThemeData t) {
   );
 }
 
-/// WenKai whole: 15 MB, so it is fetched only once the first frame is
-/// drawn. Until it is in, text in the theme is drawn in WabKai's Latin cut,
-/// and any other character in the fallback fonts the page serves (Noto);
-/// once it is in, the engine lays text out again with it.
+/// Where the kit keeps WenKai whole.
+@visibleForTesting
+const fullKai = 'packages/wabisabi/assets/fonts/WabKai-Regular.ttf';
+
+/// WenKai whole, for a page: 15 MB, so `tools/build-page.sh` keeps it from
+/// loading before the first frame, and this fetches it after. Until it is in,
+/// text is drawn in the kit's Latin cut of it, and any other character in the
+/// fallback fonts the page serves (Noto); then it is laid out again.
+///
+/// The kit's own loader would fetch its other faces too, 80 MB in all, and
+/// WenKai alone has every character these pages draw it for.
 Future<void> loadFullKai() async {
+  if (!kIsWeb) return; // The engine has it already.
   await WidgetsBinding.instance.endOfFrame;
   try {
-    await (FontLoader(kWabKaiFullFamily)..addFont(
-          rootBundle.load('packages/wabisabi/fonts/WabKai-Regular.ttf'),
-        ))
-        .load();
+    await (FontLoader(
+      kWabHansKaiFamily,
+    )..addFont(rootBundle.load(fullKai))).load();
   } catch (e) {
     // The fallback fonts stand in; nothing else depends on it.
     debugPrint('WenKai not loaded: $e');

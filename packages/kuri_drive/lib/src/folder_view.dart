@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:wabisabi/parts.dart' show Empty;
+import 'package:kuri_look/parts.dart' show Empty;
 import 'package:wabisabi/theme/wab_colors.dart';
 
 import 'acts.dart';

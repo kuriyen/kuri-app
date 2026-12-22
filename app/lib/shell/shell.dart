@@ -6,7 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:wabisabi/parts.dart' show narrowWidth;
+import 'package:kuri_look/parts.dart' show narrowWidth;
 
 import 'device.dart';
 import 'trail.dart';
