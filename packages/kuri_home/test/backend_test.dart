@@ -79,6 +79,20 @@ class _Streams extends FakeClient {
   return (events: events, errors: errors, done: done);
 }
 
+/// A service that reads no more: a write after [reads] of them fails.
+class _Deaf extends FakeStream {
+  _Deaf(super.incoming, {this.reads = 0});
+  final int reads;
+
+  @override
+  Future<void> write({required List<int> data}) async {
+    if (written.length >= reads) {
+      throw const LinkError(message: 'the stream was stopped');
+    }
+    return super.write(data: data);
+  }
+}
+
 void main() {
   group('a call', () {
     test('goes to the service its contract names, once reached', () async {
@@ -444,6 +458,169 @@ void main() {
       final file = await get(stream);
       expect(await file.bytes.first, hasLength(16));
       expect(stream.disposed, 1);
+    });
+  });
+
+  group('a file sent', () {
+    final kept = {
+      'entry': {'name': 'a.txt', 'size': 6},
+    };
+    Stream<List<int>> parts([int count = 2]) => Stream.fromIterable([
+      for (var i = 0; i < count; i++) Uint8List.fromList([i, i, i]),
+    ]);
+
+    Transfer put(
+      LinkStream stream, {
+      FakeClient? client,
+      Stream<List<int>>? bytes,
+      int length = 6,
+    }) =>
+        LinkBackend(
+          (_) async => client ?? FakeClient(const {}, streams: {'put': stream}),
+        ).upload(
+          'pub-drive/1',
+          'put',
+          bytes ?? parts(),
+          name: 'a.txt',
+          type: 'text/plain',
+          length: length,
+          args: {'place': 'Family', 'path': 'a.txt', 'replace': null},
+        );
+
+    test('is its size, its bytes, the end, and then the answer', () async {
+      final stream = FakeStream(_cbor(kept), chunk: 5);
+      final client = FakeClient(const {}, streams: {'put': stream});
+      final sent = put(stream, client: client);
+      final told = sent.progress.toList();
+      expect(await sent.done, kept);
+      expect(client.asked.single.args, {
+        'place': 'Family',
+        'path': 'a.txt',
+        'size': 6,
+      });
+      expect(stream.written, [
+        [0, 0, 0],
+        [1, 1, 1],
+      ]);
+      expect(stream.finished, 1);
+      expect(stream.disposed, 1);
+      expect(await told, [3, 6]);
+    });
+
+    test('is written and counted in small parts', () async {
+      final stream = FakeStream(_cbor(kept));
+      const length = (256 << 10) * 2 + 1;
+      final sent = put(
+        stream,
+        bytes: Stream.value(Uint8List(length)),
+        length: length,
+      );
+      final told = sent.progress.toList();
+      await sent.done;
+      expect(await told, [256 << 10, 512 << 10, length]);
+    });
+
+    test('that has nothing in it is sent all the same', () async {
+      final stream = FakeStream(_cbor(kept));
+      final sent = put(stream, bytes: const Stream.empty(), length: 0);
+      expect(await sent.done, kept);
+      expect((stream.written.length, stream.finished), (0, 1));
+    });
+
+    test('refused before it began costs none of its bytes', () async {
+      var read = false;
+      final sent = put(
+        FakeStream(Uint8List(0)),
+        client: FakeClient(
+          const {},
+          streams: {
+            'put': const LinkError(
+              fault: FaultCode.app,
+              message: 'conflict: a.txt is there',
+            ),
+          },
+        ),
+        bytes: () async* {
+          read = true;
+          yield Uint8List(6);
+        }(),
+      );
+      await expectLater(sent.done, throwsA(_refused('conflict')));
+      expect(read, isFalse);
+    });
+
+    test('refused on the way fails as the service says', () async {
+      final refusal = _cbor({
+        'error': {'code': 'storage', 'detail': 'the disk is full'},
+      });
+      for (final stream in [FakeStream(refusal), _Deaf(refusal, reads: 1)]) {
+        await expectLater(put(stream).done, throwsA(_refused('storage')));
+        expect(stream.disposed, 1);
+      }
+    });
+
+    test('cut off without an answer is not told as kept', () async {
+      for (final stream in [
+        _Deaf(Uint8List(0)),
+        FakeStream(Uint8List(0)),
+        FakeStream(_cbor(kept), breaksAfter: 2),
+      ]) {
+        await expectLater(
+          put(stream).done,
+          throwsA(_refused('unreachable', offline: true)),
+        );
+        expect(stream.disposed, 1);
+      }
+    });
+
+    test('that is not as long as it was is not ended', () async {
+      for (final count in [1, 3]) {
+        final stream = FakeStream(_cbor(kept));
+        await expectLater(
+          put(stream, bytes: parts(count)).done,
+          throwsA(_refused('unreadable')),
+        );
+        expect((stream.finished, stream.disposed), (0, 1));
+      }
+    });
+
+    test('that this device cannot read is no fault of the home', () async {
+      final stream = FakeStream(_cbor(kept));
+      await expectLater(
+        put(stream, bytes: Stream.error(StateError('a folder'))).done,
+        throwsA(_refused('unreadable')),
+      );
+      expect((stream.finished, stream.disposed), (0, 1));
+    });
+
+    test('given up on is freed, and never ended', () async {
+      final stream = FakeStream(_cbor(kept));
+      final sent = put(stream);
+      sent.progress.listen((_) => sent.cancel());
+      await expectLater(sent.done, throwsA(_refused('cancelled')));
+      await pumpEventQueue();
+      expect(stream.written, hasLength(1));
+      expect((stream.finished, stream.disposed), (0, 1));
+
+      final early = FakeStream(_cbor(kept));
+      final never = put(early)..cancel();
+      await expectLater(never.done, throwsA(_refused('cancelled')));
+      await pumpEventQueue();
+      expect((early.written.length, early.disposed), (0, 1));
+    });
+
+    test('to a method that is not known here is a mistake of the app\'s', () {
+      expect(
+        () => LinkBackend((_) async => FakeClient(const {})).upload(
+          'chat/1',
+          'put',
+          const Stream.empty(),
+          name: 'a',
+          type: '',
+          length: 0,
+        ),
+        throwsArgumentError,
+      );
     });
   });
 }

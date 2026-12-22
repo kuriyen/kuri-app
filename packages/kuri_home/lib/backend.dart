@@ -74,11 +74,53 @@ final class ChatWire implements StreamWire {
   bool passes(String code) => code == 'storage';
 }
 
+/// How one service takes a file, and what it says once it has it.
+abstract interface class FileWire {
+  /// The arguments that open the stream: the app's own, and what the service
+  /// wants to know of the file.
+  Map<String, Object?> asked(
+    Map<String, Object?> args, {
+    required String name,
+    required String type,
+    required int length,
+  });
+
+  /// What [reply], the one answer behind the bytes, tells the app; a
+  /// [BackendError] where the file was not kept.
+  Object? read(Map<String, Object?> reply);
+}
+
+/// `put`, as pub's services take a file: its size first, then an answer that
+/// has an `error`, or else says what became of it.
+final class PutWire implements FileWire {
+  const PutWire();
+
+  @override
+  Map<String, Object?> asked(
+    Map<String, Object?> args, {
+    required String name,
+    required String type,
+    required int length,
+  }) => {...args, 'size': length};
+
+  @override
+  Object? read(Map<String, Object?> reply) => switch (reply) {
+    {'error': {'code': final String code, 'detail': final String detail}} =>
+      throw BackendError(code, message: detail),
+    {'error': _} => throw const BackendError(
+      'bad_answer',
+      message: 'not an error of put',
+    ),
+    _ => reply,
+  };
+}
+
 class LinkBackend implements Backend {
   /// [reach] gives a client of the home's service of a name.
   LinkBackend(
     Future<LinkClient> Function(String service) reach, {
     this.wires = const {('chat/1', 'chat.follow'): ChatWire()},
+    this.takes = const {('pub-drive/1', 'put'): PutWire()},
     this.silence = const Duration(seconds: 50),
     this.steady = const Duration(seconds: 5),
     this.longest = const Duration(seconds: 30),
@@ -88,6 +130,9 @@ class LinkBackend implements Backend {
 
   /// The streams there are, by contract and method.
   final Map<(String, String), StreamWire> wires;
+
+  /// The methods that take a file, by contract and method.
+  final Map<(String, String), FileWire> takes;
 
   /// How long a stream may say nothing before it is taken for cut: more than
   /// two heartbeats of the slowest service.
@@ -135,7 +180,6 @@ class LinkBackend implements Backend {
     ).events;
   }
 
-  /// No contract here takes a file this way yet.
   @override
   Transfer upload(
     String contract,
@@ -145,7 +189,21 @@ class LinkBackend implements Backend {
     required String type,
     required int length,
     Object? args,
-  }) => throw UnsupportedError('no way yet to send a file to $contract');
+  }) {
+    final wire = takes[(contract, method)];
+    if (wire == null) {
+      throw ArgumentError('$contract takes no file by $method known here');
+    }
+    return _Sending(
+      open: () => _app(contract).open(
+        method,
+        wire.asked(_map(args), name: name, type: type, length: length),
+      ),
+      bytes: bytes,
+      length: length,
+      read: wire.read,
+    );
+  }
 
   /// The bytes of one stream of the service's, which says neither how many
   /// there are nor of what type.
@@ -160,6 +218,138 @@ class LinkBackend implements Backend {
     } catch (e) {
       throw _error(e);
     }
+  }
+}
+
+/// A file on its way to a service: its bytes, the end, then the answer.
+class _Sending implements Transfer {
+  _Sending({
+    required this.open,
+    required this.bytes,
+    required this.length,
+    required this.read,
+  }) {
+    // Whoever only watches the progress is told nothing by an error here.
+    _done.future.ignore();
+    unawaited(_send());
+  }
+
+  final Future<LinkStream> Function() open;
+  final Stream<List<int>> bytes;
+  final int length;
+  final Object? Function(Map<String, Object?> reply) read;
+
+  /// The most that is written at once, which is how finely it is counted.
+  static const _part = 256 << 10;
+
+  /// The largest answer there may be.
+  static const _longest = 1 << 20;
+
+  final _progress = StreamController<int>.broadcast();
+  final _done = Completer<Object?>();
+  LinkStream? _stream;
+
+  @override
+  Stream<int> get progress => _progress.stream;
+  @override
+  Future<Object?> get done => _done.future;
+
+  @override
+  void cancel() => _end(error: const BackendError('cancelled'));
+
+  /// Once, whatever comes after. A stream let go of before its end is a file
+  /// the service does not keep.
+  void _end({Object? answer, Object? error}) {
+    if (_done.isCompleted) return;
+    error == null ? _done.complete(answer) : _done.completeError(error);
+    _stream?.dispose();
+    unawaited(_progress.close());
+  }
+
+  Future<void> _send() async {
+    try {
+      final stream = await open();
+      if (_done.isCompleted) return stream.dispose();
+      _stream = stream;
+      // A service that refuses says so and reads no further: its answer, not
+      // the write that failed, is what became of the file.
+      Object? failed;
+      try {
+        await _write(stream);
+        if (_done.isCompleted) return;
+        await stream.finish();
+      } on BackendError {
+        rethrow;
+      } catch (e) {
+        failed = e;
+      }
+      _end(answer: read(await _answer(stream, failed)));
+    } catch (e) {
+      _end(error: _error(e));
+    }
+  }
+
+  Future<void> _write(LinkStream stream) async {
+    var sent = 0;
+    final parts = StreamIterator(bytes);
+    try {
+      while (await _next(parts)) {
+        final part = parts.current;
+        if (sent + part.length > length) throw _changed;
+        for (var at = 0; at < part.length; at += _part) {
+          final end = at + _part < part.length ? at + _part : part.length;
+          await stream.write(data: part.sublist(at, end));
+          if (_done.isCompleted) return;
+          _progress.add(sent += end - at);
+        }
+      }
+    } finally {
+      await parts.cancel();
+    }
+    if (sent < length) throw _changed;
+  }
+
+  static const _changed = BackendError(
+    'unreadable',
+    message: 'the file is not as long as it was',
+  );
+
+  /// It is the device's to give, and no fault of the home's if it cannot.
+  Future<bool> _next(StreamIterator<List<int>> parts) async {
+    try {
+      return await parts.moveNext();
+    } on BackendError {
+      rethrow;
+    } catch (e) {
+      throw BackendError('unreadable', message: '$e');
+    }
+  }
+
+  Future<Map<String, Object?>> _answer(
+    LinkStream stream,
+    Object? failed,
+  ) async {
+    final reply = BytesBuilder(copy: false);
+    try {
+      while (true) {
+        final part = await stream.read(max: 1 << 16);
+        if (part.isEmpty) break;
+        reply.add(part);
+        if (reply.length > _longest) {
+          throw const FormatException('an answer without end');
+        }
+      }
+    } on LinkError {
+      if (failed != null) throw failed;
+      rethrow;
+    }
+    if (reply.isEmpty) {
+      throw failed ?? const LinkError(message: 'it ended without an answer');
+    }
+    return switch (_value(cbor.decode(reply.takeBytes()))) {
+      final Map<String, Object?> answer => answer,
+      _ => throw const FormatException('an answer that is not a map'),
+    };
   }
 }
 
