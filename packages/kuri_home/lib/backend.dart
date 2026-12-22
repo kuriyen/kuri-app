@@ -367,7 +367,9 @@ class _Fetched implements Download {
   @override
   String get type => '';
 
-  /// A stream that is cut fails to be read, so its end is the file's.
+  /// A connection that is cut fails to be read. Of a service that fails on the
+  /// way, Kuri Link 0.8.0 does not tell: the file looks whole there, which only
+  /// an app that knows its size can see. Its next version tells the two apart.
   @override
   late final Stream<List<int>> bytes = _read();
 
