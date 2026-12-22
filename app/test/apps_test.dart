@@ -1,0 +1,44 @@
+// The list the shell is given, and what may be in it.
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_pub_app/apps.dart';
+import 'package:kuri_pub_app/front.dart';
+import 'package:kuri_pub_app/patch.dart';
+import 'package:kuri_shell/kuri_shell.dart';
+
+/// The services an app of this page may call. A change to the page is code
+/// that the home's assistant may have written, so none is here that acts for
+/// an owner, speaks to an assistant, or says what the page is to become: those
+/// are another program's, and what pairs this page leaves them out.
+const _services = {'pub', 'pub-library'};
+
+void main() {
+  final apps = homeApps(
+    Front(),
+    library: () => throw StateError('not shown'),
+    shelf: () => throw StateError('not shown'),
+    hooks: PatchHooks(openLink: (_) {}, pickArchive: () async => null),
+  );
+
+  test('no app calls a service that is not this page\'s to call', () {
+    for (final app in apps.whereType<KuriApp>()) {
+      expect(app.services.difference(_services), isEmpty, reason: app.id);
+    }
+  });
+
+  test('each has an id of its own, a name, and contracts with a version', () {
+    expect(apps.map((a) => a.id).toSet(), hasLength(apps.length));
+    for (final app in apps) {
+      expect(app.id, matches(RegExp(r'^[a-z][a-z0-9-]*$')));
+      expect(app.names['en'], isNotEmpty);
+    }
+    for (final app in apps.whereType<KuriApp>()) {
+      expect(app.contracts, everyElement(matches(RegExp(r'^[a-z-]+/[0-9]+$'))));
+      expect(
+        app.outside.map((o) => Uri.parse(o).origin),
+        app.outside,
+        reason: 'origins, and no more than that',
+      );
+    }
+  });
+}

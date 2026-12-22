@@ -217,7 +217,7 @@ packages:
     source: git
     version: "0.8.0"
   kuri_shell:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../packages/kuri_shell"
       relative: true

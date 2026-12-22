@@ -157,24 +157,6 @@ void exposeHooks(Front front, Future<void> ready, String? ticket) {
   web.window.setProperty('kuriPub'.toJS, api);
 }
 
-const _placeKey = 'kuri-pub.place';
-
-/// The place of the page this browser was in last; null where none.
-String? readPlace() {
-  try {
-    return web.window.localStorage.getItem(_placeKey);
-  } catch (_) {
-    return null;
-  }
-}
-
-/// Remembers the place of the page this browser is in.
-void writePlace(String place) {
-  try {
-    web.window.localStorage.setItem(_placeKey, place);
-  } catch (_) {}
-}
-
 /// How long an object URL handed to a download stays valid: the browser
 /// reads the file from it once the download starts, which on a phone may
 /// wait for the person to confirm it.

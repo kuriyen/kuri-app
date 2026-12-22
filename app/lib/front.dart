@@ -2,10 +2,14 @@
 // and the harness's hooks both drive this.
 
 import 'package:flutter/foundation.dart';
+import 'package:kuri_home/backend.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/format.dart';
 import 'package:kuri_home/home.dart';
+import 'package:kuri_home/home_who.dart';
 import 'package:kuri_home/paired_page.dart';
+import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError;
+import 'package:kuri_shell/kuri_shell.dart' show Dot;
 
 import 'download.dart';
 
@@ -75,12 +79,35 @@ class Front extends PairedPage {
   Future<void> openOn(Depot depot, {ThisApp? app}) {
     this.app = app;
     return enter(
-      Connection(depot, (app) async => throw StateError('no $app here')),
+      Connection(
+        depot,
+        (app) async =>
+            throw LinkError(fault: FaultCode.denied, message: 'no $app here'),
+      ),
     );
   }
 
+  /// The home's services and who is here, for the apps; null until the home
+  /// was asked.
+  LinkBackend? backend;
+  HomeWho? who;
+
   @override
-  Future<void> connected() => showKinds();
+  Future<void> connected() async {
+    final backend = LinkBackend(connection.reach);
+    late final HomeWho who;
+    await Future.wait([
+      HomeWho.ask(
+        backend,
+        paired: Dot(id: connection.home, name: ''),
+        gone: 'Someone who left',
+      ).then((w) => who = w),
+      showKinds(),
+    ]);
+    this.backend = backend;
+    this.who = who;
+    notifyListeners();
+  }
 
   List<KindCount> kinds = const [];
   String? kind;

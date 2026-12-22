@@ -26,8 +26,8 @@ kuri-link-gateway pair browser --role preview --app pub/kinds --app pub/list --a
 **A change to this page is asked for on the home's setup page**, never here:
 this page is what a change changes, so nothing in it may speak for its person
 (docs/setup.md, "The setup page"). When the page's server says what app the
-page is and where the setup page is, **Ask for a change** in the top bar opens
-the setup page for this app. The server answers `/.kuri/app.json` with
+page is and where the setup page is, **Ask for a change**, beside the tabs and
+in Settings, opens the setup page for this app. The server answers `/.kuri/app.json` with
 `{"kind": …, "name": …, "channel": …, "setup": "https://…"}`: the name the
 depot keeps the page under, the channel the server serves, and the setup
 page's address, which has a host name of its own. The server serves this file
@@ -40,9 +40,9 @@ The page keeps its key and the home's address in the origin's local storage
 clearing the site's data means pairing again.
 
 What this page shares with the setup page is in packages beside it:
-`packages/kuri_home` pairs, keeps the connection and speaks to the depot,
-`packages/pub_shelf` is the patch tab (below), and `packages/wabisabi` is the
-theme and its fonts. The depot is spoken to in CBOR
+`packages/kuri_home` pairs, keeps the connection and speaks to the home's
+services, `packages/pub_shelf` is the patch tab (below), and
+`packages/wabisabi` is the theme and its fonts. The depot is spoken to in CBOR
 from Dart (`packages/kuri_home/lib/depot.dart`), as
 [the contract](https://github.com/kuriyen/kuri-pub/blob/main/docs/contract.md) writes it down: Kuri Link's Dart package
 carries the calls, and its bindings are the only generated API the library
@@ -50,6 +50,29 @@ can hold.
 
 Needs Kuri Link 0.4.0: browser tickets, and the Dart bindings built for the
 web.
+
+## The shell
+
+Once paired, the page is a shell (`lib/shell/`) around the home's apps, each a
+tab: Library, Patch, Depot, then Settings. The list is `lib/apps.dart`, and
+adding an app is adding an entry to it. What the shell and an app owe each
+other is [kuri_shell's](../packages/kuri_shell/README.md) to say; an app never
+names the shell it runs in.
+
+- **Who is here** is what the home's chat says of whoever this browser was
+  paired for (`packages/kuri_home/lib/home_who.dart`), or no more than that
+  they were paired, where the home has no chat. The apps are started for them,
+  and stopped and started anew when it is somebody else.
+- **The address** says which app is shown and where in it:
+  `#/library/series/7`. It stays in the browser: what follows a `#` is never
+  sent to the page's server. A visit without one begins with the app this
+  browser showed last. A pairing ticket also comes after the `#`, and never
+  begins with a `/`.
+- **Back** first closes the page or dialog that is open over the apps, then
+  goes to the place before.
+- **An app elsewhere**, one that may do what no change to this page may, is
+  only opened, in a tab of its own. The list has none yet, and the page's own
+  apps may not call the services such an app does (`test/apps_test.dart`).
 
 ## The patch tab
 

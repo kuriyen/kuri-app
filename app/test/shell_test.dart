@@ -1,0 +1,427 @@
+// The shell around apps made for the test: what kuri_shell promises an app,
+// held to here.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_pub_app/shell/device.dart';
+import 'package:kuri_pub_app/shell/shell.dart';
+import 'package:kuri_shell/kuri_shell.dart';
+import 'package:kuri_shell/testing.dart';
+
+const _ann = Dot(id: 'ann', name: 'Ann');
+const _bo = Dot(id: 'bo', name: 'Bo');
+
+/// An app that says where it is, and what it was given.
+class _Probe extends Running {
+  _Probe(this.id, this.shell);
+  final String id;
+  final Shell shell;
+  int built = 0;
+  bool stopped = false;
+  bool unsaved = false;
+
+  @override
+  bool get loses => unsaved;
+  @override
+  void stop() => stopped = true;
+  @override
+  Widget page(BuildContext context) {
+    built++;
+    return ValueListenableBuilder(
+      valueListenable: shell.host.place,
+      builder: (_, place, _) => Text('$id at "$place"'),
+    );
+  }
+
+  @override
+  Widget settings(BuildContext context) => Text('settings of $id');
+}
+
+class _World {
+  _World({String at = '', Dot? me = _ann})
+    : device = MemoryDevice(at: at),
+      who = FakeWho(me);
+
+  final MemoryDevice device;
+  final FakeWho who;
+  final backend = FakeBackend();
+  final started = <_Probe>[];
+
+  _Probe of(String id) => started.lastWhere((p) => p.id == id);
+
+  KuriApp _app(String id) => KuriApp(
+    id: id,
+    names: {'en': id.toUpperCase()},
+    icon: Icons.circle,
+    contracts: {'$id/1'},
+    outside: const {'https://pictures.example'},
+    settings: id == 'chat',
+    start: (shell) {
+      final app = _Probe(id, shell);
+      started.add(app);
+      return app;
+    },
+  );
+
+  late final apps = <Entry>[
+    _app('library'),
+    _app('chat'),
+    const Elsewhere(
+      id: 'studio',
+      names: {'en': 'STUDIO'},
+      icon: Icons.open_in_new,
+    ),
+    const Elsewhere(id: 'gone', names: {'en': 'GONE'}, icon: Icons.open_in_new),
+  ];
+
+  late final trail = trailOf(apps, device, start: 'library');
+
+  Future<void> show(WidgetTester tester, {double width = 1000}) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = Size(width, 700);
+    addTearDown(tester.view.reset);
+    addTearDown(who.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: trail.navigator,
+        navigatorObservers: [trail.observer],
+        home: Scaffold(
+          body: HomeShell(
+            apps: apps,
+            who: who,
+            backend: backend,
+            device: device,
+            trail: trail,
+            addresses: {'studio': Uri.parse('https://studio.example/')},
+            settings: (_) => const Text('the shell\'s own'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+}
+
+void main() {
+  testWidgets('the apps are tabs, and one elsewhere only where the home has '
+      'it', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    for (final name in ['LIBRARY', 'CHAT', 'STUDIO', 'Settings']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(find.text('GONE'), findsNothing);
+    expect(find.text('library at ""'), findsOneWidget);
+    expect(w.of('chat').built, 0, reason: 'started, and not yet shown');
+
+    await tester.tap(find.text('CHAT'));
+    await tester.pumpAndSettle();
+    expect(find.text('chat at ""'), findsOneWidget);
+    expect(find.text('library at ""'), findsNothing);
+    expect(w.device.history.now.at, 'chat/');
+  });
+
+  testWidgets('one elsewhere is opened there, at a place that only points', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester);
+    await tester.tap(find.text('STUDIO'));
+    await tester.pumpAndSettle();
+    expect(find.text('library at ""'), findsOneWidget);
+    final host = w.of('library').shell.host;
+    expect(await host.open('studio', 'c/7'), isTrue);
+    expect(await host.open('gone'), isFalse);
+    expect(await host.open('nothing'), isFalse);
+    expect(w.device.opened.map((u) => '$u'), [
+      'https://studio.example/',
+      'https://studio.example/#c/7',
+    ]);
+    expect(
+      [host.has('chat'), host.has('studio'), host.has('gone')],
+      [true, true, false],
+    );
+  });
+
+  testWidgets('each app has its own place, and is found where it was left', (
+    tester,
+  ) async {
+    final w = _World(at: 'chat/c/7');
+    await w.show(tester);
+    expect(find.text('chat at "c/7"'), findsOneWidget);
+    w.of('chat').shell.host.go('c/8');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('LIBRARY'));
+    await tester.pumpAndSettle();
+    expect(find.text('library at ""'), findsOneWidget);
+    await tester.tap(find.text('CHAT'));
+    await tester.pumpAndSettle();
+    expect(find.text('chat at "c/8"'), findsOneWidget);
+
+    w.device.history.back();
+    await tester.pumpAndSettle();
+    w.of('library').shell.host.back();
+    await tester.pumpAndSettle();
+    expect(find.text('chat at "c/8"'), findsOneWidget);
+    w.of('chat').shell.host.back();
+    await tester.pumpAndSettle();
+    expect(find.text('chat at "c/7"'), findsOneWidget);
+  });
+
+  testWidgets('one app opens another at a place', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    expect(await w.of('library').shell.host.open('chat', 'c/9'), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('chat at "c/9"'), findsOneWidget);
+  });
+
+  testWidgets('a visit without an address begins where the last one ended', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester);
+    await tester.tap(find.text('CHAT'));
+    await tester.pumpAndSettle();
+    final next = MemoryDevice()..texts.addAll(w.device.texts);
+    expect(trailOf(w.apps, next, start: 'library').at.app, 'chat');
+    final other = MemoryDevice(at: 'library/x')..texts.addAll(w.device.texts);
+    expect(trailOf(w.apps, other, start: 'library').at.app, 'library');
+  });
+
+  testWidgets('an app\'s state outlives the shell\'s change of shape', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    final page = tester.element(find.text('library at ""'));
+    tester.view.physicalSize = const Size(400, 700);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(tester.element(find.text('library at ""')), same(page));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an app calls the contracts it said, and no other', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester);
+    w.backend
+      ..on('chat/1', 'get', (_) => 'yes')
+      ..on('library/1', 'get', (_) => 'yes');
+    final chat = w.of('chat').shell.backend;
+    expect(await chat.call('chat/1', 'get'), 'yes');
+    final undeclared = throwsA(
+      isA<BackendError>().having((e) => e.code, 'code', 'undeclared'),
+    );
+    await expectLater(chat.call('library/1', 'get'), undeclared);
+    expect(() => chat.open('library/1', 'follow'), undeclared);
+    await expectLater(chat.download('library/1', 'x'), undeclared);
+    expect(w.backend.calls, ['chat/1 get']);
+  });
+
+  testWidgets('an app reads from outside where it said, and nowhere else', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester);
+    w.device.answer = const Fetched(200, 'a picture');
+    final host = w.of('chat').shell.host;
+    final there = Uri.parse('https://pictures.example/1');
+    expect((await host.fetch(there)).body, 'a picture');
+    for (final other in [
+      'https://pictures.example:8443/1',
+      'http://pictures.example/1',
+      'https://elsewhere.example/1',
+    ]) {
+      await expectLater(
+        host.fetch(Uri.parse(other)),
+        throwsA(isA<BackendError>()),
+        reason: other,
+      );
+    }
+  });
+
+  testWidgets('seen is the app in front, while the page is', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    List<bool> seen() => [
+      for (final id in ['library', 'chat']) w.of(id).shell.host.seen.value,
+    ];
+    expect(seen(), [true, false]);
+    await tester.tap(find.text('CHAT'));
+    await tester.pumpAndSettle();
+    expect(seen(), [false, true]);
+    w.device.visible.value = false;
+    expect(seen(), [false, false]);
+    w.device.visible.value = true;
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(seen(), [false, false]);
+  });
+
+  testWidgets('a notice leads to its place, and is not shown to one who '
+      'looks', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    final host = w.of('chat').shell.host;
+    host.notify(const Notice(id: 'c/7', title: 'Bo', body: 'hi', place: 'c/7'));
+    await tester.pumpAndSettle();
+    expect(find.text('hi'), findsOneWidget);
+    host.notify(
+      const Notice(id: 'c/7', title: 'Bo', body: 'are you there', place: 'c/7'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('hi'), findsNothing);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('chat at "c/7"'), findsOneWidget);
+    expect(find.text('are you there'), findsNothing);
+
+    host.notify(const Notice(id: 'c/8', title: 'Bo', body: 'seen already'));
+    await tester.pumpAndSettle();
+    expect(find.text('seen already'), findsNothing);
+  });
+
+  testWidgets('a notice is taken back, or goes once the app is looked at', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester);
+    final host = w.of('chat').shell.host
+      ..notify(const Notice(id: 'a', title: 'read elsewhere'));
+    await tester.pumpAndSettle();
+    host.withdraw('a');
+    await tester.pumpAndSettle();
+    expect(find.text('read elsewhere'), findsNothing);
+
+    host.notify(const Notice(id: 'b', title: 'new'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CHAT'));
+    await tester.pumpAndSettle();
+    expect(find.text('new'), findsNothing);
+  });
+
+  testWidgets('a count stands beside the app\'s name', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    w.of('chat').shell.host.badge(3);
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsOneWidget);
+    w.of('chat').shell.host.badge(0);
+    await tester.pumpAndSettle();
+    expect(find.text('0'), findsNothing);
+  });
+
+  testWidgets('what an app keeps is its own, for one account', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    final chat = w.of('chat').shell.host;
+    await chat.keep('draft/1', 'half');
+    expect(await chat.kept('draft/1'), 'half');
+    expect(await w.of('library').shell.host.kept('draft/1'), isNull);
+
+    w.who.sign(_bo);
+    await tester.pumpAndSettle();
+    expect(await w.of('chat').shell.host.kept('draft/1'), isNull);
+    w.who.sign(_ann);
+    await tester.pumpAndSettle();
+    expect(await w.of('chat').shell.host.kept('draft/1'), 'half');
+    await w.of('chat').shell.host.keep('draft/1', null);
+    expect(await w.of('chat').shell.host.kept('draft/1'), isNull);
+  });
+
+  testWidgets('another account is given apps of its own, at their start', (
+    tester,
+  ) async {
+    final w = _World(at: 'chat/c/7');
+    await w.show(tester);
+    final first = w.of('chat');
+    first.shell.host.badge(3);
+    w.who.sign(_bo);
+    await tester.pumpAndSettle();
+    expect(first.stopped, isTrue);
+    expect(w.of('chat'), isNot(same(first)));
+    expect(find.text('chat at ""'), findsOneWidget);
+    expect(find.text('3'), findsNothing);
+
+    // The one stopped may still have an answer on its way.
+    first.shell.host
+      ..go('c/9')
+      ..badge(9)
+      ..notify(const Notice(id: 'x', title: 'late'));
+    expect(await first.shell.host.open('library'), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text('chat at ""'), findsOneWidget);
+    expect(find.text('9'), findsNothing);
+    expect(find.text('late'), findsNothing);
+
+    w.who.sign(null);
+    await tester.pumpAndSettle();
+    expect(w.of('chat').stopped, isTrue);
+    expect(find.textContaining('chat at'), findsNothing);
+  });
+
+  testWidgets('one renamed is the same one', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    w.who.sign(const Dot(id: 'ann', name: 'Anna'));
+    await tester.pumpAndSettle();
+    expect(w.started, hasLength(2));
+  });
+
+  testWidgets('files go to the app in front', (tester) async {
+    final w = _World(at: 'chat');
+    await w.show(tester);
+    final got = <String>[];
+    expect(w.device.takes!(), isFalse, reason: 'nobody would take one');
+    w.of('chat').shell.host.dropped.listen((f) => got.add('chat ${f.length}'));
+    w
+        .of('library')
+        .shell
+        .host
+        .dropped
+        .listen((f) => got.add('library ${f.length}'));
+    expect(w.device.takes!(), isTrue);
+    w.device.dragged.value = true;
+    expect(w.of('chat').shell.host.dragged.value, isTrue);
+    expect(w.of('library').shell.host.dragged.value, isFalse);
+    w.device.dragged.value = false;
+    w.device.drops.add([
+      PickedFile(
+        name: 'a.txt',
+        type: 'text/plain',
+        length: 1,
+        open: () => Stream.value([65]),
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(got, ['chat 1']);
+    expect(w.of('chat').shell.host.dragged.value, isFalse);
+  });
+
+  testWidgets('the browser asks before closing what would be lost', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester);
+    expect(w.device.loses!(), isFalse);
+    w.of('chat').unsaved = true;
+    expect(w.device.loses!(), isTrue);
+  });
+
+  testWidgets('settings are the shell\'s, then those of the apps that have '
+      'any', (tester) async {
+    final w = _World();
+    await w.show(tester, width: 400);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('the shell\'s own'), findsOneWidget);
+    expect(find.text('settings of chat'), findsOneWidget);
+    expect(find.text('settings of library'), findsNothing);
+    expect(w.device.history.now.at, 'settings/');
+  });
+}

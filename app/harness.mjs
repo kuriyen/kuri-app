@@ -247,7 +247,7 @@ async function main() {
   check(await evaluate("window.kuriPub.ticketDamaged"), "a damaged ticket was not seen");
   result.damaged_ticket_status = await evaluate("window.kuriPub.status()");
   check(/damaged/.test(result.damaged_ticket_status), `status: ${result.damaged_ticket_status}`);
-  check(!(await evaluate("window.kuriPub.href()")).includes("#"), "the damaged ticket is still in the address");
+  check(!(await evaluate("window.kuriPub.href()")).includes("KURI-LINK"), "the damaged ticket is still in the address");
 
   let t = performance.now();
   await send("Page.navigate", { url });
@@ -256,7 +256,8 @@ async function main() {
   result.paired_and_connected_ms = performance.now() - t;
 
   const href = await evaluate("window.kuriPub.href()");
-  check(!href.includes("#") && !href.includes("KURI-LINK"), `the ticket is still in the address: ${href}`);
+  check(!href.includes("KURI-LINK"), `the ticket is still in the address: ${href}`);
+  check(href.endsWith("#/library/"), `the address does not say where the person is: ${href}`);
   check(!requested.some((r) => r.includes("KURI-LINK")), "the ticket reached the page's server");
 
   // Browse as a person would: kinds, then a kind's names, then versions.

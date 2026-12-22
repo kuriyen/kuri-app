@@ -6,10 +6,11 @@ import 'package:web/web.dart' as web;
 /// The ticket comes after the '#': a browser never sends that part to the
 /// page's server, nor in a Referer. Read it once, then remove it from the
 /// address bar and the history. A ticket cut or mistyped can hold a '%' that
-/// is no escape: that is a damaged ticket, returned as empty.
+/// is no escape: that is a damaged ticket, returned as empty. What begins
+/// with '/' is a place in the page, and stays.
 String? takeTicket() {
   final hash = web.window.location.hash;
-  if (hash.isEmpty) return null;
+  if (hash.isEmpty || hash.startsWith('#/')) return null;
   web.window.history.replaceState(
     null,
     '',
@@ -48,9 +49,13 @@ bool? readDarkMode() {
   }
 }
 
-/// Remembers this browser's choice of theme.
-void writeDarkMode(bool dark) {
+/// Remembers this browser's choice of theme; null for none.
+void writeDarkMode(bool? dark) {
   try {
-    web.window.localStorage.setItem(_darkKey, dark ? '1' : '0');
+    if (dark == null) {
+      web.window.localStorage.removeItem(_darkKey);
+    } else {
+      web.window.localStorage.setItem(_darkKey, dark ? '1' : '0');
+    }
   } catch (_) {}
 }

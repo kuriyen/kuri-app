@@ -84,9 +84,12 @@ class DamagedTicket implements Exception {
 /// The way into the home of a page that is paired: the depot, and any other
 /// of the home's applications.
 class Connection {
-  const Connection(this.depot, this.reach);
+  const Connection(this.depot, this.reach, {this.home = 'home'});
 
   final Depot depot;
+
+  /// The home's own id.
+  final String home;
 
   /// A client of the home's application of this name. A page whose pairing
   /// does not include it is refused at its first request.
@@ -103,7 +106,7 @@ class Connection {
     final node = await LinkNode.startWithKey(key: key, relays: home.relays);
     Future<LinkClient> reach(String app) => node.connect(peer: home, app: app);
     try {
-      return Connection(Depot(await reach(app)), reach);
+      return Connection(Depot(await reach(app)), reach, home: home.id);
     } catch (_) {
       await node.shutdown();
       rethrow;

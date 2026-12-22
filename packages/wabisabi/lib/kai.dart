@@ -5,12 +5,42 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 
 import 'theme/typography.dart';
+import 'theme/wab_colors.dart';
 import 'theme/wab_theme.dart';
 
 /// The theme, light and dark. The kit's own names WenKai only as the
 /// fallback, which leaves Latin text in Material's Roboto.
-final wabLight = _allKai(WabTheme.materialTheme(lightTheme: true));
-final wabDark = _allKai(WabTheme.materialTheme(lightTheme: false));
+final wabLight = _allKai(
+  _allWab(WabTheme.materialTheme(lightTheme: true), WabColors.light()),
+);
+final wabDark = _allKai(
+  _allWab(WabTheme.materialTheme(lightTheme: false), WabColors.dark()),
+);
+
+/// The kit names some of Material's colours and leaves the others at
+/// Material's own, a purple: what is chosen, bars, outlines.
+ThemeData _allWab(ThemeData t, WabColors wab) {
+  Color over(Color c, double alpha) =>
+      Color.alphaBlend(c.withValues(alpha: alpha), wab.surfaceColor);
+  final chosen = over(wab.accentColor, 0.22);
+  return t.copyWith(
+    colorScheme: t.colorScheme.copyWith(
+      primaryContainer: chosen,
+      onPrimaryContainer: wab.textColor,
+      secondaryContainer: chosen,
+      onSecondaryContainer: wab.textColor,
+      onSurfaceVariant: over(wab.textColor, 0.75),
+      outline: wab.hintColor,
+      outlineVariant: wab.lineColor,
+      surfaceTint: Colors.transparent,
+      surfaceContainerLowest: wab.surfaceColor,
+      surfaceContainerLow: wab.surfaceColor,
+      surfaceContainer: wab.surfaceColor,
+      surfaceContainerHigh: over(wab.textColor, 0.04),
+      surfaceContainerHighest: over(wab.textColor, 0.08),
+    ),
+  );
+}
 
 ThemeData _allKai(ThemeData t) {
   // WabKai is only WenKai's Latin cut here, so every style names the chain

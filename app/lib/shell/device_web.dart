@@ -1,0 +1,250 @@
+// The browser as the shell's device, chosen by a conditional import.
+
+import 'dart:async';
+import 'dart:js_interop';
+import 'dart:ui_web' as ui_web;
+
+import 'package:flutter/foundation.dart';
+import 'package:kuri_shell/kuri_shell.dart';
+import 'package:web/web.dart' as web;
+
+import 'device.dart';
+import 'trail.dart';
+
+/// Called before the app is run: from then on the address is the shell's, and
+/// Flutter leaves it alone.
+Device thisDevice() {
+  ui_web.urlStrategy = null;
+  return _Browser();
+}
+
+class _Browser implements Device {
+  _Browser() {
+    web.document.addEventListener(
+      'visibilitychange',
+      ((web.Event _) => visible.value = _inSight).toJS,
+    );
+    web.window.addEventListener(
+      'beforeunload',
+      ((web.Event e) {
+        // The browser asks in its own words.
+        if (_loses?.call() ?? false) e.preventDefault();
+      }).toJS,
+    );
+    _listenForFiles();
+  }
+
+  @override
+  final BrowserHistory history = _Address();
+
+  static bool get _inSight => web.document.visibilityState == 'visible';
+  @override
+  final ValueNotifier<bool> visible = ValueNotifier(_inSight);
+
+  bool Function()? _loses;
+  @override
+  set loses(bool Function()? ask) => _loses = ask;
+
+  /// Refused in some private windows: then nothing is kept.
+  @override
+  String? read(String key) {
+    try {
+      return web.window.localStorage.getItem(key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void write(String key, String? text) {
+    try {
+      if (text == null) {
+        web.window.localStorage.removeItem(key);
+      } else {
+        web.window.localStorage.setItem(key, text);
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Future<List<PickedFile>> pickFiles({
+    required bool many,
+    required List<String> kinds,
+  }) {
+    final done = Completer<List<PickedFile>>();
+    // In the page, unseen: Safari may forget one that is not in it.
+    final input = web.HTMLInputElement()
+      ..type = 'file'
+      ..multiple = many
+      ..accept = kinds.join(',')
+      ..hidden = true.toJS;
+    void end(List<PickedFile> files) {
+      input.remove();
+      if (!done.isCompleted) done.complete(files);
+    }
+
+    input
+      ..addEventListener(
+        'change',
+        ((web.Event _) => end(_files(input.files))).toJS,
+      )
+      ..addEventListener('cancel', ((web.Event _) => end(const [])).toJS);
+    web.document.body!.append(input);
+    input.click();
+    return done.future;
+  }
+
+  @override
+  final ValueNotifier<bool> dragged = ValueNotifier(false);
+  final _dropped = StreamController<List<PickedFile>>.broadcast();
+  @override
+  Stream<List<PickedFile>> get dropped => _dropped.stream;
+
+  bool Function()? _takes;
+  @override
+  set takes(bool Function()? ask) => _takes = ask;
+
+  void _listenForFiles() {
+    // Text or a link dragged within the page stays the browser's.
+    bool files(web.DragEvent e) =>
+        e.dataTransfer?.types.toDart.any((t) => t.toDart == 'Files') ?? false;
+
+    void on(String type, void Function(web.DragEvent) then) =>
+        web.window.addEventListener(type, then.toJS);
+
+    void over(web.DragEvent e) {
+      if (!files(e)) return;
+      // Said each time, or the browser does not let them go here.
+      e.preventDefault();
+      final taken = _takes?.call() ?? false;
+      e.dataTransfer!.dropEffect = taken ? 'copy' : 'none';
+      dragged.value = true;
+    }
+
+    on('dragenter', over);
+    on('dragover', over);
+    on('dragleave', (e) {
+      // From one element to the next is not off the page.
+      if (e.relatedTarget == null) dragged.value = false;
+    });
+    on('drop', (e) {
+      dragged.value = false;
+      if (!files(e)) return;
+      e.preventDefault();
+      _dropped.add(_files(e.dataTransfer!.files));
+    });
+  }
+
+  @override
+  Future<bool> saveFile(
+    String name,
+    String type,
+    Stream<List<int>> bytes,
+  ) async {
+    final parts = <web.BlobPart>[
+      await for (final part in bytes) Uint8List.fromList(part).toJS,
+    ];
+    final blob = web.Blob(parts.toJS, web.BlobPropertyBag(type: type));
+    final url = web.URL.createObjectURL(blob);
+    final link = web.HTMLAnchorElement()
+      ..href = url
+      ..download = name
+      ..hidden = true.toJS;
+    web.document.body!.append(link);
+    link
+      ..click()
+      ..remove();
+    // Read once the download starts, which on a phone the person may have to
+    // allow first.
+    Timer(const Duration(minutes: 1), () => web.URL.revokeObjectURL(url));
+    return true;
+  }
+
+  @override
+  void openLink(Uri link) {
+    if (!link.isScheme('https') && !link.isScheme('http')) return;
+    web.window.open('$link', '_blank', 'noopener,noreferrer');
+  }
+
+  @override
+  Future<Fetched> fetch(Uri url, Map<String, String> headers) async {
+    final answer = await web.window
+        .fetch(
+          '$url'.toJS,
+          web.RequestInit(
+            headers: headers.jsify() as JSObject,
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+            redirect: 'error',
+            cache: 'no-store',
+          ),
+        )
+        .toDart;
+    return Fetched(answer.status, (await answer.text().toDart).toDart);
+  }
+}
+
+List<PickedFile> _files(web.FileList? files) => [
+  for (var i = 0; i < (files?.length ?? 0); i++) _file(files!.item(i)!),
+];
+
+PickedFile _file(web.File f) => PickedFile(
+  name: f.name,
+  type: f.type,
+  length: f.size,
+  open: () => _read(f.stream()),
+);
+
+Stream<List<int>> _read(web.ReadableStream stream) async* {
+  final reader = stream.getReader() as web.ReadableStreamDefaultReader;
+  while (true) {
+    final part = await reader.read().toDart;
+    if (part.done) return;
+    yield (part.value! as JSUint8Array).toDart;
+  }
+}
+
+/// The part of the address after `#/`, which the page's server never sees.
+/// How much lay open over a stop is kept beside it.
+class _Address implements BrowserHistory {
+  _Address() {
+    web.window.addEventListener(
+      'popstate',
+      ((web.Event _) => _moved?.call(now)).toJS,
+    );
+  }
+
+  void Function(Stop stop)? _moved;
+  @override
+  set moved(void Function(Stop stop)? to) => _moved = to;
+
+  @override
+  Stop get now {
+    final hash = web.window.location.hash;
+    final state = web.window.history.state.dartify();
+    return (
+      at: hash.startsWith('#/') ? hash.substring(2) : '',
+      over: switch (state) {
+        {'over': final num over} => over.toInt(),
+        _ => 0,
+      },
+    );
+  }
+
+  /// Whole, for a bare `#/…` would be taken from the page's base address.
+  static String _url(Stop stop) {
+    final here = web.window.location;
+    return '${here.pathname}${here.search}#/${stop.at}';
+  }
+
+  static JSAny? _state(Stop stop) => {'over': stop.over}.jsify();
+
+  @override
+  void push(Stop stop) =>
+      web.window.history.pushState(_state(stop), '', _url(stop));
+  @override
+  void replace(Stop stop) =>
+      web.window.history.replaceState(_state(stop), '', _url(stop));
+  @override
+  void back() => web.window.history.back();
+}

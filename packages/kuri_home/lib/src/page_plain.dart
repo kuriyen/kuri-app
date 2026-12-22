@@ -15,5 +15,5 @@ void openLink(Uri url) {}
 /// Whether this browser last chose the dark theme; null where it never chose.
 bool? readDarkMode() => null;
 
-/// Remembers this browser's choice of theme.
-void writeDarkMode(bool dark) {}
+/// Remembers this browser's choice of theme; null for none.
+void writeDarkMode(bool? dark) {}

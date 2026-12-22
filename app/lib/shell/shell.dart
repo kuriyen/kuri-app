@@ -1,0 +1,505 @@
+// The shell: the home's apps as tabs of one page. It starts them for whoever
+// is here, shows one at a time, and gives each a Host of its own. What the
+// two owe each other is in packages/kuri_shell.
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:kuri_shell/kuri_shell.dart';
+
+import '../parts.dart' show narrowWidth;
+import 'device.dart';
+import 'trail.dart';
+
+/// The shell's own settings, in addresses and in the row of tabs.
+const settingsId = 'settings';
+
+/// Beside what the shell keeps for itself on this device: the app shown last.
+const _lastKey = 'kuri.last';
+
+/// Whether [app] is one the shell can start at.
+bool _starts(Entry app) => app is KuriApp;
+
+/// The trail of a shell with [apps] on [device]: from the address, or the app
+/// this device was in last, or [start].
+Trail trailOf(List<Entry> apps, Device device, {required String start}) {
+  bool has(String id) =>
+      id == settingsId || apps.any((a) => a.id == id && _starts(a));
+  final last = device.read(_lastKey);
+  return Trail(
+    device.history,
+    start: last != null && has(last) ? last : start,
+    has: has,
+  );
+}
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({
+    super.key,
+    required this.apps,
+    required this.who,
+    required this.backend,
+    required this.device,
+    required this.trail,
+    required this.settings,
+    this.beside = const [],
+    this.addresses = const {},
+  });
+
+  final List<Entry> apps;
+
+  /// Where the home says the apps are that run elsewhere.
+  final Map<String, Uri> addresses;
+
+  final Who who;
+  final Backend backend;
+  final Device device;
+  final Trail trail;
+
+  /// The shell's own part of the settings; each app's follows it.
+  final WidgetBuilder settings;
+
+  /// What stands under the tabs where they are in a column.
+  final List<Widget> beside;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  final _hosts = <String, _AppHost>{};
+  final _running = <String, Running>{};
+  final _badges = <String, int>{};
+  final _notices =
+      <
+        (String, String),
+        ScaffoldFeatureController<SnackBar, SnackBarClosedReason>
+      >{};
+  String? _me;
+  late final StreamSubscription<Dot?> _changes;
+  late final StreamSubscription<List<PickedFile>> _dropped;
+
+  /// The apps shown so far, which are kept as they were left; the others are
+  /// not built until they are.
+  final _shown = <String>{};
+
+  /// So that an app keeps its state when the shell changes shape around it,
+  /// from tabs beside it to tabs under it.
+  final _body = GlobalKey();
+
+  Device get _device => widget.device;
+  Spot get _at => widget.trail.at;
+
+  @override
+  void initState() {
+    super.initState();
+    _changes = widget.who.changes.listen(_here);
+    // Whoever is here now is not waited for: the page is drawn with them.
+    _here(widget.who.me);
+    widget.trail.addListener(_moved);
+    _device.visible.addListener(_tell);
+    _device.dragged.addListener(_tell);
+    _dropped = _device.dropped.listen((files) => _hosts[_at.app]?.drop(files));
+    _device
+      ..takes = (() => _hosts[_at.app]?.takesDrops ?? false)
+      ..loses = () => _running.values.any((app) => app.loses);
+  }
+
+  @override
+  void dispose() {
+    _device
+      ..takes = null
+      ..loses = null;
+    unawaited(_dropped.cancel());
+    unawaited(_changes.cancel());
+    widget.trail.removeListener(_moved);
+    _device.visible.removeListener(_tell);
+    _device.dragged.removeListener(_tell);
+    _end();
+    super.dispose();
+  }
+
+  void _here(Dot? dot) {
+    if (dot?.id == _me) return;
+    final another = _me != null;
+    _end();
+    _me = dot?.id;
+    // What the one before looked at is not the next one's to see.
+    if (another) widget.trail.go((app: _at.app, place: ''), replace: true);
+    if (_me case final me?) {
+      for (final app in widget.apps.whereType<KuriApp>()) {
+        final host = _hosts[app.id] = _AppHost(this, app, me);
+        _running[app.id] = app.start(
+          Shell(
+            who: widget.who,
+            backend: _Declared(widget.backend, app.contracts),
+            host: host,
+          ),
+        );
+      }
+      _tell();
+    }
+    if (another && mounted) setState(() {});
+  }
+
+  void _end() {
+    for (final notice in [..._notices.values]) {
+      notice.close();
+    }
+    for (final app in _running.values) {
+      app.stop();
+    }
+    for (final host in _hosts.values) {
+      host.end();
+    }
+    _running.clear();
+    _hosts.clear();
+    _badges.clear();
+    _shown.clear();
+  }
+
+  void _moved() {
+    _device.write(_lastKey, _at.app);
+    _tell();
+    setState(() {});
+  }
+
+  /// Tells each app what it may see of where the person is.
+  void _tell() {
+    final (:app, :place) = _at;
+    _hosts[app]?.place.value = place;
+    for (final host in _hosts.values) {
+      host.seen.value = host.app.id == app && _device.visible.value;
+      host.dragged.value = host.seen.value && _device.dragged.value;
+      if (host.seen.value) _withdrawAll(host.app.id);
+    }
+  }
+
+  /// The apps to list: one elsewhere only where the home has it.
+  List<Entry> get _listed => [
+    for (final app in widget.apps)
+      if (app is KuriApp || widget.addresses.containsKey(app.id)) app,
+  ];
+
+  /// Opens the app [id], at [place] or, without one, where it was left.
+  bool _open(String id, [String? place]) {
+    if (widget.addresses[id] case final page?
+        when widget.apps.any((a) => a.id == id && a is Elsewhere)) {
+      _device.openLink(page.replace(fragment: place == '' ? null : place));
+      return true;
+    }
+    final host = _hosts[id];
+    if (host == null && id != settingsId) return false;
+    widget.trail.go((app: id, place: place ?? host?.place.value ?? ''));
+    return true;
+  }
+
+  void _notify(KuriApp app, Notice notice) {
+    if (!mounted) return;
+    final key = (app.id, notice.id);
+    _notices[key]?.close();
+    final shown = _notices[key] = ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        width: 400,
+        duration: const Duration(seconds: 8),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(notice.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (notice.body.isNotEmpty)
+              Text(notice.body, maxLines: 2, overflow: TextOverflow.ellipsis),
+          ],
+        ),
+        action: SnackBarAction(
+          label: 'Open',
+          onPressed: () => _open(app.id, notice.place),
+        ),
+      ),
+    );
+    shown.closed.whenComplete(() {
+      if (_notices[key] == shown) _notices.remove(key);
+    });
+  }
+
+  void _withdrawAll(String app) {
+    for (final key in [..._notices.keys]) {
+      if (key.$1 == app) _notices[key]?.close();
+    }
+  }
+
+  void _badge(String app, int count) => setState(() => _badges[app] = count);
+
+  String _name(Entry app) =>
+      app.names[Localizations.localeOf(context).languageCode] ??
+      app.names['en']!;
+
+  Widget _icon(Entry app) {
+    final count = _badges[app.id] ?? 0;
+    return Badge.count(
+      count: count,
+      isLabelVisible: count > 0,
+      child: Icon(app.icon),
+    );
+  }
+
+  Widget _page(String id) => id == settingsId
+      ? _Settings(
+          own: widget.settings,
+          apps: {
+            for (final app in widget.apps.whereType<KuriApp>())
+              if (app.settings && _running.containsKey(app.id))
+                _name(app): _running[app.id]!.settings,
+          },
+        )
+      : Builder(builder: _running[id]!.page);
+
+  @override
+  Widget build(BuildContext context) {
+    if (_me == null) return const SizedBox.shrink();
+    final listed = _listed;
+    final at = _at.app;
+    _shown.add(at);
+    final body = Stack(
+      key: _body,
+      children: [
+        for (final id in [
+          for (final app in listed)
+            if (app is KuriApp) app.id,
+          settingsId,
+        ])
+          Offstage(
+            // Another account's apps are other apps.
+            key: ValueKey((_me, id)),
+            offstage: id != at,
+            child: TickerMode(
+              enabled: id == at,
+              child: _shown.contains(id) ? _page(id) : const SizedBox.shrink(),
+            ),
+          ),
+      ],
+    );
+    final selected = at == settingsId
+        ? listed.length
+        : listed.indexWhere((a) => a.id == at);
+    void select(int i) => _open(i == listed.length ? settingsId : listed[i].id);
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < narrowWidth) {
+          return Column(
+            children: [
+              Expanded(child: SafeArea(bottom: false, child: body)),
+              NavigationBar(
+                selectedIndex: selected,
+                onDestinationSelected: select,
+                destinations: [
+                  for (final app in listed)
+                    NavigationDestination(icon: _icon(app), label: _name(app)),
+                  const NavigationDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    label: 'Settings',
+                  ),
+                ],
+              ),
+            ],
+          );
+        }
+        return SafeArea(
+          child: Row(
+            children: [
+              NavigationRail(
+                selectedIndex: selected,
+                labelType: NavigationRailLabelType.all,
+                onDestinationSelected: select,
+                trailing: Column(children: widget.beside),
+                destinations: [
+                  for (final app in listed)
+                    NavigationRailDestination(
+                      icon: _icon(app),
+                      label: Text(_name(app)),
+                    ),
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    label: Text('Settings'),
+                  ),
+                ],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: body),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The shell's settings, then each app's own under its name.
+class _Settings extends StatelessWidget {
+  const _Settings({required this.own, required this.apps});
+
+  final WidgetBuilder own;
+  final Map<String, WidgetBuilder> apps;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 640),
+      child: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          own(context),
+          for (final MapEntry(key: name, value: settings) in apps.entries) ...[
+            const SizedBox(height: 32),
+            Text(name, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            settings(context),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+/// A backend that answers only for the contracts an app said it calls.
+final class _Declared implements Backend {
+  _Declared(this._all, this._contracts);
+
+  final Backend _all;
+  final Set<String> _contracts;
+
+  Backend _for(String contract) => _contracts.contains(contract)
+      ? _all
+      : throw BackendError('undeclared', message: contract);
+
+  @override
+  Future<Object?> call(String contract, String method, [Object? args]) async =>
+      _for(contract).call(contract, method, args);
+
+  @override
+  Stream<Event> open(
+    String contract,
+    String method, {
+    Object? args,
+    String? from,
+  }) => _for(contract).open(contract, method, args: args, from: from);
+
+  @override
+  Transfer upload(
+    String contract,
+    String method,
+    Stream<List<int>> bytes, {
+    required String name,
+    required String type,
+    required int length,
+    Object? args,
+  }) => _for(contract).upload(
+    contract,
+    method,
+    bytes,
+    name: name,
+    type: type,
+    length: length,
+    args: args,
+  );
+
+  @override
+  Future<Download> download(String contract, String id) async =>
+      _for(contract).download(contract, id);
+}
+
+final class _AppHost implements Host {
+  _AppHost(this._shell, this.app, this._account);
+
+  final _HomeShellState _shell;
+  final KuriApp app;
+  final String _account;
+
+  /// The shell stopped the app: what it still asks for comes to nothing.
+  bool _ended = false;
+
+  void end() {
+    _ended = true;
+    unawaited(_drops.close());
+  }
+
+  @override
+  final ValueNotifier<String> place = ValueNotifier('');
+  @override
+  final ValueNotifier<bool> seen = ValueNotifier(false);
+
+  @override
+  void go(String place, {bool replace = false}) {
+    if (!_ended) _shell.widget.trail.go(_in(place), replace: replace);
+  }
+
+  Spot _in(String place) => (app: app.id, place: place);
+
+  @override
+  void back() {
+    if (!_ended) _shell.widget.trail.back();
+  }
+
+  @override
+  bool has(String id) => _shell._listed.any((a) => a.id == id);
+  @override
+  Future<bool> open(String id, [String place = '']) async =>
+      !_ended && _shell._open(id, place);
+
+  /// No other form yet than the whole tab.
+  @override
+  final ValueNotifier<WindowForm> form = ValueNotifier(WindowForm.normal);
+  @override
+  Future<bool> ask(WindowForm form) async => form == WindowForm.normal;
+
+  @override
+  void notify(Notice notice) {
+    if (!_ended && !seen.value) _shell._notify(app, notice);
+  }
+
+  @override
+  void withdraw(String id) => _shell._notices[(app.id, id)]?.close();
+  @override
+  void badge(int count) {
+    if (!_ended) _shell._badge(app.id, count);
+  }
+
+  String _key(String key) =>
+      ['kuri', _account, app.id, key].map(Uri.encodeComponent).join('/');
+  @override
+  Future<String?> kept(String key) async => _shell._device.read(_key(key));
+  @override
+  Future<void> keep(String key, String? value) async =>
+      _shell._device.write(_key(key), value);
+
+  @override
+  Future<List<PickedFile>> pickFiles({
+    bool many = true,
+    List<String> kinds = const [],
+  }) => _shell._device.pickFiles(many: many, kinds: kinds);
+
+  @override
+  final ValueNotifier<bool> dragged = ValueNotifier(false);
+  final _drops = StreamController<List<PickedFile>>.broadcast();
+  @override
+  Stream<List<PickedFile>> get dropped => _drops.stream;
+  bool get takesDrops => _drops.hasListener;
+  void drop(List<PickedFile> files) => _drops.add(files);
+
+  @override
+  Future<bool> saveFile(String name, String type, Stream<List<int>> bytes) =>
+      _shell._device.saveFile(name, type, bytes);
+  @override
+  void openLink(Uri link) => _shell._device.openLink(link);
+
+  @override
+  Future<Fetched> fetch(
+    Uri url, {
+    Map<String, String> headers = const {},
+  }) async => app.outside.contains(url.origin)
+      ? _shell._device.fetch(url, headers)
+      : throw BackendError('undeclared', message: url.origin);
+}
