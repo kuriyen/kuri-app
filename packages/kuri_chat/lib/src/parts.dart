@@ -218,21 +218,6 @@ void tellTrouble(BuildContext context, Object e) {
   );
 }
 
-/// A part of the page that is read out as one, before what follows it.
-///
-/// Flutter reads what lies side by side in an order it takes from where each
-/// thing is, so one that comes or goes may change places for the rest. In a
-/// browser a field that changes places loses the keyboard: it is in a part,
-/// where only what is in it can move it.
-class Apart extends StatelessWidget {
-  const Apart({super.key, required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) =>
-      Semantics(container: true, explicitChildNodes: true, child: child);
-}
-
 /// What was last said in [c], in one line: by whom, where that is not plain.
 String previewOf(ChatStrings words, Names names, Conversation c, Message m) {
   final says = m.recalled
