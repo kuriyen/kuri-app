@@ -94,7 +94,7 @@ void main() {
       await tester.runAsync(
         () => front.openOn(
           Depot(FakeClient({'kinds': golden('kinds')})),
-          app: ThisApp.parse(said),
+          app: ThisApp.parse(said, here: Uri.parse('https://pub.example/')),
         ),
       );
       await tester.pumpWidget(
@@ -118,8 +118,17 @@ void main() {
     expect(opened.single.origin, 'https://setup.example');
     expect(opened.single.queryParameters, {'app': 'app/kuri-pub'});
 
-    // A server that names no setup page, or none a person could trust.
-    for (final setup in [null, 7, '', 'http://setup.example/', 'https:']) {
+    // A server that names no setup page, or none a person could trust: one on
+    // this page's own host shares what a change to this page can reach.
+    for (final setup in [
+      null,
+      7,
+      '',
+      'http://setup.example/',
+      'https:',
+      'https://pub.example/setup/',
+      'https://PUB.example:8443/',
+    ]) {
       await show({...page, 'setup': ?setup});
       expect(button, findsNothing, reason: '$setup');
     }

@@ -22,7 +22,10 @@ Future<ThisApp?> readThisApp() async {
         .fetch('/.kuri/app.json'.toJS, web.RequestInit(cache: 'no-cache'))
         .toDart;
     if (!r.ok) return null;
-    return ThisApp.parse(jsonDecode((await r.text().toDart).toDart));
+    return ThisApp.parse(
+      jsonDecode((await r.text().toDart).toDart),
+      here: Uri.parse(web.window.location.href),
+    );
   } catch (_) {
     return null;
   }

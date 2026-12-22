@@ -29,23 +29,28 @@ class ThisApp {
   final String channel;
   final Uri? setup;
 
-  /// Reads the server's `{kind, name, channel, setup?}`; null if it is not
-  /// that. A setup page is a page of its own over https.
-  static ThisApp? parse(Object? json) => switch (json) {
+  /// Reads the server's `{kind, name, channel, setup?}`, said to the page at
+  /// `here`; null if it is not that. A setup page is a page of its own over
+  /// https, on another host than this one: on the same, this page could use
+  /// the setup page's key, and an owner should not be led there.
+  static ThisApp? parse(Object? json, {required Uri here}) => switch (json) {
     {
       'kind': final String kind,
       'name': final String name,
       'channel': final String channel,
     } =>
-      ThisApp(kind, name, channel, setup: _page(json['setup'])),
+      ThisApp(kind, name, channel, setup: _page(json['setup'], here)),
     _ => null,
   };
 
-  static Uri? _page(Object? text) {
+  static Uri? _page(Object? text, Uri here) {
     final page = text is String ? Uri.tryParse(text) : null;
-    return page != null && page.isScheme('https') && page.host.isNotEmpty
-        ? page
-        : null;
+    final apart =
+        page != null &&
+        page.isScheme('https') &&
+        page.host.isNotEmpty &&
+        page.host != here.host;
+    return apart ? page : null;
   }
 
   /// The setup page, opened for this app; null where the server names none.

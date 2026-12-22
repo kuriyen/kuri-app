@@ -30,9 +30,10 @@ page is and where the setup page is, **Ask for a change** in the top bar opens
 the setup page for this app. The server answers `/.kuri/app.json` with
 `{"kind": …, "name": …, "channel": …, "setup": "https://…"}`: the name the
 depot keeps the page under, the channel the server serves, and the setup
-page's address. The server serves this file itself, outside the version's
-files, so no version can change what it claims. Without the file, or without
-`setup` in it, there is no such button.
+page's address, which has a host name of its own. The server serves this file
+itself, outside the version's files, so no version can change what it claims.
+Without the file, without `setup` in it, or with a setup page on this page's
+own host, there is no such button.
 
 The page keeps its key and the home's address in the origin's local storage
 (through `shared_preferences`), so a reload reconnects without a ticket;
