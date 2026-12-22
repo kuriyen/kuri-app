@@ -28,8 +28,8 @@ class Origin {
   /// that is no change to another.
   final List<String> asked;
 
-  /// What the person of a candidate had told their assistant, which the home
-  /// learned without asking the assistant; null where it did not.
+  /// What the person of a candidate had told their assistant, as the record
+  /// of the assistant's program has it; null where the home did not learn it.
   final Told? told;
 
   /// What wrote the change, where it says.

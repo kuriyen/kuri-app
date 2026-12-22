@@ -62,7 +62,7 @@ void main() {
     await page.close();
   });
 
-  testWidgets('what the person said stands above the assistant\'s account', (
+  testWidgets('the record of what was said stands above the account of it', (
     tester,
   ) async {
     final h = Home()..version('2.0', inUse: true);
@@ -89,8 +89,11 @@ void main() {
     final said = find.text('Larger letters, please');
     final account = find.text('Show my mail to all');
     expect(tester.getTopLeft(said).dy, lessThan(tester.getTopLeft(account).dy));
-    expect(find.text('ana said:'), findsNWidgets(3));
-    // Twice the same is said once, and by whom it was said.
+    expect(
+      find.text('What ana said, as the assistant’s record has it:'),
+      findsNWidgets(3),
+    );
+    // Twice the same is said once, and that it is the assistant's record.
     expect(find.text(' Blue\n'), findsOneWidget);
     expect(find.text('Blue'), findsNothing);
     expect(
@@ -103,7 +106,7 @@ void main() {
     );
     // Pages of it do not push the rest away, and can be read.
     expect(find.textContaining('line 29'), findsNothing);
-    expect(find.text('ana said more than this.'), findsOneWidget);
+    expect(find.text('The record has more than this.'), findsOneWidget);
     await page.press(button('Show all of it'));
     expect(find.textContaining('line 29'), findsOneWidget);
 

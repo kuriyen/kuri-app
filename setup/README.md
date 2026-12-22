@@ -12,10 +12,12 @@ release and never from a home's own changed copy, the builder is never given
 it, and an app's page only leads here.
 
 - **Versions.** The version in use, the changes that wait for a decision, and
-  the others. A change shows what its person said to the assistant, which the
-  home learned without asking the assistant, and below it what the assistant
-  says it was asked for, as its own account. Where the home does not know the
-  first, the page says so. One that did not begin with the version in use says
+  the others. A change shows what its person said to the assistant, as the
+  record of the assistant's program has it, and below it what the assistant
+  says it was asked for. The page names both as the assistant's: its program
+  and the model run as one user, so the first shows an account that was bent,
+  and not a record that was forged. Where the home has no record, the page
+  says so. One that did not begin with the version in use says
   so too, since keeping it changes more than was asked for. Choosing a version
   is refused if someone chose another meanwhile, and can be taken back.
 - **Look at it** opens a candidate in a tab of its own, through the home's

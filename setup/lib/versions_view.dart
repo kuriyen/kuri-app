@@ -292,13 +292,14 @@ class _VersionCard extends StatelessWidget {
   }
 }
 
-/// What a change is for: what its person said, which the home learned without
-/// asking the assistant, and then what the assistant says it was asked for.
+/// What a change is for: what its person said, as the assistant's record has
+/// it, and then what the assistant says it was asked for.
 ///
-/// The second is never shown as the person's own words. Something the
-/// assistant read may have talked it into another change, and into other words
-/// for it. Whoever decides can hold it against the first, and where the home
-/// does not know that one, it says so.
+/// Neither is shown as the person's own words. Something the assistant read
+/// may have talked it into another change, and into other words for it: that
+/// shows against the record. A record that was itself forged does not, for
+/// what keeps it runs as the same user as the assistant. So the page says
+/// whose record it is, and where the home has none, it says that.
 class WhatFor extends StatelessWidget {
   const WhatFor(this.origin, {super.key, this.person});
 
@@ -333,12 +334,15 @@ class WhatFor extends StatelessWidget {
               ),
             )
           else ...[
-            Text('$person said:', style: muted),
+            Text(
+              'What $person said, as the assistant’s record has it:',
+              style: muted,
+            ),
             _Words(told.text),
             if (told.isCut)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text('$person said more than this.', style: muted),
+                child: Text('The record has more than this.', style: muted),
               ),
           ],
         ],
