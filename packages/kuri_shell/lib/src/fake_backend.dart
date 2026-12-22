@@ -62,7 +62,7 @@ final class FakeBackend implements Backend {
           c.close();
           return;
         }
-        c.add(Event(resume: '$_resume', kind: 'ready'));
+        c.add(Event(resume: '$after', kind: 'ready'));
         log.where((e) => int.parse(e.resume) > after).forEach(c.add);
         (_streams[(contract, method)] ??= []).add(c);
       },

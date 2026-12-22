@@ -19,10 +19,14 @@ dependencies:
       url: https://github.com/kuriyen/kuri-link
       ref: v0.8.0
       path: dart
+  # What the shell gives its apps: this package is the home's side of it.
+  kuri_shell:
+    path: ../kuri_shell
   shared_preferences: ^2.5.0
   web: ^1.1.0
 
 dev_dependencies:
+  fake_async: ^1.3.0
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter

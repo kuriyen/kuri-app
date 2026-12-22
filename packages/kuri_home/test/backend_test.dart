@@ -1,0 +1,355 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:cbor/cbor.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_home/backend.dart';
+import 'package:kuri_home/testing.dart';
+import 'package:kuri_link/kuri_link.dart' hide Backend;
+import 'package:kuri_shell/kuri_shell.dart';
+
+Uint8List _cbor(Object? v) => Uint8List.fromList(cbor.encode(CborValue(v)));
+
+Uint8List _frames(List<Object?> items) {
+  final out = BytesBuilder();
+  for (final item in items) {
+    final body = _cbor(item);
+    out.add((ByteData(4)..setUint32(0, body.length)).buffer.asUint8List());
+    out.add(body);
+  }
+  return out.takeBytes();
+}
+
+Map<String, Object?> _ready(String cursor) => {
+  'event': 'ready',
+  'cursor': cursor,
+};
+
+Map<String, Object?> _said(String id, String cursor) => {
+  'event': 'conversation',
+  'conversation': {'id': id},
+  'cursor': cursor,
+};
+
+const _beat = {'event': 'heartbeat'};
+
+TypeMatcher<BackendError> _refused(String code, {bool offline = false}) =>
+    isA<BackendError>()
+        .having((e) => e.code, 'code', code)
+        .having((e) => e.offline, 'offline', offline);
+
+/// Gives each stream asked for in turn, or throws it; and the last again
+/// when they are used up.
+class _Streams extends FakeClient {
+  _Streams(this.turns) : super(const {});
+  final List<Object> turns;
+
+  List<Object?> get froms => [for (final a in asked) (a.args! as Map)['after']];
+
+  @override
+  Future<LinkStream> open({
+    required String method,
+    required List<int> argsCbor,
+  }) async {
+    asked.add(Asked(method, cbor.decode(argsCbor).toObject()));
+    final turn = turns[asked.length.clamp(1, turns.length) - 1];
+    if (turn is LinkStream) return turn;
+    throw turn;
+  }
+}
+
+/// What an app hears while [seconds] go by.
+({List<Event> events, List<Object> errors, bool done}) _hear(
+  LinkClient client, {
+  int seconds = 1,
+  String? from,
+}) {
+  final events = <Event>[];
+  final errors = <Object>[];
+  var done = false;
+  fakeAsync((time) {
+    final heard = LinkBackend((_) async => client)
+        .open('chat/1', 'chat.follow', from: from)
+        .listen(events.add, onError: errors.add, onDone: () => done = true);
+    time.elapse(Duration(seconds: seconds));
+    heard.cancel();
+    time.flushMicrotasks();
+  });
+  return (events: events, errors: errors, done: done);
+}
+
+void main() {
+  group('a call', () {
+    test('goes to the service its contract names, once reached', () async {
+      final reached = <String>[];
+      final client = FakeClient({
+        'chat.get': _cbor({'id': 'direct_1'}),
+      });
+      final backend = LinkBackend((service) async {
+        reached.add(service);
+        return client;
+      });
+      final args = {'conversation': 'direct_1'};
+      expect(await backend.call('chat/1', 'chat.get', args), {
+        'id': 'direct_1',
+      });
+      await backend.call('chat/1', 'chat.get', args);
+      expect(reached, ['chat']);
+      expect(client.asked.first.args, args);
+    });
+
+    test('answers with values as the contract of a backend says', () async {
+      final client = FakeClient({
+        'time': _cbor({
+          'at': BigInt.from(1766400000000),
+          'list': [1, 'a', null, true, 0.5],
+        }),
+        'large': _cbor({'n': BigInt.from(maxSafeInteger) + BigInt.one}),
+        'bytes': _cbor({'b': Uint8List(3)}),
+        'keys': _cbor({1: 'a'}),
+        'cut': Uint8List.fromList([0xa1]),
+      });
+      final backend = LinkBackend((_) async => client);
+      expect(await backend.call('x/1', 'time'), {
+        'at': 1766400000000,
+        'list': [1, 'a', null, true, 0.5],
+      });
+      for (final bad in ['large', 'bytes', 'keys', 'cut']) {
+        await expectLater(
+          backend.call('x/1', bad),
+          throwsA(_refused('bad_answer')),
+          reason: bad,
+        );
+      }
+    });
+
+    test('that is refused says so in one shape', () async {
+      const by = {
+        FaultCode.denied: ('denied', false),
+        FaultCode.methodNotFound: ('no_such_method', false),
+        FaultCode.badRequest: ('bad_request', false),
+        FaultCode.unsupportedVersion: ('unsupported_version', false),
+        FaultCode.unavailable: ('unavailable', true),
+        FaultCode.unknown: ('unknown', false),
+        null: ('unreachable', true),
+      };
+      expect(
+        by.keys.toSet(),
+        {...FaultCode.values, null}..remove(FaultCode.app),
+      );
+      for (final MapEntry(key: fault, value: (code, offline)) in by.entries) {
+        final backend = LinkBackend(
+          (_) async => FakeClient({'m': LinkError(fault: fault, message: '')}),
+        );
+        await expectLater(
+          backend.call('x/1', 'm'),
+          throwsA(_refused(code, offline: offline)),
+        );
+      }
+      final own = LinkBackend(
+        (_) async => FakeClient({
+          'm': const LinkError(
+            fault: FaultCode.app,
+            message: 'not_found: no such conversation',
+          ),
+        }),
+      );
+      await expectLater(
+        own.call('x/1', 'm'),
+        throwsA(
+          _refused(
+            'not_found',
+          ).having((e) => e.message, 'message', 'no such conversation'),
+        ),
+      );
+    });
+
+    test('to a home out of reach is offline', () async {
+      final backend = LinkBackend((_) async => throw StateError('no relay'));
+      await expectLater(
+        backend.call('x/1', 'm'),
+        throwsA(_refused('unreachable', offline: true)),
+      );
+    });
+  });
+
+  group('a stream', () {
+    for (final chunk in [1, 3, 1 << 20]) {
+      test('is cut into its events, $chunk bytes at a time', () {
+        final heard = _hear(
+          _Streams([
+            FakeStream(
+              _frames([_ready('0'), _said('a', '1'), _beat, _said('b', '2')]),
+              chunk: chunk,
+              holds: true,
+            ),
+          ]),
+        );
+        expect(heard.events.map((e) => (e.kind, e.resume)), [
+          ('ready', '0'),
+          ('conversation', '1'),
+          ('heartbeat', '1'),
+          ('conversation', '2'),
+        ]);
+        expect(heard.events[1].data, {
+          'conversation': {'id': 'a'},
+        });
+        expect(heard.errors, isEmpty);
+      });
+    }
+
+    test('that ends is opened again where it was, and the app sees none of '
+        'it', () {
+      final first = FakeStream(_frames([_ready('0'), _said('a', '1')]));
+      final client = _Streams([
+        first,
+        FakeStream(_frames([_ready('1'), _said('b', '2')]), holds: true),
+      ]);
+      final heard = _hear(client, seconds: 2);
+      expect(client.froms, [null, '1']);
+      expect(heard.events.map((e) => e.resume), ['0', '1', '2']);
+      expect(heard.events.where((e) => e.isReady), hasLength(1));
+      expect(heard.done, isFalse);
+      expect(first.disposed, 1);
+    });
+
+    test('goes on from where the app says', () {
+      final client = _Streams([
+        FakeStream(_frames([_ready('7')]), holds: true),
+      ]);
+      expect(_hear(client, from: '7').events.single.isReady, isTrue);
+      expect(client.froms, ['7']);
+    });
+
+    test('cut within an event is opened again from the one before', () {
+      final whole = _frames([_ready('0'), _said('a', '1')]);
+      final client = _Streams([
+        FakeStream(whole.sublist(0, whole.length - 2)),
+        FakeStream(_frames([_ready('0'), _said('a', '1')]), holds: true),
+      ]);
+      final heard = _hear(client, seconds: 2);
+      expect(client.froms, [null, '0']);
+      expect(heard.events.map((e) => e.resume), ['0', '1']);
+    });
+
+    test('that breaks at once is not asked for without a pause', () {
+      final client = _Streams([const LinkError(message: 'no way through')]);
+      final heard = _hear(client, seconds: 100);
+      // At 0, 1, 3, 7, 15, 31, 61 and 91 seconds.
+      expect(client.asked, hasLength(8));
+      expect(heard.errors, isEmpty);
+      expect(heard.done, isFalse);
+    });
+
+    test('that says nothing for long is taken for cut', () {
+      final silent = FakeStream(_frames([_ready('0')]), holds: true);
+      final client = _Streams([
+        silent,
+        FakeStream(_frames([_ready('0'), _said('a', '1')]), holds: true),
+      ]);
+      expect(_hear(client, seconds: 45).events, hasLength(1));
+      expect(client.asked, hasLength(1));
+
+      final again = _Streams([
+        FakeStream(_frames([_ready('0')]), holds: true),
+        FakeStream(_frames([_ready('0'), _said('a', '1')]), holds: true),
+      ]);
+      expect(_hear(again, seconds: 55).events, hasLength(2));
+      expect(again.froms, [null, '0']);
+    });
+
+    test('ends with an error that opening it again would not mend', () {
+      for (final (turn, code) in [
+        (
+          const LinkError(fault: FaultCode.denied, message: 'pair first'),
+          'denied',
+        ),
+        (
+          const LinkError(
+            fault: FaultCode.app,
+            message: 'resume_expired: from later than the logs',
+          ),
+          'resume_expired',
+        ),
+        (
+          FakeStream(
+            _frames([
+              _ready('0'),
+              {'event': 'end', 'fault': 'too_many_streams: a newer one'},
+            ]),
+          ),
+          'too_many_streams',
+        ),
+        (FakeStream(_frames([_beat])), 'bad_answer'),
+        (FakeStream(_frames(['text'])), 'bad_answer'),
+        (FakeStream(Uint8List.fromList([255, 0, 0, 0])), 'bad_answer'),
+      ]) {
+        final client = _Streams([turn]);
+        final heard = _hear(client, seconds: 60);
+        expect(heard.errors, [_refused(code)], reason: code);
+        expect(heard.done, isTrue);
+        expect(client.asked, hasLength(1));
+      }
+    });
+
+    test('goes on after a failure that may pass', () {
+      final client = _Streams([
+        FakeStream(
+          _frames([
+            _ready('0'),
+            {'event': 'end', 'fault': 'storage: disk full'},
+          ]),
+        ),
+        const LinkError(fault: FaultCode.unavailable, message: ''),
+        FakeStream(_frames([_ready('0'), _said('a', '1')]), holds: true),
+      ]);
+      final heard = _hear(client, seconds: 5);
+      expect(heard.errors, isEmpty);
+      expect(heard.events.map((e) => e.resume), ['0', '1']);
+    });
+
+    test('that nobody listens to any more is freed, and not opened again', () {
+      fakeAsync((time) {
+        final stream = FakeStream(_frames([_ready('0')]), holds: true);
+        final client = _Streams([stream]);
+        final heard = LinkBackend(
+          (_) async => client,
+        ).open('chat/1', 'chat.follow').listen(null);
+        time.elapse(const Duration(seconds: 1));
+        expect(stream.disposed, 0);
+        heard.cancel();
+        time.elapse(const Duration(minutes: 5));
+        expect(stream.disposed, 1);
+        expect(client.asked, hasLength(1));
+      });
+    });
+
+    test('left while it was being opened is freed when it comes', () {
+      fakeAsync((time) {
+        final stream = FakeStream(_frames([_ready('0')]), holds: true);
+        final gate = Completer<void>();
+        final client = FakeClient(const {}, streams: {'chat.follow': stream})
+          ..gate = gate.future;
+        final heard = LinkBackend(
+          (_) async => client,
+        ).open('chat/1', 'chat.follow').listen(null);
+        time.flushMicrotasks();
+        heard.cancel();
+        gate.complete();
+        time.elapse(const Duration(minutes: 1));
+        expect(stream.disposed, 1);
+        expect(client.asked, hasLength(1));
+      });
+    });
+
+    test('that is not known here is a mistake of the app\'s', () {
+      expect(
+        () => LinkBackend(
+          (_) async => FakeClient(const {}),
+        ).open('chat/1', 'chat.other'),
+        throwsArgumentError,
+      );
+    });
+  });
+}

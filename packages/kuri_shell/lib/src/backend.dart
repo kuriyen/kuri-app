@@ -16,9 +16,10 @@ import 'dart:async';
 abstract interface class Backend {
   Future<Object?> call(String contract, String method, [Object? args]);
 
-  /// A stream of events. The first is `ready`, with the resume as of now;
-  /// `heartbeat`s come while there is nothing else, and the contract's own
-  /// between them. Opened [from] a resume, it replays what came after.
+  /// A stream of events. The first is `ready`, with the resume it starts
+  /// at: [from], or now where there is none. What came after that follows,
+  /// then whatever comes, as events of the contract's own kinds, and
+  /// `heartbeat`s while there is nothing else.
   ///
   /// The shell opens it again whenever it ends or is cut, from the last
   /// resume it gave: the package sees no gap. It ends for the package only
@@ -89,7 +90,8 @@ final class BackendError implements Exception {
   /// How long the service asks to be left before it is asked again.
   final Duration? retryAfter;
 
-  /// Never reached the backend.
+  /// No answer came. What was asked may have been done all the same, its
+  /// answer lost on the way.
   final bool offline;
 
   @override

@@ -224,6 +224,13 @@ packages:
       url: "https://github.com/kuriyen/kuri-link"
     source: git
     version: "0.8.0"
+  kuri_shell:
+    dependency: transitive
+    description:
+      path: "../packages/kuri_shell"
+      relative: true
+    source: path
+    version: "0.2.0"
   leak_tracker:
     dependency: transitive
     description:

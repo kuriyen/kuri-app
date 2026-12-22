@@ -98,7 +98,7 @@ packages:
     source: hosted
     version: "3.0.8"
   fake_async:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: fake_async
       sha256: "5368f224a74523e8d2e7399ea1638b37aecfca824a3cc4dfdf77bf1fa905ac44"
@@ -209,6 +209,13 @@ packages:
       url: "https://github.com/kuriyen/kuri-link"
     source: git
     version: "0.8.0"
+  kuri_shell:
+    dependency: "direct main"
+    description:
+      path: "../kuri_shell"
+      relative: true
+    source: path
+    version: "0.2.0"
   leak_tracker:
     dependency: transitive
     description:

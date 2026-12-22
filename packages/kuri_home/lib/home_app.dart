@@ -51,12 +51,20 @@ class HomeApp {
   static bool _none(String _, Object? value) => value == null;
 
   /// Calls `method`, and reads its reply.
-  Future<Object?> call(String method, [Map<String, Object?> args = const {}]) =>
-      _refusals(
-        (client) async => cbor
-            .decode(await client.call(method: method, argsCbor: _encoded(args)))
-            .toObject(),
-      );
+  Future<Object?> call(
+    String method, [
+    Map<String, Object?> args = const {},
+  ]) async => (await ask(method, args)).toObject();
+
+  /// [call], its reply as CBOR has it: bytes apart from a list of numbers.
+  Future<CborValue> ask(
+    String method, [
+    Map<String, Object?> args = const {},
+  ]) => _refusals(
+    (client) async => cbor.decode(
+      await client.call(method: method, argsCbor: _encoded(args)),
+    ),
+  );
 
   /// Opens `method`, a stream. It is a handle on a Rust object: whoever has
   /// it frees it with `dispose` once it is done, or it stays open until the

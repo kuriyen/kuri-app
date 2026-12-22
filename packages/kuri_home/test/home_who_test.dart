@@ -1,0 +1,147 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_home/home_who.dart';
+import 'package:kuri_shell/kuri_shell.dart';
+import 'package:kuri_shell/testing.dart';
+
+const _paired = Dot(id: 'paired', name: '');
+
+Map<String, Object?> _people(String me, {List<String> with_ = const []}) => {
+  'me': {'dot': me, 'display': 'Ann'},
+  'people': [
+    for (final p in with_) {'dot': p, 'display': null},
+  ],
+  'agents': [
+    {'dot': 'helper', 'display': 'The helper', 'of': 'ann'},
+  ],
+};
+
+/// Answers `chat.people` with whatever [now] is, or throws it.
+class _Chat {
+  _Chat(this.now) {
+    backend.on('chat/1', 'chat.people', (args) {
+      expect(args, isNull);
+      final answer = now;
+      if (answer is Exception) throw answer;
+      return answer;
+    });
+  }
+
+  final backend = FakeBackend();
+  Object now;
+  int get asked => backend.calls.length;
+}
+
+/// Answers when it does.
+class _Slow implements Backend {
+  _Slow(this.answer);
+  final Future<Object?> answer;
+
+  @override
+  Future<Object?> call(String contract, String method, [Object? args]) =>
+      answer;
+
+  @override
+  Object? noSuchMethod(Invocation _) => throw UnimplementedError();
+}
+
+Future<HomeWho> _ask(_Chat chat, {Duration again = Duration.zero}) =>
+    HomeWho.ask(
+      chat.backend,
+      paired: _paired,
+      gone: 'Someone who left',
+      again: again,
+    );
+
+void main() {
+  test('says who is here and whom they may reach', () async {
+    final who = await _ask(_Chat(_people('ann', with_: ['bo'])));
+    expect(who.me, const Dot(id: 'ann', name: 'Ann'));
+    expect((await who.reachable('')).dots, const [
+      Dot(id: 'bo', name: 'bo'),
+      Dot(
+        id: 'helper',
+        name: 'The helper',
+        kind: DotKind.agent,
+        agentOf: 'ann',
+      ),
+    ]);
+    expect((await who.reachable(' HELP')).dots.single.id, 'helper');
+    expect((await who.reachable('ann')).dots, isEmpty);
+  });
+
+  test('is whoever was paired where chat does not say', () async {
+    // A home that never had a chat is not told from one out of reach.
+    for (final code in [
+      'denied',
+      'no_such_method',
+      'unavailable',
+      'unreachable',
+    ]) {
+      final who = await _ask(_Chat(BackendError(code, offline: true)));
+      expect(who.me, _paired, reason: code);
+    }
+    expect((await _ask(_Chat(const {'me': 7}))).me, _paired);
+  });
+
+  test('does not wait long for a chat that says nothing', () {
+    fakeAsync((time) {
+      final answer = Completer<Object?>();
+      HomeWho? who;
+      HomeWho.ask(
+        _Slow(answer.future),
+        paired: _paired,
+        gone: 'Someone who left',
+      ).then((w) => who = w);
+      time.elapse(const Duration(seconds: 4));
+      expect(who, isNull);
+      time.elapse(const Duration(seconds: 1));
+      expect(who!.me, _paired);
+      final heard = <String?>[];
+      who!.changes.listen((dot) => heard.add(dot?.id));
+      answer.complete(_people('ann'));
+      time.flushMicrotasks();
+      expect(heard, [_paired.id, 'ann'], reason: 'told once it does');
+    });
+  });
+
+  test('tells who is here now, and when that changes', () async {
+    final chat = _Chat(const BackendError('unavailable', offline: true));
+    final who = await _ask(chat);
+    final heard = <String?>[];
+    who.changes.listen((dot) => heard.add(dot?.id));
+    await pumpEventQueue();
+    chat.now = _people('ann');
+    await who.named(['bo']);
+    await who.named(['bo']);
+    await pumpEventQueue();
+    expect(heard, ['paired', 'ann']);
+  });
+
+  test('asks again for someone new, and names those who left', () async {
+    final chat = _Chat(_people('ann'));
+    final who = await _ask(chat);
+    chat.now = _people('ann', with_: ['bo']);
+    expect((await who.named(['ann', 'bo', 'cy'])).values.map((d) => d.name), [
+      'Ann',
+      'bo',
+      'Someone who left',
+    ]);
+    expect(chat.asked, 2);
+    await who.named(['ann', 'bo']);
+    expect(chat.asked, 2, reason: 'all known');
+
+    chat.now = const BackendError('unreachable', offline: true);
+    expect((await who.named(['bo', 'cy']))['bo']!.name, 'bo');
+  });
+
+  test('does not ask for each of many who left', () async {
+    final chat = _Chat(_people('ann'));
+    final who = await _ask(chat, again: const Duration(minutes: 1));
+    await who.named(['cy']);
+    await who.named(['di']);
+    expect(chat.asked, 1);
+  });
+}
