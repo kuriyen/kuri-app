@@ -453,7 +453,8 @@ class FakeHousehold implements Who {
 
   @override
   Future<Map<String, Dot>> named(Iterable<String> ids) async => {
-    for (final id in ids) id: dots[id] ?? Dot(id: id, name: 'Someone who left'),
+    for (final id in ids)
+      id: dots[id] ?? Dot(id: id, name: 'Someone who left', gone: true),
   };
 
   @override

@@ -136,7 +136,20 @@ void main() {
     expect(chat.asked, 2, reason: 'all known');
 
     chat.now = const BackendError('unreachable', offline: true);
-    expect((await who.named(['bo', 'cy']))['bo']!.name, 'bo');
+    final late = await who.named(['bo', 'cy']);
+    expect(late['bo']!.name, 'bo');
+  });
+
+  test('says that someone is gone only when the chat has said so', () async {
+    final chat = _Chat(const BackendError('unavailable', offline: true));
+    final who = await _ask(chat);
+    Future<bool> gone(String id) async => (await who.named([id]))[id]!.gone;
+    expect(await gone('cy'), isFalse, reason: 'nobody was asked');
+    chat.now = _people('ann', with_: ['bo']);
+    expect(await gone('cy'), isTrue);
+    expect(await gone('bo'), isFalse);
+    chat.now = const BackendError('unreachable', offline: true);
+    expect(await gone('di'), isFalse, reason: 'it did not answer this time');
   });
 
   test('does not ask for each of many who left', () async {

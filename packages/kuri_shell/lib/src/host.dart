@@ -84,7 +84,8 @@ abstract interface class Host {
     int? length,
   });
 
-  /// Opens a page outside, which cannot reach back.
+  /// Opens a page outside, which cannot reach back, or a letter to write
+  /// (`mailto:`). Any other kind of link does nothing.
   void openLink(Uri link);
 
   /// Reads [url], of an origin the app named in `KuriApp.outside`, with no

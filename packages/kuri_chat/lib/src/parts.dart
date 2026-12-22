@@ -55,7 +55,7 @@ Uri? openable(String url) {
   final uri = Uri.tryParse(url);
   return switch (uri?.scheme) {
     'http' || 'https' when uri!.host.isNotEmpty => uri,
-    'mailto' => uri,
+    'mailto' when uri!.path.isNotEmpty => uri,
     _ => null,
   };
 }
@@ -134,8 +134,9 @@ class _SaidState extends State<Said> {
               recognizer: _taps[url] ??= TapGestureRecognizer()
                 ..onTap = () => widget.openLink(to),
             ),
-            // Words of its own may say anything: so where it leads is said.
-            if (text != null && text != url)
+            // Words of its own may say anything, and so may what an address
+            // has before its host: so where it leads is said.
+            if (text != null && text != url || to.userInfo.isNotEmpty)
               TextSpan(
                 text: ' (${to.host.isEmpty ? to.path : to.host})',
                 style: TextStyle(color: wab.mutedColor),

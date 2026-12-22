@@ -219,6 +219,8 @@ class _Browser implements Device {
 
   @override
   void openLink(Uri link) {
+    // A letter is written in another program, and this page stays as it is.
+    if (link.isScheme('mailto')) web.window.open('$link', '_self');
     if (!link.isScheme('https') && !link.isScheme('http')) return;
     web.window.open('$link', '_blank', 'noopener,noreferrer');
   }

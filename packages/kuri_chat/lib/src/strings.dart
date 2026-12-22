@@ -16,6 +16,7 @@ final class ChatStrings {
     required this.chooseOne,
     required this.notHere,
     required this.notHereWhy,
+    required this.noSuchDot,
     required this.said,
     required this.saidWhy,
     required this.beginning,
@@ -88,6 +89,7 @@ final class ChatStrings {
   final String chooseOne;
   final String notHere;
   final String notHereWhy;
+  final String noSuchDot;
   final String said;
   final String saidWhy;
   final String beginning;
@@ -202,6 +204,7 @@ final class ChatStrings {
     chooseOne: 'Choose a conversation, or begin one.',
     notHere: 'Not here',
     notHereWhy: 'There is no such conversation, or you are not in it.',
+    noSuchDot: 'There is nobody here that this leads to.',
     said: 'Nothing said yet',
     saidWhy: 'What you write goes to the people in this conversation.',
     beginning: 'This is where it begins.',
@@ -289,6 +292,7 @@ final class ChatStrings {
     chooseOne: '选一个对话，或者开始新的。',
     notHere: '不在这里',
     notHereWhy: '没有这个对话，或者你不在里面。',
+    noSuchDot: '这里没有它指的这个人。',
     said: '还没有人说话',
     saidWhy: '你写的话，这个对话里的人都会看到。',
     beginning: '对话从这里开始。',

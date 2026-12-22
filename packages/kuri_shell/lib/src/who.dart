@@ -8,6 +8,7 @@ final class Dot {
     this.kind = DotKind.person,
     this.agentOf,
     this.standsIn = false,
+    this.gone = false,
   });
 
   /// The id the backend's contracts use for it, handed to [Backend] as it
@@ -23,6 +24,10 @@ final class Dot {
   /// it does. Whoever [Who.changes] gives next is the same account.
   final bool standsIn;
 
+  /// Nobody the shell can name: they left, or there never was one. [name]
+  /// says so in its words. Not said of one it could not ask about.
+  final bool gone;
+
   /// Equal in every field: whether it is the same dot is [id]'s to say.
   @override
   bool operator ==(Object other) =>
@@ -31,10 +36,11 @@ final class Dot {
       other.name == name &&
       other.kind == kind &&
       other.agentOf == agentOf &&
-      other.standsIn == standsIn;
+      other.standsIn == standsIn &&
+      other.gone == gone;
 
   @override
-  int get hashCode => Object.hash(id, name, kind, agentOf, standsIn);
+  int get hashCode => Object.hash(id, name, kind, agentOf, standsIn, gone);
 }
 
 enum DotKind { person, agent }

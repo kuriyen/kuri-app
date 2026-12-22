@@ -590,6 +590,51 @@ void main() {
       expect(find.text('Took this message back.'), findsOneWidget);
     });
 
+    shows('say where a link leads that has a name before its host', (
+      tester,
+    ) async {
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          for (final url in [
+            'https://bank.example@other.example/',
+            'https://plain.example/',
+            'mailto:cy@example.org',
+            'mailto:?bcc=cy@example.org',
+          ]) {
+            home.say(
+              direct,
+              'bo',
+              '',
+              blocks: [
+                {'type': 'link', 'url': url},
+              ],
+            );
+          }
+        },
+      );
+      await page.tap('Bo');
+      String said(String of) =>
+          tester.widget<RichText>(message(of)).text.toPlainText();
+      expect(
+        said('bank.example'),
+        'https://bank.example@other.example/ (other.example)',
+      );
+      expect(said('plain.example'), 'https://plain.example/');
+      Future<void> press(String words) => tester.tapOnText(
+        find.textRange.ofSubstring(words, descendentOf: find.byType(Said)),
+      );
+      await press('mailto:cy');
+      expect(page.host.links, [Uri.parse('mailto:cy@example.org')]);
+      var pressed = false;
+      tester.widget<RichText>(message('bcc')).text.visitChildren((span) {
+        pressed |= span is TextSpan && span.recognizer != null;
+        return true;
+      });
+      expect(pressed, isFalse, reason: 'it is to nobody that is told');
+    });
+
     shows('keep their menu open while others write', (tester) async {
       final page = await open(tester, before: household);
       await page.tap('Bo');
@@ -716,6 +761,24 @@ void main() {
       expect(tester.widget<TextField>(page.field).focusNode!.hasFocus, isTrue);
       expect(find.byType(ListTile), findsOneWidget);
       expect(tester.widget<ListTile>(find.byType(ListTile)).selected, isTrue);
+    });
+
+    shows('are begun with an agent known for whose it is', (tester) async {
+      await open(tester, place: 'with/ana.helper');
+      expect(find.text('Helper'), findsOneWidget);
+      expect(find.text('Ana\'s agent'), findsOneWidget);
+    });
+
+    shows('are not begun with nobody', (tester) async {
+      final page = await open(tester, place: 'with/zed', size: narrow);
+      expect(find.text('Not here'), findsOneWidget);
+      expect(
+        find.text('There is nobody here that this leads to.'),
+        findsOneWidget,
+      );
+      expect(find.byType(TextField), findsNothing);
+      await page.tap(find.byTooltip('Back'));
+      expect(find.text('Not here'), findsNothing);
     });
 
     shows('join a group, and leave it', (tester) async {

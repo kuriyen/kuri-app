@@ -13,6 +13,7 @@ import 'api.dart';
 import 'blocks.dart';
 import 'chats.dart';
 import 'composer.dart';
+import 'names.dart';
 import 'parts.dart';
 import 'people.dart';
 import 'strings.dart';
@@ -175,11 +176,7 @@ class _ChatPageState extends State<ChatPage> {
           title: _chats.titleOf(c),
           under: c.isGroup
               ? words.people(c.members.length)
-              : other?.kind == DotKind.agent
-              ? words.agentOf(
-                  other!.agentOf == null ? '' : _chats.names.of(other.agentOf!),
-                )
-              : null,
+              : _whose(words, _chats.names, other),
           action: IconButton(
             tooltip: words.about,
             icon: const Icon(Icons.info_outline),
@@ -297,6 +294,14 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 }
+
+/// Whose agent [dot] is; null for a person, and for one not known yet.
+String? _whose(ChatStrings words, Names names, Dot? dot) => switch (dot) {
+  Dot(kind: DotKind.agent, :final agentOf) => words.agentOf(
+    agentOf == null ? '' : names.of(agentOf),
+  ),
+  _ => null,
+};
 
 class _Bar extends StatelessWidget {
   const _Bar({
@@ -551,10 +556,25 @@ class _BeginState extends State<_Begin> {
   Widget build(BuildContext context) {
     final words = ChatStrings.of(context);
     final dot = _chats.names[widget.dot];
+    if (dot != null && dot.gone) {
+      return Column(
+        children: [
+          if (widget.onBack != null) _Bar(title: '', onBack: widget.onBack),
+          Expanded(
+            child: Empty(
+              icon: Icons.person_off_outlined,
+              title: words.notHere,
+              body: words.noSuchDot,
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       children: [
         _Bar(
           title: dot?.name ?? '',
+          under: _whose(words, _chats.names, dot),
           sign: Sign(dot: dot, size: 32),
           onBack: widget.onBack,
         ),

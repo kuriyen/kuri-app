@@ -49,6 +49,9 @@ class HomeWho implements Who {
   bool get answered => _answered;
   bool _answered = false;
 
+  /// Whether it did when it was asked last.
+  bool _heard = false;
+
   @override
   Dot get me => _me;
 
@@ -67,6 +70,7 @@ class HomeWho implements Who {
   });
 
   Future<void> _people() async {
+    _heard = false;
     final (Dot me, List<Dot> others) = switch (await _backend.call(
       'chat/1',
       'chat.people',
@@ -79,7 +83,7 @@ class HomeWho implements Who {
         (_dot(me), [...people.map(_dot), ...agents.map(_dot)]),
       _ => throw _bad,
     };
-    _answered = true;
+    _answered = _heard = true;
     _others = {for (final dot in others) dot.id: dot};
     if (me == _me) return;
     _me = me;
@@ -124,7 +128,10 @@ class HomeWho implements Who {
         // Those known before are still named.
       }
     }
-    return {for (final id in all) id: _known(id) ?? Dot(id: id, name: _gone)};
+    return {
+      for (final id in all)
+        id: _known(id) ?? Dot(id: id, name: _gone, gone: _heard),
+    };
   }
 
   @override
