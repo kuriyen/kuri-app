@@ -26,12 +26,7 @@ import 'wabisabi/theme/wab_theme.dart';
 
 Future<void> main() async {
   final ticket = takeTicket();
-  final front = Front()
-    ..reload = reloadPage
-    ..serving = readServing
-    ..markReopen = markReopen
-    ..takeReopen = takeReopen;
-  front.downloads.save = saveFile;
+  final front = Front()..downloads.save = saveFile;
   runApp(KuriPub(front: front, libraryFor: (_) => homeLibrary(front)));
   unawaited(loadFullKai());
   final ready = () async {
@@ -260,28 +255,16 @@ class _KuriPubState extends State<KuriPub> {
     home: ListenableBuilder(
       listenable: front,
       builder: (context, _) {
-        if (front.phase == Phase.ready && front.reopenSettings) {
-          // The page reloaded into a change made from Settings: back there.
-          front.reopenSettings = false;
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => Settings(front: front)),
-            ),
-          );
-        }
         return Scaffold(
           appBar: AppBar(
             title: const Text('kuri-pub'),
             actions: [
-              if (front.app != null && front.phase == Phase.ready)
+              if (front.app?.askForAChange case final Uri setup
+                  when front.phase == Phase.ready)
                 IconButton(
-                  tooltip: 'Settings',
-                  icon: const Icon(Icons.settings),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => Settings(front: front),
-                    ),
-                  ),
+                  tooltip: 'Ask for a change',
+                  icon: const Icon(Icons.edit_note),
+                  onPressed: () => widget.hooks.openLink(setup),
                 ),
               Padding(
                 padding: const EdgeInsets.only(right: 16),
@@ -546,131 +529,6 @@ class Detail extends StatelessWidget {
                     ),
               ],
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// This app's settings: asking for a change, and undoing the last one.
-class Settings extends StatelessWidget {
-  const Settings({super.key, required this.front});
-
-  final Front front;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: front,
-    builder: (context, _) {
-      final last = front.lastChange;
-      return Scaffold(
-        appBar: AppBar(title: const Text('Settings')),
-        body: ListView(
-          children: [
-            Converse(front: front),
-            if (last != null)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    const Expanded(child: Text('Undo the last change')),
-                    OutlinedButton(
-                      onPressed: front.undo,
-                      child: const Text('Undo'),
-                    ),
-                  ],
-                ),
-              ),
-            if (front.undoError != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  front.undoError!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-/// Asking for a change to this app: what was said, and a field to say
-/// more. Once a change is made the page reloads into it.
-class Converse extends StatefulWidget {
-  const Converse({super.key, required this.front});
-
-  final Front front;
-
-  @override
-  State<Converse> createState() => _ConverseState();
-}
-
-class _ConverseState extends State<Converse> {
-  final _words = TextEditingController();
-
-  @override
-  void dispose() {
-    _words.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    final words = _words.text;
-    // Cleared once sent, unless more was typed meanwhile; kept if not sent.
-    final sent = await widget.front.converse(words);
-    if (sent && mounted && _words.text == words) {
-      _words.clear();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final front = widget.front;
-    final c = front.conversation;
-    final scheme = Theme.of(context).colorScheme;
-    TextStyle? styleOf(String who) => switch (who) {
-      'you' => const TextStyle(fontWeight: FontWeight.bold),
-      'live' => TextStyle(color: scheme.primary, fontWeight: FontWeight.bold),
-      'step' || 'candidate' => TextStyle(color: scheme.outline),
-      'failed' || 'error' => TextStyle(color: scheme.error),
-      _ => null,
-    };
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Ask for a change', style: TextStyle(fontSize: 16)),
-          if (c != null)
-            for (final line in c.lines)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Text(line.text, style: styleOf(line.who)),
-              ),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _words,
-                  decoration: const InputDecoration(
-                    hintText: 'What should change?',
-                  ),
-                  onSubmitted: (_) => _send(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: _send, child: const Text('Send')),
-              if (c != null && c.open && !c.finished) ...[
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: front.endConversation,
-                  child: const Text('Done'),
-                ),
-              ],
-            ],
-          ),
         ],
       ),
     );

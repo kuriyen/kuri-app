@@ -14,8 +14,8 @@ refuses a node bound to it earlier. The ticket travels after the `#` of the
 page's address, which a browser never sends to the page's server, and the page
 removes it from the address bar and the history as soon as it has read it.
 
-A page that should only browse, such as a candidate served on `preview`
-(docs/builder.md), pairs with a ticket limited to the contract's read-only
+A page that should only browse, such as a candidate being looked at
+(docs/preview.md), pairs with a ticket limited to the contract's read-only
 methods (§3). With the gateway of Kuri Link 0.7 or later:
 
 ```sh
@@ -23,32 +23,16 @@ kuri-link-gateway pair browser --role preview --app pub/kinds --app pub/list --a
   --app pub/manifest --app pub/has --app pub/get
 ```
 
-When the page's server says what app the page is, the page offers asking
-for a change to it, under **Settings** in the top bar. The server answers
-`/.kuri/app.json` with `{"kind": …, "name": …, "channel": …}`: the name the
-depot keeps the page under, and the channel the server serves. The server
-serves this file itself, outside the version's files, so no version can
-change which app or channel it claims. Without the file, there is no
-Settings.
-
-What the person types goes to `chat` on the builder's Kuri Link app for
-this one, `pub-build:KIND:NAME` with the kind and name the server reports,
-behind the same gateway (`lib/builder.dart`; docs/builder.md, "The
-conversation"), opened on that channel. The builder's words, steps and
-failures come back on the same stream. When a change is made, the builder
-moves the channel to it. The page waits until its server serves the new
-version (`/.kuri/serving.json`, which the follower writes after it swaps),
-then reloads into it and opens Settings again: the person sees the new
-page, not a version to keep. What was said is kept in the origin's local
-storage, the last 200 lines, so it is still there after the reload. **Undo**, in Settings
-after a change, asks the builder to move the channel back to the version
-the change replaced, as the builder reported the move (`previous` and
-`seq`): `undo` on that same name, since the page's pairing may not move
-channels itself (docs/builder.md, "Undo"). The builder does it only from
-the position the change left it at, and only for its own last move: a
-move made since, by anyone, is not undone. It is kept with the app and
-channel it was made to, and offered only there. A page paired read-only
-is refused both by the gateway.
+**A change to this page is asked for on the home's setup page**, never here:
+this page is what a change changes, so nothing in it may speak for its person
+(docs/setup.md, "The setup page"). When the page's server says what app the
+page is and where the setup page is, **Ask for a change** in the top bar opens
+the setup page for this app. The server answers `/.kuri/app.json` with
+`{"kind": …, "name": …, "channel": …, "setup": "https://…"}`: the name the
+depot keeps the page under, the channel the server serves, and the setup
+page's address. The server serves this file itself, outside the version's
+files, so no version can change what it claims. Without the file, or without
+`setup` in it, there is no such button.
 
 The page keeps its key and the home's address in the origin's local storage
 (through `shared_preferences`), so a reload reconnects without a ticket;

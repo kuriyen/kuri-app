@@ -49,48 +49,6 @@ Future<ThisApp?> readThisApp() async {
   }
 }
 
-/// The version the page's server serves now: `/.kuri/serving.json`, which
-/// its follower writes once it has swapped to a version. Null if the
-/// server says nothing.
-Future<String?> readServing() async {
-  try {
-    final r = await web.window
-        .fetch('/.kuri/serving.json'.toJS, web.RequestInit(cache: 'no-store'))
-        .toDart;
-    if (!r.ok) return null;
-    final json = jsonDecode((await r.text().toDart).toDart);
-    return json is Map && json['version'] is String
-        ? json['version'] as String
-        : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-const _reopenKey = 'kuri-pub.reopen-settings';
-
-/// Marks this tab to open Settings after it reloads: the tab's session
-/// storage, which survives a reload and no other tab reads.
-void markReopen() {
-  try {
-    web.window.sessionStorage.setItem(_reopenKey, '1');
-  } catch (_) {}
-}
-
-/// Whether this tab was marked to open Settings, clearing the mark.
-bool takeReopen() {
-  try {
-    final marked = web.window.sessionStorage.getItem(_reopenKey) == '1';
-    web.window.sessionStorage.removeItem(_reopenKey);
-    return marked;
-  } catch (_) {
-    return false;
-  }
-}
-
-/// Loads the page again: its server now serves the new version.
-void reloadPage() => web.window.location.reload();
-
 /// The module `build.sh` writes from crates/kuri-pub-ffi.
 Future<ExternalLibrary> loadLibrary() =>
     loadWebLibrary(root: 'pkg/kuri_pub_ffi');
