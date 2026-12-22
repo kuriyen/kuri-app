@@ -10,7 +10,8 @@ are its own.
 
 `lib/kai.dart` is this repository's: the kit's theme, light and dark, with
 WenKai as the face of all text (`wabLight`, `wabDark`), and `loadFullKai`,
-which a page calls once it runs.
+which a page calls once it runs. `lib/parts.dart` is too: the few widgets more
+than one part of the pages is drawn with.
 
 Of the fonts, only the regular weights come along (`fonts/`, SIL OFL 1.1,
 texts beside them): the medium weight of WabKai would add another 15 MB to a

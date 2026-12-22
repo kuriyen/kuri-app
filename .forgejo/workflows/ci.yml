@@ -90,7 +90,7 @@ jobs:
 
       - name: Format and analyze
         run: |
-          for at in packages/wabisabi packages/kuri_home packages/tinker_view app setup; do
+          for at in packages/wabisabi packages/kuri_home packages/pub_shelf packages/tinker_view app setup; do
             pushd "$at"
             flutter pub get --enforce-lockfile
             dart format --output=none --set-exit-if-changed .
@@ -100,7 +100,7 @@ jobs:
 
       - name: Tests
         run: |
-          for at in packages/kuri_home packages/tinker_view app setup; do
+          for at in packages/kuri_home packages/pub_shelf packages/tinker_view app setup; do
             pushd "$at"
             flutter test
             popd

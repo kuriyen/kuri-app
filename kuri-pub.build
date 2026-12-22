@@ -2,5 +2,5 @@
 # recipe" in kuri-pub's docs/builder.md. Commands run at the root of the
 # tree, in a sandbox without a network.
 build = "bash app/build.sh"
-test = "(cd packages/kuri_home && flutter test --no-pub) && cd app && flutter test --no-pub"
+test = "(cd packages/kuri_home && flutter test --no-pub) && (cd packages/pub_shelf && flutter test --no-pub) && cd app && flutter test --no-pub"
 out = "app/build/web"

@@ -12,7 +12,8 @@ and its history here is that front end's.
   which version the home uses ([its README](setup/README.md)).
 - `packages/`: what pages share. `kuri_home` pairs a browser, keeps its
   connection and speaks to the home's services; `wabisabi` is the theme;
-  `tinker_view` is the conversation with the home's assistant.
+  `tinker_view` is the conversation with the home's assistant; `pub_shelf` is
+  the home's mods and lists, as an owner tends them.
 - `crates/kuri-pub-ffi`: the one native library it loads, which is
   [Kuri Link](https://github.com/kuriyen/kuri-link)'s bindings: how it
   reaches the home.

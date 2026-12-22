@@ -1,4 +1,4 @@
-// The patch tab: the shelf by game, where each item came from on Nexus,
+// The shelf: by game, where each item came from on Nexus,
 // whether Nexus has a newer file, the person's key going only to Nexus, and
 // publishing a downloaded archive as the next version, lists following.
 
@@ -8,17 +8,16 @@ import 'dart:io' show Process;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:flutter/material.dart' show Dialog, Size, TextField;
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/testing.dart';
-import 'package:kuri_pub_app/front.dart';
-import 'package:kuri_pub_app/main.dart';
-import 'package:kuri_pub_app/nexus.dart';
-import 'package:kuri_pub_app/patch.dart';
-import 'package:kuri_pub_app/shelf.dart';
+import 'package:pub_shelf/nexus.dart';
+import 'package:pub_shelf/shelf.dart';
+import 'package:pub_shelf/shelf_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wabisabi/kai.dart';
 
 Uint8List bytes(String s) => Uint8List.fromList(utf8.encode(s));
 
@@ -1070,35 +1069,14 @@ void main() {
     });
   });
 
-  testWidgets('the patch tab shows each game\'s shelf, and opens a list', (
-    tester,
-  ) async {
+  testWidgets('each game\'s shelf is shown, and a list opened', (tester) async {
     // A desktop browser's window, so each shelf is laid out at once.
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
     final depot = home();
-    final front = Front();
     final opened = <Uri>[];
-    await tester.runAsync(() => front.openOn(Depot(depot)));
-    late Shelf shelf;
-    await tester.pumpWidget(
-      KuriPub(
-        front: front,
-        shelfFor: (d) =>
-            shelf = Shelf(d, fetch: FakeNexus().call, openKeys: NexusKey.open),
-        hooks: PatchHooks(openLink: opened.add, pickArchive: () async => null),
-      ),
-    );
-    await tester.tap(find.text('Patch'));
-    await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      while (shelf.loading || shelf.items.isEmpty) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-    });
-    await tester.pumpAndSettle();
+    await _openShelf(tester, depot, openLink: opened.add);
 
     expect(find.text('Baldur\'s Gate 3'), findsOneWidget);
     expect(find.text('Apps'), findsOneWidget);
@@ -1164,7 +1142,7 @@ void main() {
     );
     final depot = home()..denied = {'has', 'put', 'publish', 'set_channel'};
     var picked = 0;
-    final shelf = await _openTab(
+    final shelf = await _openShelf(
       tester,
       depot,
       pick: () async {
@@ -1206,7 +1184,7 @@ void main() {
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await _openTab(tester, home());
+    await _openShelf(tester, home());
     expect(find.text('Tooltips'), findsWidgets);
 
     await tester.enterText(find.byType(TextField), 'cam');
@@ -1228,29 +1206,33 @@ void main() {
   });
 }
 
-/// The front on `depot`, at the patch tab, its shelf loaded.
-Future<Shelf> _openTab(
+/// The shelf of `depot` on screen, loaded.
+Future<Shelf> _openShelf(
   WidgetTester tester,
   MemoryDepot depot, {
+  void Function(Uri url)? openLink,
   Future<PickedArchive?> Function()? pick,
 }) async {
   SharedPreferences.setMockInitialValues({});
-  final front = Front();
-  await tester.runAsync(() => front.openOn(Depot(depot)));
-  late Shelf shelf;
+  final shelf = Shelf(
+    Depot(depot),
+    fetch: FakeNexus().call,
+    openKeys: NexusKey.open,
+  );
   await tester.pumpWidget(
-    KuriPub(
-      front: front,
-      shelfFor: (d) =>
-          shelf = Shelf(d, fetch: FakeNexus().call, openKeys: NexusKey.open),
-      hooks: PatchHooks(
-        openLink: (_) {},
-        pickArchive: pick ?? () async => null,
+    MaterialApp(
+      theme: wabLight,
+      home: Scaffold(
+        body: ShelfView(
+          shelf: shelf,
+          hooks: ShelfHooks(
+            openLink: openLink ?? (_) {},
+            pickArchive: pick ?? () async => null,
+          ),
+        ),
       ),
     ),
   );
-  await tester.tap(find.text('Patch'));
-  await tester.pumpAndSettle();
   await tester.runAsync(() async {
     while (shelf.loading || shelf.items.isEmpty) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
