@@ -6,12 +6,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- A floor: the server sends a stricter policy as a header (README.md),
        and says there who may frame this page, which a page cannot say of
-       itself. Scripts and WebAssembly from this origin only; the two hashes
-       are of the style elements Flutter injects. connect-src: this origin
+       itself. Scripts and WebAssembly from this origin only; the hashes are
+       of the style elements Flutter injects, the third of an empty one,
+       which text that can be selected needs. connect-src: this origin
        (fallback fonts), and the home's relay over TLS or on this machine;
        https: also covers Nexus's API, for the mods. img-src: Nexus's image
        host, for their pictures. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-cgINIZw4iKgU7zccO2vPeZdQJIMlKEchLZG6hpkP+8k=' 'sha256-2hxujCU6WzSO6ycZznxFKlHE++BDsDuMYXT/O0zl8rM='; img-src 'self' https://staticdelivery.nexusmods.com; connect-src 'self' https: wss: http://127.0.0.1:* ws://127.0.0.1:*; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-cgINIZw4iKgU7zccO2vPeZdQJIMlKEchLZG6hpkP+8k=' 'sha256-2hxujCU6WzSO6ycZznxFKlHE++BDsDuMYXT/O0zl8rM=' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; img-src 'self' https://staticdelivery.nexusmods.com; connect-src 'self' https: wss: http://127.0.0.1:* ws://127.0.0.1:*; base-uri 'self'; form-action 'none'">
   <meta name="description" content="The home's setup: ask for changes to an app, look at them, and decide which version the home uses.">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" type="image/png" href="favicon.png"/>

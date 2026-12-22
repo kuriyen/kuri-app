@@ -40,7 +40,7 @@ setup/build.sh
 
 This builds the page into `setup/build/web`, as `tools/build-page.sh` does
 for either page. Serve it with these headers, where `RELAY` is the home's
-relay and `STYLE` the two hashes `web/index.html` names:
+relay and `STYLE` the three hashes `web/index.html` names:
 
 ```text
 Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' STYLE; img-src 'self' https://staticdelivery.nexusmods.com; connect-src 'self' https://RELAY wss://RELAY https://api.nexusmods.com https://staticdelivery.nexusmods.com; base-uri 'self'; form-action 'none'; frame-ancestors 'none'

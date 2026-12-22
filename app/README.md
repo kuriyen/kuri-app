@@ -121,7 +121,7 @@ an origin of its own, with a policy like the harness's:
 
 ```
 default-src 'none'; script-src 'self' 'wasm-unsafe-eval';
-style-src 'self' <Flutter's two style hashes, as in harness.mjs>;
+style-src 'self' <Flutter's three style hashes, as in harness.mjs>;
 img-src 'self' https://staticdelivery.nexusmods.com;
 connect-src 'self' <the home's relay> https://api.nexusmods.com
   https://staticdelivery.nexusmods.com;

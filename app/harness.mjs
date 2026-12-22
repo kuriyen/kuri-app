@@ -181,9 +181,9 @@ async function main() {
   const csp = [
     "default-src 'none'",
     "script-src 'self' 'wasm-unsafe-eval'",
-    // Flutter injects two style elements of its own; their hashes, not
-    // 'unsafe-inline'. A Flutter upgrade that changes them fails this run.
-    "style-src 'self' 'sha256-cgINIZw4iKgU7zccO2vPeZdQJIMlKEchLZG6hpkP+8k=' 'sha256-2hxujCU6WzSO6ycZznxFKlHE++BDsDuMYXT/O0zl8rM='",
+    // Flutter injects style elements of its own; their hashes, not
+    // 'unsafe-inline'. The third is of an empty one (SelectionArea's). A Flutter upgrade that changes them fails this run.
+    "style-src 'self' 'sha256-cgINIZw4iKgU7zccO2vPeZdQJIMlKEchLZG6hpkP+8k=' 'sha256-2hxujCU6WzSO6ycZznxFKlHE++BDsDuMYXT/O0zl8rM=' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='",
     // The patch tab's covers come from Nexus's image host, and what it
     // knows of a mod from Nexus's API, with the person's own key. The run
     // sets no key, so neither is reached; the policy is the one served.
