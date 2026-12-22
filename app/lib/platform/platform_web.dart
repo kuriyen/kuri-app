@@ -6,33 +6,12 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
-import 'package:kuri_link/kuri_link.dart';
+import 'package:kuri_home/depot.dart';
 import 'package:web/web.dart' as web;
 
-import '../depot.dart';
 import '../front.dart';
 import '../nexus.dart';
 import '../shelf.dart' show PickedArchive;
-
-/// The ticket comes after the '#': a browser never sends that part to the
-/// page's server, nor in a Referer. Read it once, then remove it from the
-/// address bar and the history. A ticket cut or mistyped can hold a '%' that
-/// is no escape: that is a damaged ticket, returned as empty.
-String? takeTicket() {
-  final hash = web.window.location.hash;
-  if (hash.isEmpty) return null;
-  web.window.history.replaceState(
-    null,
-    '',
-    web.window.location.pathname + web.window.location.search,
-  );
-  try {
-    final ticket = Uri.decodeComponent(hash.substring(1)).trim();
-    return ticket.isEmpty ? null : ticket;
-  } on ArgumentError {
-    return '';
-  }
-}
 
 /// What the page's server says this app is: `/.kuri/app.json`, served by
 /// the server outside the version's files, so a version cannot change
@@ -48,10 +27,6 @@ Future<ThisApp?> readThisApp() async {
     return null;
   }
 }
-
-/// The module `build.sh` writes from crates/kuri-pub-ffi.
-Future<ExternalLibrary> loadLibrary() =>
-    loadWebLibrary(root: 'pkg/kuri_pub_ffi');
 
 JSAny? _js(Object? v) => v.jsify();
 
@@ -179,28 +154,6 @@ void exposeHooks(Front front, Future<void> ready, String? ticket) {
   web.window.setProperty('kuriPub'.toJS, api);
 }
 
-const _darkKey = 'kuri-pub.dark';
-
-/// Whether this browser last chose the dark theme; null where it never chose.
-bool? readDarkMode() {
-  try {
-    return switch (web.window.localStorage.getItem(_darkKey)) {
-      '1' => true,
-      '0' => false,
-      _ => null,
-    };
-  } catch (_) {
-    return null; // storage refused, as in some private windows
-  }
-}
-
-/// Remembers this browser's choice of theme.
-void writeDarkMode(bool dark) {
-  try {
-    web.window.localStorage.setItem(_darkKey, dark ? '1' : '0');
-  } catch (_) {}
-}
-
 const _placeKey = 'kuri-pub.place';
 
 /// The place of the page this browser was in last; null where none.
@@ -237,11 +190,6 @@ Future<Fetched> fetchText(Uri url, Map<String, String> headers) async {
       )
       .toDart;
   return Fetched(r.status, (await r.text().toDart).toDart);
-}
-
-void openLink(Uri url) {
-  if (url.scheme != 'https' && url.scheme != 'http') return;
-  web.window.open(url.toString(), '_blank', 'noopener,noreferrer');
 }
 
 Future<PickedArchive?> pickArchive() async {

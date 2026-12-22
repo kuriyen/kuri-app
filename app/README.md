@@ -38,7 +38,10 @@ The page keeps its key and the home's address in the origin's local storage
 (through `shared_preferences`), so a reload reconnects without a ticket;
 clearing the site's data means pairing again.
 
-The depot is spoken to in CBOR from Dart (`lib/depot.dart`), as
+What this page shares with the setup page is in two packages beside it:
+`packages/kuri_home` pairs, keeps the connection and speaks to the depot, and
+`packages/wabisabi` is the theme and its fonts. The depot is spoken to in CBOR
+from Dart (`packages/kuri_home/lib/depot.dart`), as
 [the contract](https://github.com/kuriyen/kuri-pub/blob/main/docs/contract.md) writes it down: Kuri Link's Dart package
 carries the calls, and its bindings are the only generated API the library
 can hold.
@@ -136,9 +139,9 @@ cargo install wasm-bindgen-cli --version 0.2.129   # once: the version in Cargo.
 app/build.sh
 ```
 
-`build.sh` builds `kuri-pub-ffi` for `wasm32-unknown-unknown`, writes its glue
-with `wasm-bindgen --target web` into `web/pkg`, and runs
-`flutter build web --no-web-resources-cdn --csp`. Serve `app/build/web` from
+`build.sh` runs `tools/build-page.sh`, which builds `kuri-pub-ffi` for
+`wasm32-unknown-unknown`, writes its glue with `wasm-bindgen --target web` into
+`web/pkg`, and runs `flutter build web --no-web-resources-cdn --csp`. Serve `app/build/web` from
 an origin of its own, with a policy like the harness's:
 
 ```
@@ -190,13 +193,13 @@ Flutter draws its own text, and for a character its bundled fonts lack (CJK,
 symbols, emoji) it loads a fallback font, by default from Google's font CDN.
 This page loads them from its own `fonts/` instead
 (`web/flutter_bootstrap.js` sets `fontFallbackBaseUrl`), so it talks to no
-one but its origin and the home's relay. `build.sh` fetches the files the
-engine names (725, about 24 MB) once into `FONT_CACHE` and copies them in;
-they are split, so a browser loads only the few it shows. The harness names
-an app in Chinese and checks that its font came from this origin: WenKai
+one but its origin and the home's relay. `tools/build-page.sh` fetches the
+files the engine names (725, about 24 MB) once into `FONT_CACHE` and copies
+them in; they are split, so a browser loads only the few it shows. The harness
+names an app in Chinese and checks that its font came from this origin: WenKai
 whole, or a Noto fallback from `fonts/` if WenKai is not in yet.
 
-The page's own face is wabisabi's WenKai (`lib/wabisabi/README.md`). Its
+The page's own face is wabisabi's WenKai (`packages/wabisabi/README.md`). Its
 Latin cut, 220 KB, comes with the first frame; the whole font, 15 MB, is
 fetched after it. Until then a Chinese character is drawn in the Noto
 fallback above, and once WenKai is in, text is laid out again in it.

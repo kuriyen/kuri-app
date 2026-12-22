@@ -3,13 +3,13 @@
 // `library.dart`; the reader is `reader.dart`.
 
 import 'package:flutter/material.dart';
+import 'package:wabisabi/theme/wab_colors.dart';
+import 'package:wabisabi/tokens/spacing.dart';
 
 import 'library.dart';
 import 'library_client.dart' show Format, ListItem, libraryTrouble;
 import 'patch.dart' show Empty, SectionHeader, narrowWidth;
 import 'reader.dart';
-import 'wabisabi/theme/wab_colors.dart';
-import 'wabisabi/tokens/spacing.dart';
 
 /// At this width and wider the collections stand in a column of their own.
 const collectionsWidth = 840.0;

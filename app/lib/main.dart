@@ -5,10 +5,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show FontLoader, rootBundle;
+import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/page.dart';
+import 'package:kuri_home/paired_page.dart';
+import 'package:kuri_home/when.dart';
 import 'package:kuri_link/kuri_link.dart' show KuriLinkLib;
+import 'package:wabisabi/kai.dart';
 
-import 'depot.dart';
 import 'download.dart';
 import 'download_view.dart';
 import 'front.dart';
@@ -21,8 +24,6 @@ import 'patch.dart';
 import 'platform/export.dart';
 import 'sample_library.dart';
 import 'shelf.dart';
-import 'wabisabi/theme/typography.dart';
-import 'wabisabi/theme/wab_theme.dart';
 
 Future<void> main() async {
   final ticket = takeTicket();
@@ -34,33 +35,20 @@ Future<void> main() async {
     await front.open(ticket, app: await readThisApp());
   }();
   exposeHooks(front, ready, ticket);
-  await ready.catchError((_) {}); // shown on the screen by `front`
+  await ready.catchError(front.failed); // shown on the screen
 }
 
 /// The home's library, as the person this page is paired for reads it; the
 /// sample where it cannot be reached, with why.
 Library homeLibrary(Front front) {
-  final sample = (SampleLibrary(), sampleProgress());
-  final reach = front.reachLibrary;
-  if (reach == null) return Library(sample.$1, sample.$2);
-  final client = LibraryClient.reaching(reach);
-  return Library(HomeLibrary(client), PersonProgress(client), fallback: sample);
-}
-
-/// WenKai whole: 15 MB, so it is fetched only once the first frame is
-/// drawn. Until it is in, text in the theme is drawn in WabKai's Latin cut,
-/// and any other character in the fallback fonts the page serves (Noto);
-/// once it is in, the engine lays text out again with it.
-Future<void> loadFullKai() async {
-  await WidgetsBinding.instance.endOfFrame;
-  try {
-    await (FontLoader(
-      kWabKaiFullFamily,
-    )..addFont(rootBundle.load('fonts/wabisabi/WabKai-Regular.ttf'))).load();
-  } catch (e) {
-    // The fallback fonts stand in; nothing else depends on it.
-    debugPrint('WenKai not loaded: $e');
-  }
+  final client = LibraryClient.reaching(
+    () => front.connection.reach(libraryApp),
+  );
+  return Library(
+    HomeLibrary(client),
+    PersonProgress(client),
+    fallback: (SampleLibrary(), sampleProgress()),
+  );
 }
 
 class KuriPub extends StatefulWidget {
@@ -88,33 +76,6 @@ class KuriPub extends StatefulWidget {
 
   @override
   State<KuriPub> createState() => _KuriPubState();
-}
-
-/// wabisabi's theme (lib/wabisabi/), light and dark, with its WenKai as the
-/// face of all text, as the kit means it; its theme alone names WenKai only
-/// as the fallback, which leaves Latin text in Material's Roboto.
-final _wabLight = _allKai(WabTheme.materialTheme(lightTheme: true));
-final _wabDark = _allKai(WabTheme.materialTheme(lightTheme: false));
-
-ThemeData _allKai(ThemeData t) {
-  // WabKai is only WenKai's Latin cut here, so every style names the chain
-  // that goes on to the whole font (lib/wabisabi/README.md).
-  TextStyle? kai(TextStyle? s) => s?.copyWith(
-    fontFamily: kWabKaiFamily,
-    fontFamilyFallback: kWabKaiFallback,
-  );
-  TextTheme all(TextTheme tt) =>
-      tt.apply(fontFamily: kWabKaiFamily, fontFamilyFallback: kWabKaiFallback);
-  return t.copyWith(
-    textTheme: all(t.textTheme),
-    primaryTextTheme: all(t.primaryTextTheme),
-    appBarTheme: t.appBarTheme.copyWith(
-      titleTextStyle:
-          kai(t.appBarTheme.titleTextStyle) ?? kai(t.textTheme.titleLarge),
-      toolbarTextStyle:
-          kai(t.appBarTheme.toolbarTextStyle) ?? kai(t.textTheme.bodyMedium),
-    ),
-  );
 }
 
 class _KuriPubState extends State<KuriPub> {
@@ -245,8 +206,8 @@ class _KuriPubState extends State<KuriPub> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'kuri-pub',
-    theme: _wabLight,
-    darkTheme: _wabDark,
+    theme: wabLight,
+    darkTheme: wabDark,
     themeMode: switch (_dark) {
       true => ThemeMode.dark,
       false => ThemeMode.light,
@@ -616,11 +577,4 @@ class Basket extends StatelessWidget {
         ),
     ],
   );
-}
-
-/// A time as a person reads it here, to the minute.
-String when(DateTime t) {
-  final l = t.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}';
 }

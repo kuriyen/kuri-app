@@ -6,8 +6,8 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:kuri_home/depot.dart' show DepotFault, Manifest;
 
-import 'depot.dart' show DepotFault, Manifest;
 import 'library_client.dart' show Format, ListItem, libraryTrouble, maxQuery;
 
 /// The kind a volume of a book is kept under, and a multi-volume work's

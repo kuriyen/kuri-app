@@ -1,19 +1,20 @@
 // The patch tab: what the depot holds for each game, as a store's shelf of
 // capsules, lists in their load order, where each came from, and updating
 // each from its source. The model is `shelf.dart`; this draws it, in
-// wabisabi's palette (lib/wabisabi/).
+// wabisabi's palette (packages/wabisabi/).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/when.dart';
+import 'package:wabisabi/theme/typography.dart' show kWabMonoFamily;
+import 'package:wabisabi/theme/wab_colors.dart';
 
-import 'depot.dart';
 import 'download.dart';
 import 'download_view.dart';
 import 'front.dart' show size;
-import 'main.dart' show when;
 import 'nexus.dart';
 import 'shelf.dart';
-import 'wabisabi/theme/wab_colors.dart';
 
 /// What the tab needs of the platform: opening a link in a new tab, and
 /// asking for an archive on the person's machine.
@@ -770,7 +771,7 @@ class Capsule extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: text.bodySmall?.copyWith(
                                     color: wab.hintColor,
-                                    fontFamily: 'WabMono',
+                                    fontFamily: kWabMonoFamily,
                                   ),
                                 ),
                               ),
@@ -1381,7 +1382,7 @@ class _ItemDialogState extends State<ItemDialog> {
                   textAlign: TextAlign.right,
                   style: text.titleSmall?.copyWith(
                     color: wab.hintColor,
-                    fontFamily: 'WabMono',
+                    fontFamily: kWabMonoFamily,
                   ),
                 ),
               ),
@@ -1415,7 +1416,7 @@ class _ItemDialogState extends State<ItemDialog> {
                       ].join(' · '),
                       style: text.bodySmall?.copyWith(
                         color: i == null ? wab.sealColor : wab.hintColor,
-                        fontFamily: 'WabMono',
+                        fontFamily: kWabMonoFamily,
                       ),
                     ),
                     if (narrow)
@@ -1693,7 +1694,7 @@ class _FromHomeState extends State<FromHome> {
     final wab = WabColors.of(context);
     final text = Theme.of(context).textTheme;
     final plan = widget.plan;
-    final mono = text.bodySmall?.copyWith(fontFamily: 'WabMono');
+    final mono = text.bodySmall?.copyWith(fontFamily: kWabMonoFamily);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1771,7 +1772,7 @@ class _Tag extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           color: wab.textColor,
-          fontFamily: mono ? 'WabMono' : null,
+          fontFamily: mono ? kWabMonoFamily : null,
         ),
       ),
     );

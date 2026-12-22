@@ -1,7 +1,7 @@
 // A depot held in memory, answering app `pub`'s methods as the contract
-// writes them (docs/contract.md, section 3), for the patch tab's tests: it
-// keeps versions, channels and blobs, so a publish can be read back. The
-// golden replies (fake_client.dart) fix the wire; this fixes behaviour.
+// writes them (docs/contract.md, section 3): it keeps versions, channels and
+// blobs, so a publish can be read back. The golden replies (fake_client.dart)
+// fix the wire; this fixes behaviour.
 
 import 'dart:typed_data';
 
@@ -18,6 +18,11 @@ class MemoryDepot implements LinkClient {
 
   /// Blobs by their hex digest.
   final Map<String, Uint8List> blobs = {};
+
+  /// Whom a version is held for while it is a candidate, by its manifest's
+  /// digest (section 3.1). Pointing a channel at one keeps it: it is no
+  /// candidate any more.
+  final Map<String, String> held = {};
 
   /// Methods asked, in order.
   final List<String> asked = [];
@@ -76,6 +81,7 @@ class MemoryDepot implements LinkClient {
     Map<String, Object?> manifest, {
     Map<String, Uint8List> files = const {},
     String? channel,
+    String? heldFor,
   }) {
     for (final b in files.values) {
       blobs[hexOf(b)] = b;
@@ -93,6 +99,7 @@ class MemoryDepot implements LinkClient {
       ...manifest,
     };
     _store(m);
+    if (heldFor != null) held[digestOf(m)['hex']!] = heldFor;
     if (channel != null) {
       _move(
         m['kind'] as String,
@@ -170,6 +177,7 @@ class MemoryDepot implements LinkClient {
                 'version': m['version'],
                 'manifest': digestOf(m),
                 'published': 1796860800000 + i * 60000,
+                'held_for': ?held[digestOf(m)['hex']],
               },
           ],
         };
@@ -221,6 +229,9 @@ class MemoryDepot implements LinkClient {
         if (a['expect'] != null && (now?.$2 ?? 0) != a['expect']) {
           _fault('channel_moved', channel);
         }
+        final to = _find(kind, name, a['version'] as String);
+        if (to == null) _fault('not_found', '${a['version']}');
+        held.remove(digestOf(to)['hex']);
         final (previous, seq) = _move(
           kind,
           name,

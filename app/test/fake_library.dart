@@ -5,9 +5,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cbor/cbor.dart';
+import 'package:kuri_home/testing.dart' show Asked, FakeStream;
 import 'package:kuri_link/kuri_link.dart';
-
-import 'fake_client.dart' show Asked, FakeStream;
 
 /// A PNG of one transparent pixel: a page whose bytes decode.
 final onePixel = Uint8List.fromList([

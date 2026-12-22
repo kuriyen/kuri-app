@@ -4,7 +4,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kuri_pub_app/depot.dart';
+import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/testing.dart';
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/library.dart';
 import 'package:kuri_pub_app/library_view.dart';
@@ -14,8 +15,6 @@ import 'package:kuri_pub_app/patch.dart';
 import 'package:kuri_pub_app/sample_library.dart';
 import 'package:kuri_pub_app/shelf.dart' as patch show Shelf;
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'memory_depot.dart';
 
 Manifest book(String name, Map<String, String> meta) => Manifest(
   kind: bookKind,

@@ -6,11 +6,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/testing.dart';
 import 'package:kuri_link/kuri_link.dart';
-import 'package:kuri_pub_app/depot.dart';
 import 'package:kuri_pub_app/library_client.dart';
 
-import 'fake_client.dart';
 import 'fake_library.dart';
 
 void main() {

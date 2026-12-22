@@ -7,13 +7,13 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:wabisabi/theme/type_scale.dart';
+import 'package:wabisabi/theme/wab_colors.dart';
+import 'package:wabisabi/theme/wab_theme.dart';
+import 'package:wabisabi/tokens/spacing.dart';
 
 import 'library.dart';
 import 'library_client.dart';
-import 'wabisabi/theme/type_scale.dart';
-import 'wabisabi/theme/wab_colors.dart';
-import 'wabisabi/theme/wab_theme.dart';
-import 'wabisabi/tokens/spacing.dart';
 
 /// The works of the home's library: a series is a work, and each of its
 /// chapters is a volume of the reader. Its shelves are the library's own:

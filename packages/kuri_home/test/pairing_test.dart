@@ -5,14 +5,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/home.dart';
+import 'package:kuri_home/paired_page.dart';
+import 'package:kuri_home/testing.dart';
 import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError, PeerAddr;
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:kuri_pub_app/front.dart';
-import 'package:kuri_pub_app/home.dart';
-import 'package:kuri_pub_app/main.dart';
 
 final _key = Uint8List.fromList(List.filled(32, 7));
 const _kept = PeerAddr(id: 'kept', addrs: [], relays: ['https://relay.test']);
@@ -36,16 +35,32 @@ class Connected implements Exception {
   final PeerAddr home;
 }
 
-Front front(Future<PeerAddr> Function() pairs) => Front()
+/// A page that shows nothing of its own.
+class Bare extends PairedPage {
+  @override
+  Future<void> connected() async {}
+}
+
+Bare page(Future<PeerAddr> Function() pairs) => Bare()
   ..pairingSlow = const Duration(milliseconds: 20)
   ..pairingPatience = const Duration(milliseconds: 80)
   ..pairWith = ((key, ticket) => pairs())
   ..connectWith = ((key, home) => throw Connected(key, home));
 
+/// A page that notes how it stood when it was told to load.
+class _Loading extends PairedPage {
+  (Phase, String, bool)? loaded;
+
+  @override
+  Future<void> connected() async {
+    loaded = (phase, status, connection.depot.client is MemoryDepot);
+  }
+}
+
 void main() {
   test('a ticket never answered says so, then gives up on it', () async {
     keep();
-    final f = front(() => Completer<PeerAddr>().future);
+    final f = page(() => Completer<PeerAddr>().future);
     final said = <(Phase, String?)>[];
     f.addListener(() => said.add((f.phase, f.notice)));
     await f.open('KURI-LINK:ANY');
@@ -63,7 +78,7 @@ void main() {
 
   test('a ticket the home refused is named as spent or out of date', () async {
     keep();
-    final f = front(
+    final f = page(
       () => throw const LinkError(fault: FaultCode.denied, message: 'no'),
     );
     await f.open('KURI-LINK:ANY');
@@ -73,7 +88,7 @@ void main() {
 
   test('no way through to the home is the same as no answer', () async {
     keep();
-    final f = front(() => throw const LinkError(message: 'timed out'));
+    final f = page(() => throw const LinkError(message: 'timed out'));
     await f.open('KURI-LINK:ANY');
     expect(f.phase, Phase.staleTicket);
     expect(f.notice, contains('may be off'));
@@ -81,14 +96,14 @@ void main() {
 
   test('text that is not a ticket is a damaged ticket', () async {
     keep();
-    final f = front(() => throw const DamagedTicket('not a pairing ticket'));
+    final f = page(() => throw const DamagedTicket('not a pairing ticket'));
     await f.open('KURI-LINK:ANY');
     expect(f.phase, Phase.damagedTicket);
   });
 
   test('a page paired already goes on with its pairing', () async {
     keep(paired: true);
-    final f = front(
+    final f = page(
       () => throw const LinkError(fault: FaultCode.denied, message: 'no'),
     );
     final opening = f.open('KURI-LINK:ANY');
@@ -104,7 +119,7 @@ void main() {
 
   test('a ticket redeemed is kept, and the page connects with it', () async {
     keep(paired: true);
-    final f = front(() async => _new);
+    final f = page(() async => _new);
     await expectLater(
       f.open('KURI-LINK:ANY'),
       throwsA(isA<Connected>().having((c) => c.home.id, 'home', _new.id)),
@@ -117,7 +132,7 @@ void main() {
   test('a pairing given up on that comes in late is kept', () async {
     keep();
     final answer = Completer<PeerAddr>();
-    final f = front(() => answer.future);
+    final f = page(() => answer.future);
     await f.open('KURI-LINK:ANY');
     expect(f.phase, Phase.staleTicket);
     // The home pairs the key after the page stopped waiting: the ticket is
@@ -135,7 +150,7 @@ void main() {
     keep();
     final first = Completer<PeerAddr>();
     var asked = 0;
-    final f = front(() => asked++ == 0 ? first.future : Future.value(_kept));
+    final f = page(() => asked++ == 0 ? first.future : Future.value(_kept));
     await f.open('KURI-LINK:FIRST');
     expect(f.phase, Phase.staleTicket);
     // A new link, which pairs at once; then the first answers after all.
@@ -148,7 +163,7 @@ void main() {
   test('a late pairing does not undo one another tab kept since', () async {
     keep();
     final answer = Completer<PeerAddr>();
-    final f = front(() => answer.future);
+    final f = page(() => answer.future);
     await f.open('KURI-LINK:ANY');
     expect(f.phase, Phase.staleTicket);
     // Another tab opens a new link and pairs: the store changes under this
@@ -164,7 +179,7 @@ void main() {
     keep();
     final first = Completer<PeerAddr>(), second = Completer<PeerAddr>();
     var asked = 0;
-    final f = front(() => asked++ == 0 ? first.future : second.future);
+    final f = page(() => asked++ == 0 ? first.future : second.future);
     await f.open('KURI-LINK:FIRST');
     await f.open('KURI-LINK:SECOND');
     first.complete(_new);
@@ -178,7 +193,7 @@ void main() {
   test('a late pairing does not take over a page opened again', () async {
     keep();
     final answer = Completer<PeerAddr>();
-    final f = front(() => answer.future);
+    final f = page(() => answer.future);
     await f.open('KURI-LINK:ANY');
     expect(f.phase, Phase.staleTicket);
     // Told the link is stale, the person opens the page again, with a link
@@ -194,7 +209,7 @@ void main() {
   test('a late pairing that fails changes nothing', () async {
     keep();
     final answer = Completer<PeerAddr>();
-    final f = front(() => answer.future);
+    final f = page(() => answer.future);
     await f.open('KURI-LINK:ANY');
     answer.completeError(const LinkError(message: 'gone'));
     await pumpEventQueue();
@@ -202,28 +217,26 @@ void main() {
     expect((await Keep.open()).home, isNull);
   });
 
+  test('once connected, the page is ready before it loads anything', () async {
+    keep();
+    final p = _Loading()
+      ..pairWith = ((key, ticket) async => _new)
+      ..connectWith = (key, home) async {
+        expect(key, _key);
+        expect(home, same(_new));
+        return Connection(Depot(MemoryDepot()), (app) => throw 'not asked');
+      };
+    await p.open('KURI-LINK:ANY');
+    expect(p.loaded, (Phase.ready, 'Connected', true));
+  });
+
   test('another failure is shown as it is', () async {
     keep();
-    final f = front(
+    final f = page(
       () => throw const LinkError(fault: FaultCode.app, message: 'broke'),
     );
     await expectLater(f.open('KURI-LINK:ANY'), throwsA(isA<LinkError>()));
     expect(f.phase, Phase.failed);
     expect(f.status, contains('broke'));
-  });
-
-  testWidgets('the page shows why a link did not pair, whole', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1280, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    keep();
-    final f = front(
-      () => throw const LinkError(fault: FaultCode.denied, message: 'no'),
-    );
-    await tester.pumpWidget(KuriPub(front: f));
-    await tester.runAsync(() => f.open('KURI-LINK:ANY'));
-    await tester.pump();
-    expect(find.text(f.notice!), findsOneWidget);
-    expect(find.text('Pair this browser'), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 }

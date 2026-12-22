@@ -58,15 +58,15 @@ jobs:
             $SUDO apt-get install -y -qq clang
           fi
 
-      # The front end's library, as app/build.sh builds it for the page.
+      # The pages' library, as tools/build-page.sh builds it.
       - name: Build the front end's library for wasm32-unknown-unknown
         run: cargo build --release -p kuri-pub-ffi --offline --locked --target wasm32-unknown-unknown
 
-  # The app's Dart: its analysis, and its tests, which decode replies the
-  # home's services wrote (app/test/golden) and drive the screen against a
-  # fake depot. Building the page itself
-  # (app/build.sh) needs wasm-bindgen and the fallback fonts, and stays a
-  # local check with its harness.
+  # The pages' Dart, what they share first: its analysis, and its tests, which
+  # decode replies the home's services wrote (test/golden) and drive the
+  # screens against a fake depot. Building a page itself
+  # (tools/build-page.sh) needs wasm-bindgen and the fallback fonts, and
+  # stays a local check with its harness.
   app:
     name: app
     runs-on: linux-docker
@@ -89,12 +89,19 @@ jobs:
           "$HOME/flutter/bin/flutter" --version
 
       - name: Format and analyze
-        working-directory: app
         run: |
-          flutter pub get --enforce-lockfile
-          dart format --output=none --set-exit-if-changed lib test
-          flutter analyze --fatal-infos
+          for at in packages/wabisabi packages/kuri_home app; do
+            pushd "$at"
+            flutter pub get --enforce-lockfile
+            dart format --output=none --set-exit-if-changed .
+            flutter analyze --fatal-infos
+            popd
+          done
 
       - name: Tests
-        working-directory: app
-        run: flutter test
+        run: |
+          for at in packages/kuri_home app; do
+            pushd "$at"
+            flutter test
+            popd
+          done

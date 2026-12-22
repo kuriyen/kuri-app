@@ -1,16 +1,18 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
 import '../tokens/spacing.dart';
-import 'wab_colors.dart';
 import 'type_scale.dart';
+import 'typography.dart' show kWabKaiFamily, kWabKaiFullFamily, kWabMonoFamily;
+import 'wab_colors.dart';
 
 /// Kai fallback chain — the face for ALL text. First entry is the bundled
 /// LXGW WenKai TC (霞鶩文楷, pubspec family `WabKai`, 繁簡全覆蓋), so
 /// consumers need no system fonts at all. 正楷帶行意 — no 宋體, no 黑體.
 /// The system names below are pure last-resort fallbacks.
 const List<String> kWabKaiFallback = [
-  'WabKai',
-  'WabKaiFull',
+  kWabKaiFamily,
+  kWabKaiFullFamily,
   'Kaiti SC',
   'STKaiti',
   'KaiTi',
@@ -23,8 +25,8 @@ const List<String> kWabKaiFallback = [
 /// meant to be used with FontWeight.w600+ so the Medium master reads as
 /// 行意重筆; then system Kai faces; then the kai chain.
 const List<String> kWabDisplayFallback = [
-  'WabKai',
-  'WabKaiFull',
+  kWabKaiFamily,
+  kWabKaiFullFamily,
   'Xingkai SC',
   'STXingkai',
   'HanziPen SC',
@@ -37,9 +39,9 @@ const List<String> kWabDisplayFallback = [
 /// in the kit's own Kai rather than whatever face the system has, or none.
 /// The system names below are pure last-resort fallbacks.
 const List<String> kWabMonoFallback = [
-  'WabMono',
-  'WabKai',
-  'WabKaiFull',
+  kWabMonoFamily,
+  kWabKaiFamily,
+  kWabKaiFullFamily,
   'JetBrains Mono',
   'SF Mono',
   'SFMono-Regular',

@@ -1,5 +1,5 @@
-// Reaching the home's depot: pairing by a browser ticket, and what the front
-// end keeps between visits.
+// Reaching the home: pairing by a ticket, what a page keeps between visits,
+// and the way in once it is paired.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -8,9 +8,8 @@ import 'package:kuri_link/kuri_link.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'depot.dart';
-import 'library_client.dart' show libraryApp;
 
-/// What the front end keeps between visits: its key and the home's address.
+/// What a page keeps between visits: its key and the home's address.
 /// In a web page that is the origin's local storage, which only this origin
 /// reads; clearing the site's data means pairing again.
 class Keep {
@@ -82,18 +81,16 @@ class DamagedTicket implements Exception {
   String toString() => 'DamagedTicket: $why';
 }
 
-/// The depot, open: the node bound to the home's relays, and the client.
+/// The way into the home of a page that is paired: the depot, and any other
+/// of the home's applications.
 class Connection {
-  Connection(this.node, this.depot, this.home);
+  const Connection(this.depot, this.reach);
 
-  final LinkNode node;
   final Depot depot;
-  final PeerAddr home;
 
-  /// A client of the home's library, app `pub-library`, behind the same
-  /// gateway. A page whose pairing does not include it is refused at its
-  /// first request.
-  Future<LinkClient> library() => node.connect(peer: home, app: libraryApp);
+  /// A client of the home's application of this name. A page whose pairing
+  /// does not include it is refused at its first request.
+  final Future<LinkClient> Function(String app) reach;
 
   /// Binds this device's node to the relays of `home`, an address [pair]
   /// returned, and opens the depot on it.
@@ -104,9 +101,9 @@ class Connection {
       );
     }
     final node = await LinkNode.startWithKey(key: key, relays: home.relays);
+    Future<LinkClient> reach(String app) => node.connect(peer: home, app: app);
     try {
-      final client = await node.connect(peer: home, app: app);
-      return Connection(node, Depot(client), home);
+      return Connection(Depot(await reach(app)), reach);
     } catch (_) {
       await node.shutdown();
       rethrow;

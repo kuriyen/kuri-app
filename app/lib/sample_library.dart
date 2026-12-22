@@ -8,10 +8,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:kuri_home/depot.dart' show Dep, Digest, Manifest;
+import 'package:wabisabi/theme/wab_colors.dart';
 
-import 'depot.dart' show Dep, Digest, Manifest;
 import 'library.dart';
-import 'wabisabi/theme/wab_colors.dart';
 
 const _noDigest = Digest('sha256', '');
 

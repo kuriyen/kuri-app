@@ -5,13 +5,13 @@ import 'wab_theme.dart';
 /// Registered package family names. Use these as the primary family; fallback
 /// lists are only a last resort. This keeps CJK glyphs from switching between
 /// platform fonts when the system default already covers the character.
-const String kWabKaiFamily = 'WabKai';
+const String kWabKaiFamily = 'packages/wabisabi/WabKai';
 
 /// WenKai whole, loaded once the page is up (kuri-pub's copy: `WabKai` is
 /// only its Latin cut, so a page's first load stays small).
 const String kWabKaiFullFamily = 'WabKaiFull';
-const String kWabDisplayFamily = 'WabKai';
-const String kWabMonoFamily = 'WabMono';
+const String kWabDisplayFamily = kWabKaiFamily;
+const String kWabMonoFamily = 'packages/wabisabi/WabMono';
 
 /// Enforces the bundled Wabisabi face across a subtree, including Material
 /// controls that take their text style from ThemeData.

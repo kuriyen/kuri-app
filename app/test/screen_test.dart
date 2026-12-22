@@ -3,15 +3,17 @@
 // deliver exactly that version. The harness reaches the same steps through
 // window.kuriPub and so never touches these controls.
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kuri_pub_app/depot.dart';
+import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/testing.dart';
+import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError;
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/main.dart';
 import 'package:kuri_pub_app/patch.dart' show PatchHooks;
-
-import 'depot_test.dart' show camera10;
-import 'fake_client.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('a version picked on screen is the one delivered', (
@@ -56,11 +58,33 @@ void main() {
     final asked = client.asked.where((a) => a.method == 'deliver').single;
     expect(asked.args, {
       'manifests': [
-        {'alg': camera10.alg, 'hex': camera10.hex},
+        {
+          'alg': 'sha256',
+          'hex':
+              '4ca7cc66054848429faff4dfb493f3c96ce4541eca60b81634676e401d4d3db4',
+        },
       ],
       'layout': 'tree',
     });
     expect(find.textContaining('2 of 2 files written'), findsOneWidget);
+  });
+
+  testWidgets('the page shows why a link did not pair, whole', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    // A key kept from before: making one needs Kuri Link's library.
+    SharedPreferences.setMockInitialValues({
+      'kuri-pub.key': base64.encode(List.filled(32, 7)),
+    });
+    final f = Front()
+      ..pairWith = (key, ticket) =>
+          throw const LinkError(fault: FaultCode.denied, message: 'no');
+    await tester.pumpWidget(KuriPub(front: f));
+    await tester.runAsync(() => f.open('KURI-LINK:ANY'));
+    await tester.pump();
+    expect(find.text(f.notice!), findsOneWidget);
+    expect(find.text('Pair this browser'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('asking for a change leads to the setup page', (tester) async {

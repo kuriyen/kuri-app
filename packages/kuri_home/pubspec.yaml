@@ -1,0 +1,28 @@
+name: kuri_home
+description: "What kuri-pub's pages share: pairing with the home, and the clients of its applications."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  cbor: ^6.5.0
+  crypto: ^3.0.6
+  flutter:
+    sdk: flutter
+  # Kuri Link's Dart package, from the same tag the native library takes in
+  # crates/kuri-pub-ffi/Cargo.toml: the two must be one release. The pages
+  # name it with the same tag; pub refuses two that differ.
+  kuri_link:
+    git:
+      url: https://github.com/kuriyen/kuri-link
+      ref: v0.8.0
+      path: dart
+  shared_preferences: ^2.5.0
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

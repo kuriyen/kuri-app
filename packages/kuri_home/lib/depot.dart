@@ -1,11 +1,15 @@
-// The depot as the front end sees it: the calls of app `pub` that browsing
-// and delivering need (docs/contract.md, section 3), spoken in CBOR over Kuri
-// Link.
+// The depot as the pages see it: the calls of app `pub` that they need
+// (docs/contract.md, section 3), spoken in CBOR over Kuri Link.
 
 import 'dart:typed_data';
 
 import 'package:cbor/cbor.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:kuri_link/kuri_link.dart';
+
+import 'home_app.dart';
+
+export 'home_app.dart' show DepotFault;
 
 /// Kuri Link's name for the depot's application (`kuri_pub::APP`).
 const app = 'pub';
@@ -35,26 +39,6 @@ class Digest {
   int get hashCode => Object.hash(alg, hex);
 }
 
-/// The depot refused a call: `code` is one of the contract's fault codes
-/// (section 4), `detail` is for people.
-class DepotFault implements Exception {
-  const DepotFault(this.code, this.detail);
-
-  final String code;
-  final String detail;
-
-  /// A depot's fault message is always `<code>: <detail>`.
-  static DepotFault parse(String message) {
-    final at = message.indexOf(': ');
-    return at < 0
-        ? DepotFault(message, '')
-        : DepotFault(message.substring(0, at), message.substring(at + 2));
-  }
-
-  @override
-  String toString() => detail.isEmpty ? code : '$code: $detail';
-}
-
 class KindCount {
   const KindCount(this.kind, this.names);
   final String kind;
@@ -71,10 +55,19 @@ class NameEntry {
 }
 
 class VersionEntry {
-  const VersionEntry(this.version, this.manifest, this.published);
+  const VersionEntry(
+    this.version,
+    this.manifest,
+    this.published, {
+    this.heldFor,
+  });
   final String version;
   final Digest manifest;
   final DateTime published;
+
+  /// Whom it was made for, while it is a candidate, which only they and the
+  /// owners may read (section 3.1); null for a version everyone may.
+  final String? heldFor;
 }
 
 /// One page of a listing, and the cursor for the next one if there is more.
@@ -101,6 +94,41 @@ class Dep {
   final String req;
 }
 
+/// Where a version came from that is another one changed (section 2.1).
+class PatchOrigin {
+  const PatchOrigin(this.base, this.record);
+
+  /// The manifest of the version changed.
+  final Digest base;
+
+  /// The blob that says what was asked for: [Depot.patchRecord] reads it.
+  final Digest record;
+}
+
+/// What a patch record says to a person: section 2.1 has the rest of it.
+class PatchRecord {
+  const PatchRecord(this.asked, {this.agent, this.made});
+
+  /// Everything that was asked for, in the person's words and in order.
+  final List<String> asked;
+
+  /// What wrote the change, where it says.
+  final String? agent;
+  final DateTime? made;
+
+  static PatchRecord of(Object? v) {
+    final m = v as Map;
+    final made = cborIntOrNull(m['created']);
+    return PatchRecord(
+      (m['intent'] as List).cast<String>(),
+      agent: m['agent'] as String?,
+      made: made == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(made, isUtc: true),
+    );
+  }
+}
+
 /// One version, read.
 class Manifest {
   const Manifest({
@@ -112,6 +140,7 @@ class Manifest {
     required this.deps,
     required this.meta,
     this.target,
+    this.patch,
   });
 
   final String kind;
@@ -124,6 +153,10 @@ class Manifest {
 
   /// The platform its files are for, `{os, arch}`; null for any.
   final Map<String, String>? target;
+
+  /// The version it changed and what for; null for one that is no change
+  /// to another.
+  final PatchOrigin? patch;
 
   /// A manifest with no files and some deps names others: delivering it
   /// delivers each (section 2, `files`).
@@ -165,27 +198,13 @@ int? cborIntOrNull(Object? v) => v == null ? null : cborInt(v);
 
 /// The depot, opened through Kuri Link.
 class Depot {
-  Depot(this.client);
+  Depot(this.client) : _app = HomeApp(client);
 
   final LinkClient client;
-
-  Future<Object?> _call(String method, Map<String, Object?> args) async {
-    args.removeWhere((_, v) => v == null);
-    final Uint8List reply;
-    try {
-      reply = await client.call(
-        method: method,
-        argsCbor: cbor.encode(CborValue(args)),
-      );
-    } on LinkError catch (e) {
-      if (e.fault == FaultCode.app) throw DepotFault.parse(e.message);
-      rethrow;
-    }
-    return cbor.decode(reply).toObject();
-  }
+  final HomeApp _app;
 
   Future<List<KindCount>> kinds() async {
-    final r = await _call('kinds', {}) as List;
+    final r = await _app.call('kinds') as List;
     return [
       for (final k in r.cast<Map>())
         KindCount(k['kind'] as String, cborInt(k['names'])),
@@ -193,7 +212,7 @@ class Depot {
   }
 
   Future<Page<NameEntry>> list(String kind, {String? after}) async {
-    final r = await _call('list', {'kind': kind, 'after': after}) as Map;
+    final r = await _app.call('list', {'kind': kind, 'after': after}) as Map;
     return Page([
       for (final i in (r['items'] as List).cast<Map>())
         NameEntry(i['name'] as String, cborInt(i['versions']), {
@@ -209,7 +228,11 @@ class Depot {
     String? after,
   }) async {
     final r =
-        await _call('versions', {'kind': kind, 'name': name, 'after': after})
+        await _app.call('versions', {
+              'kind': kind,
+              'name': name,
+              'after': after,
+            })
             as Map;
     return Page([
       for (final i in (r['items'] as List).cast<Map>())
@@ -220,13 +243,14 @@ class Depot {
             cborInt(i['published']),
             isUtc: true,
           ),
+          heldFor: i['held_for'] as String?,
         ),
     ], r['next'] as String?);
   }
 
   Future<Manifest> manifest(String kind, String name, String version) async {
     final r =
-        await _call('manifest', {
+        await _app.call('manifest', {
               'kind': kind,
               'name': name,
               'version': version,
@@ -262,7 +286,44 @@ class Depot {
         },
         _ => null,
       },
+      patch: switch (m['origin']) {
+        {'type': 'patch', 'base': final Map base, 'patch': final Map record} =>
+          PatchOrigin(Digest.of(base), Digest.of(record)),
+        _ => null,
+      },
     );
+  }
+
+  /// The most a patch record holds: a manifest's bound.
+  static const maxRecord = 256 << 10;
+
+  /// What a version that is a change to another was asked to change.
+  Future<PatchRecord> patchRecord(PatchOrigin patch) async => PatchRecord.of(
+    cbor.decode(await _blob(patch.record, maxRecord)).toObject(),
+  );
+
+  /// A blob of at most `most` bytes, whole. A stream cut short ends as a
+  /// whole one does, so only its digest tells that all of it came.
+  Future<Uint8List> _blob(Digest digest, int most) async {
+    final s = await openGet(digest);
+    final bytes = BytesBuilder(copy: false);
+    try {
+      while (true) {
+        final part = await s.read(max: 1 << 16);
+        if (part.isEmpty) break;
+        bytes.add(part);
+        if (bytes.length > most) {
+          throw DepotFault('too_large', '$digest is over $most bytes');
+        }
+      }
+    } finally {
+      s.dispose();
+    }
+    final whole = bytes.takeBytes();
+    if (digest.alg != 'sha256' || '${sha256.convert(whole)}' != digest.hex) {
+      throw DepotFault('digest_mismatch', '$digest did not come whole');
+    }
+    return whole;
   }
 
   /// The version `channel` points at, and the channel's position; `null`
@@ -274,7 +335,7 @@ class Depot {
   ) async {
     try {
       final r =
-          await _call('manifest', {
+          await _app.call('manifest', {
                 'kind': kind,
                 'name': name,
                 'channel': channel,
@@ -298,7 +359,7 @@ class Depot {
     required int expect,
   }) async {
     final r =
-        await _call('set_channel', {
+        await _app.call('set_channel', {
               'kind': kind,
               'name': name,
               'channel': channel,
@@ -312,7 +373,7 @@ class Depot {
   /// Which of `digests` the depot holds, in their order (at most 1024).
   Future<List<bool>> has(List<Digest> digests) async {
     final r =
-        await _call('has', {
+        await _app.call('has', {
               'digests': [for (final d in digests) d.toWire()],
             })
             as List;
@@ -323,24 +384,13 @@ class Depot {
   /// stored it now (false: it held it already). The depot checks the size
   /// and the digest, and keeps nothing of a blob that fails them.
   Future<bool> put(Digest digest, Uint8List bytes) async {
-    final LinkStream s;
-    try {
-      s = await client.open(
-        method: 'put',
-        argsCbor: cbor.encode(
-          CborValue({'digest': digest.toWire(), 'size': bytes.length}),
-        ),
-      );
-    } on LinkError catch (e) {
-      if (e.fault == FaultCode.app) throw DepotFault.parse(e.message);
-      rethrow;
-    }
+    final s = await _app.open('put', {
+      'digest': digest.toWire(),
+      'size': bytes.length,
+    });
     try {
       return await _put(s, bytes);
     } finally {
-      // A stream is a handle on a Rust object that only its `dispose` frees
-      // at once; otherwise it stays open until the garbage collector
-      // finalizes the handle.
       s.dispose();
     }
   }
@@ -386,29 +436,17 @@ class Depot {
   /// carries its bytes to the end, then ends. A reply has no length, so a
   /// stream cut short ends as a whole one does: the caller compares what
   /// came with the size it knows, and asks again from where it stopped.
-  Future<LinkStream> openGet(Digest digest, {int offset = 0}) async {
-    try {
-      return await client.open(
-        method: 'get',
-        argsCbor: cbor.encode(
-          CborValue({
-            'digest': digest.toWire(),
-            if (offset > 0) 'offset': offset,
-          }),
-        ),
-      );
-    } on LinkError catch (e) {
-      if (e.fault == FaultCode.app) throw DepotFault.parse(e.message);
-      rethrow;
-    }
-  }
+  Future<LinkStream> openGet(Digest digest, {int offset = 0}) => _app.open(
+    'get',
+    {'digest': digest.toWire(), if (offset > 0) 'offset': offset},
+  );
 
   /// Publishes `manifest`, a map as the contract writes it (section 2):
   /// its digest, and whether it is new.
   Future<({Digest digest, bool created})> publish(
     Map<String, Object?> manifest,
   ) async {
-    final r = await _call('publish', {'manifest': manifest}) as Map;
+    final r = await _app.call('publish', {'manifest': manifest}) as Map;
     return (digest: Digest.of(r['digest']), created: r['created'] as bool);
   }
 
@@ -416,7 +454,7 @@ class Depot {
   /// returns once every file is in place: for gigabytes, minutes.
   Future<List<Delivered>> deliver(List<Digest> manifests, Layout layout) async {
     final r =
-        await _call('deliver', {
+        await _app.call('deliver', {
               'manifests': [for (final d in manifests) d.toWire()],
               'layout': layout.name,
             })

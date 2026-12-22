@@ -16,7 +16,7 @@ import 'package:kuri_pub_app/library_client.dart';
 import 'package:kuri_pub_app/library_view.dart';
 import 'package:kuri_pub_app/reader.dart';
 import 'package:kuri_pub_app/sample_library.dart';
-import 'package:kuri_pub_app/wabisabi/theme/wab_theme.dart';
+import 'package:wabisabi/theme/wab_theme.dart';
 
 import 'fake_library.dart';
 

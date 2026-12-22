@@ -11,15 +11,14 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart' show Dialog, Size, TextField;
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kuri_pub_app/depot.dart';
+import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/testing.dart';
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/main.dart';
 import 'package:kuri_pub_app/nexus.dart';
 import 'package:kuri_pub_app/patch.dart';
 import 'package:kuri_pub_app/shelf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'memory_depot.dart';
 
 Uint8List bytes(String s) => Uint8List.fromList(utf8.encode(s));
 

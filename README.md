@@ -8,6 +8,8 @@ It began as the front end of [kuri-pub](https://github.com/kuriyen/kuri-pub),
 and its history here is that front end's.
 
 - `app/`: the app, in Flutter ([its README](app/README.md)).
+- `packages/`: what pages share. `kuri_home` pairs a browser, keeps its
+  connection and speaks to the home's services; `wabisabi` is the theme.
 - `crates/kuri-pub-ffi`: the one native library it loads, which is
   [Kuri Link](https://github.com/kuriyen/kuri-link)'s bindings: how it
   reaches the home.
@@ -15,6 +17,11 @@ and its history here is that front end's.
 
 `app/build.sh` builds the page into `app/build/web`. It needs Rust, Flutter
 and wasm-bindgen; its comments say which versions.
+
+A path in a comment that begins with `docs/`, such as `docs/contract.md`, is
+a document of kuri-pub's
+([docs](https://github.com/kuriyen/kuri-pub/tree/main/docs)), which keeps
+what the services promise.
 
 Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), as you
 choose.

@@ -9,8 +9,12 @@ import 'dart:typed_data';
 import 'package:cbor/cbor.dart';
 import 'package:kuri_link/kuri_link.dart';
 
-Uint8List golden(String name) =>
-    File('test/golden/$name.cbor').readAsBytesSync();
+/// A reply the contract crate encoded: a page's own, or this package's, for
+/// the tests of either.
+Uint8List golden(String name) => [
+  for (final at in ['test/golden', '../packages/kuri_home/test/golden'])
+    File('$at/$name.cbor'),
+].firstWhere((f) => f.existsSync()).readAsBytesSync();
 
 class Asked {
   Asked(this.method, this.args);

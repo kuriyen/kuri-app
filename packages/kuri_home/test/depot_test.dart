@@ -1,15 +1,13 @@
-// The front end's second implementation of the contract (lib/depot.dart)
+// The pages' own implementation of the contract, the second (lib/depot.dart),
 // against replies the Rust contract crate encoded: each reply decodes to what
 // the depot meant, and each call asks with the arguments the contract names.
 
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/testing.dart';
 import 'package:kuri_link/kuri_link.dart';
-import 'package:kuri_pub_app/depot.dart';
-
-import 'fake_client.dart';
-import 'memory_depot.dart';
 
 const camera10 = Digest(
   'sha256',
@@ -39,7 +37,7 @@ void main() {
       'list': golden('list'),
       'versions': golden('versions'),
       'deliver': golden('deliver'),
-    });
+    }, streams: {});
     depot = Depot(client);
   });
 
@@ -78,6 +76,65 @@ void main() {
     );
     expect(page.next, isNull);
     expect(client.asked.single.args, {'kind': 'mod.bg3', 'name': 'Camera'});
+  });
+
+  test('a candidate says whom it is held for', () async {
+    client.replies['versions'] = golden('versions_held');
+    final page = await depot.versions('app', 'page');
+    expect(
+      [for (final v in page.items) (v.version, v.heldFor)],
+      [('1.0', null), ('1.0+p1', 'ana')],
+    );
+  });
+
+  group('a version that changes another', () {
+    late Manifest changed;
+
+    setUp(() async {
+      client.replies['manifest'] = golden('manifest_patch');
+      changed = await depot.manifest('app', 'page', '1.0+p1');
+    });
+
+    FakeStream gives(Uint8List bytes) => FakeStream(bytes, chunk: 7);
+
+    test('says which, and what for', () async {
+      client.replies['manifest'] = golden('manifest_files');
+      final base = await depot.manifest('mod.bg3', 'Camera', '1.1');
+      expect(base.patch, isNull);
+      final record = golden('patch_record');
+      expect(changed.patch!.record.hex, MemoryDepot.hexOf(record));
+
+      final get = client.streams['get'] = gives(record);
+      final read = await depot.patchRecord(changed.patch!);
+      expect(read.asked, ['make the button blue', '再大一點']);
+      expect(read.agent, 'tinker');
+      expect(
+        read.made,
+        DateTime.fromMillisecondsSinceEpoch(1797840000000, isUtc: true),
+      );
+      expect(client.asked.last.args, {
+        'digest': changed.patch!.record.toWire(),
+      });
+      expect(get.disposed, 1);
+    });
+
+    test('is not believed cut short, or too long', () async {
+      final record = golden('patch_record');
+      final short = client.streams['get'] = gives(
+        Uint8List.sublistView(record, 0, record.length - 1),
+      );
+      Future<void> fails(String code) => expectLater(
+        depot.patchRecord(changed.patch!),
+        throwsA(isA<DepotFault>().having((f) => f.code, 'code', code)),
+      );
+      await fails('digest_mismatch');
+      expect(short.disposed, 1);
+      final long = client.streams['get'] = FakeStream(
+        Uint8List(Depot.maxRecord + 1),
+      );
+      await fails('too_large');
+      expect(long.disposed, 1);
+    });
   });
 
   test('a version with files', () async {

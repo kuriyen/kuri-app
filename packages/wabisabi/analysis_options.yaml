@@ -1,0 +1,10 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    # The kit's theme, copied as it is (README.md): its own names are kept,
+    # not this repository's lints. What does not compile there shows in the
+    # pages' tests.
+    - lib/theme/**
+    - lib/tokens/**

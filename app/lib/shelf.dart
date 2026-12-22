@@ -3,12 +3,13 @@
 // has something newer; and publishing a downloaded update.
 
 import 'dart:async';
+
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
+import 'package:kuri_home/depot.dart';
 import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError;
 
-import 'depot.dart';
 import 'front.dart' show size;
 import 'nexus.dart';
 

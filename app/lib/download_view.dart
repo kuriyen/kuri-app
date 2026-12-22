@@ -3,8 +3,8 @@
 // model is `download.dart`.
 
 import 'package:flutter/material.dart';
+import 'package:kuri_home/depot.dart';
 
-import 'depot.dart';
 import 'download.dart';
 import 'front.dart' show size;
 

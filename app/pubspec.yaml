@@ -19,7 +19,14 @@ dependencies:
       url: https://github.com/kuriyen/kuri-link
       ref: v0.8.0
       path: dart
+  # What this page shares with the setup page: pairing, and the depot's
+  # client.
+  kuri_home:
+    path: ../packages/kuri_home
   shared_preferences: ^2.5.0
+  # The theme and the fonts, shared with the setup page.
+  wabisabi:
+    path: ../packages/wabisabi
   web: ^1.1.0
 
 dev_dependencies:
@@ -29,15 +36,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  # wabisabi's fonts, for its theme in lib/wabisabi/ (see its README). The
-  # page starts with WabKai's Latin cut; WenKai whole (15 MB) is an asset,
-  # loaded after the first frame as WabKaiFull (lib/main.dart).
-  assets:
-    - fonts/wabisabi/WabKai-Regular.ttf
-  fonts:
-    - family: WabKai
-      fonts:
-        - asset: fonts/wabisabi/WabKai-Latin.ttf
-    - family: WabMono
-      fonts:
-        - asset: fonts/wabisabi/WabMono-Regular.ttf

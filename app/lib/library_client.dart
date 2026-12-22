@@ -4,10 +4,9 @@
 
 import 'dart:typed_data';
 
-import 'package:cbor/cbor.dart';
+import 'package:kuri_home/depot.dart' show DepotFault, cborInt;
+import 'package:kuri_home/home_app.dart';
 import 'package:kuri_link/kuri_link.dart';
-
-import 'depot.dart' show DepotFault, cborInt;
 
 /// Kuri Link's name for the library's application (`kuri_pub::library::APP`).
 const libraryApp = 'pub-library';
@@ -174,38 +173,17 @@ class Progress {
 /// paired for no one, `not_found` for a book that is not there or not the
 /// person's, `bad_range` for a page past a chapter's end.
 class LibraryClient {
-  LibraryClient(LinkClient client) : _reach = (() async => client);
+  LibraryClient(LinkClient client) : _app = HomeApp(client);
 
   /// A client that reaches the library at its first request, and again at
   /// the next if reaching it failed.
-  LibraryClient.reaching(Future<LinkClient> Function() reach) : _reach = reach;
+  LibraryClient.reaching(Future<LinkClient> Function() reach)
+    : _app = HomeApp.reaching(reach);
 
-  final Future<LinkClient> Function() _reach;
-  Future<LinkClient>? _client;
-
-  Future<LinkClient> get _link => _client ??= _reach().catchError((Object e) {
-    _client = null;
-    throw e;
-  });
-
-  Future<Object?> _call(String method, Map<String, Object?> args) async {
-    args.removeWhere((_, v) => v == null);
-    final client = await _link;
-    final Uint8List reply;
-    try {
-      reply = await client.call(
-        method: method,
-        argsCbor: cbor.encode(CborValue(args)),
-      );
-    } on LinkError catch (e) {
-      if (e.fault == FaultCode.app) throw DepotFault.parse(e.message);
-      rethrow;
-    }
-    return cbor.decode(reply).toObject();
-  }
+  final HomeApp _app;
 
   Future<List<ShelfLibrary>> libraries() async {
-    final r = await _call('libraries', {}) as List;
+    final r = await _app.call('libraries', {}) as List;
     return [
       for (final l in r.cast<Map>())
         ShelfLibrary(cborInt(l['id']), l['name'] as String),
@@ -221,7 +199,7 @@ class LibraryClient {
     int? page,
     int? perPage,
   }) async => _seriesPage(
-    await _call('series', {
+    await _app.call('series', {
       'library': library,
       'collection': collection,
       'page': page,
@@ -247,26 +225,26 @@ class LibraryClient {
   /// The series whose names hold `query`: at most [maxQuery] characters,
   /// and not only spaces.
   Future<List<Series>> search(String query) async {
-    final r = await _call('search', {'query': query}) as List;
+    final r = await _app.call('search', {'query': query}) as List;
     return _seriesPage({'items': r, 'more': false}).items;
   }
 
   /// Page `page` (from 1) of the series the person wants to read.
   Future<SeriesPage> wantToRead({int? page, int? perPage}) async => _seriesPage(
-    await _call('want_to_read', {'page': page, 'per_page': perPage}),
+    await _app.call('want_to_read', {'page': page, 'per_page': perPage}),
   );
 
   /// Puts `series` on what the person wants to read, or takes it off.
   Future<void> want(int series, bool want) =>
-      _call('want', {'series': series, 'want': want});
+      _app.call('want', {'series': series, 'want': want});
 
   /// Whether `series` is on what the person wants to read.
   Future<bool> wanted(int series) async =>
-      await _call('wanted', {'series': series}) as bool;
+      await _app.call('wanted', {'series': series}) as bool;
 
   /// The collections the person may see.
   Future<List<SeriesCollection>> collections() async {
-    final r = await _call('collections', {}) as List;
+    final r = await _app.call('collections', {}) as List;
     return [
       for (final c in r.cast<Map>())
         SeriesCollection(
@@ -280,7 +258,7 @@ class LibraryClient {
   /// Page `page` (from 1) of the person's reading lists.
   Future<ReadingListPage> readingLists({int? page, int? perPage}) async {
     final r =
-        await _call('reading_lists', {'page': page, 'per_page': perPage})
+        await _app.call('reading_lists', {'page': page, 'per_page': perPage})
             as Map;
     return ReadingListPage([
       for (final l in (r['items'] as List).cast<Map>())
@@ -294,7 +272,7 @@ class LibraryClient {
 
   /// A reading list's chapters, in its order.
   Future<List<ListItem>> readingList(int list) async {
-    final r = await _call('reading_list', {'list': list}) as List;
+    final r = await _app.call('reading_list', {'list': list}) as List;
     return [
       for (final i in r.cast<Map>())
         ListItem(
@@ -309,7 +287,7 @@ class LibraryClient {
   }
 
   Future<List<SeriesVolume>> volumes(int series) async {
-    final r = await _call('volumes', {'series': series}) as List;
+    final r = await _app.call('volumes', {'series': series}) as List;
     return [
       for (final v in r.cast<Map>())
         SeriesVolume(cborInt(v['id']), v['name'] as String, [
@@ -319,31 +297,21 @@ class LibraryClient {
   }
 
   Future<Progress> progress(int chapter) async {
-    final r = await _call('progress', {'chapter': chapter}) as Map;
+    final r = await _app.call('progress', {'chapter': chapter}) as Map;
     return Progress(cborInt(r['chapter']), cborInt(r['page']));
   }
 
   Future<void> setProgress(Progress at) =>
-      _call('set_progress', {'chapter': at.chapter, 'page': at.page});
+      _app.call('set_progress', {'chapter': at.chapter, 'page': at.page});
 
   /// The chapter of `series` the person reads next.
   Future<Chapter> continueAt(int series) async =>
-      Chapter.of(await _call('continue', {'series': series}));
+      Chapter.of(await _app.call('continue', {'series': series}));
 
   /// Page `page` (from 0) of `chapter`: the image's bytes, a JPEG, PNG,
   /// WebP or GIF as its first bytes say.
   Future<Uint8List> page(int chapter, int page) async {
-    final client = await _link;
-    final LinkStream s;
-    try {
-      s = await client.open(
-        method: 'page',
-        argsCbor: cbor.encode(CborValue({'chapter': chapter, 'page': page})),
-      );
-    } on LinkError catch (e) {
-      if (e.fault == FaultCode.app) throw DepotFault.parse(e.message);
-      rethrow;
-    }
+    final s = await _app.open('page', {'chapter': chapter, 'page': page});
     final image = BytesBuilder(copy: false);
     try {
       // Nothing goes the other way: this side is done at once. The page

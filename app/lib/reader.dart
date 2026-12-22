@@ -8,10 +8,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:wabisabi/theme/wab_colors.dart';
 
 import 'library.dart';
 import 'library_client.dart' show Format;
-import 'wabisabi/theme/wab_colors.dart';
 
 /// At this width and wider, a screen wider than it is tall shows two
 /// pages, unless the person chose otherwise for the work.

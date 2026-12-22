@@ -7,8 +7,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/testing.dart';
 import 'package:kuri_link/kuri_link.dart';
-import 'package:kuri_pub_app/depot.dart';
 import 'package:kuri_pub_app/download.dart';
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/main.dart';
@@ -16,8 +17,6 @@ import 'package:kuri_pub_app/nexus.dart';
 import 'package:kuri_pub_app/patch.dart';
 import 'package:kuri_pub_app/shelf.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import 'memory_depot.dart';
 
 /// Bytes enough to take several chunks of a stream: 300 KiB, none alike
 /// for long.
