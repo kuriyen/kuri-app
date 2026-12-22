@@ -1,6 +1,6 @@
 // The front end's client of app `pub-library` (lib/library_client.dart):
 // each call asks with the arguments the contract names
-// (crates/kuri-pub/src/library.rs), each reply reads as the bridge meant,
+// (kuri-pub's crates/kuri-pub/src/library.rs), each reply reads as the bridge meant,
 // and each refusal is told to a person in words.
 
 import 'dart:typed_data';

@@ -16,10 +16,10 @@ removes it from the address bar and the history as soon as it has read it.
 
 A page that should only browse, such as a candidate served on `preview`
 (docs/builder.md), pairs with a ticket limited to the contract's read-only
-methods (§3). With Kuri Link 0.5.0's gateway:
+methods (§3). With the gateway of Kuri Link 0.7 or later:
 
 ```sh
-kuri-link-gateway pair browser --app pub/kinds --app pub/list --app pub/versions \
+kuri-link-gateway pair browser --role preview --app pub/kinds --app pub/list --app pub/versions \
   --app pub/manifest --app pub/has --app pub/get
 ```
 
@@ -55,7 +55,7 @@ The page keeps its key and the home's address in the origin's local storage
 clearing the site's data means pairing again.
 
 The depot is spoken to in CBOR from Dart (`lib/depot.dart`), as
-[the contract](../docs/contract.md) writes it down: Kuri Link's Dart package
+[the contract](https://github.com/kuriyen/kuri-pub/blob/main/docs/contract.md) writes it down: Kuri Link's Dart package
 carries the calls, and its bindings are the only generated API the library
 can hold.
 
@@ -140,10 +140,10 @@ reader for them: shelves, collections, reading lists, search, a work's
 volumes or chapters, pages turned in the work's direction, two at a time on
 a wide screen, and where the person is in each. Where the page's pairing
 includes app `pub-library`, it reads the home's library through that bridge
-([docs/library.md](../docs/library.md)), and where the person is is kept
+([docs/library.md](https://github.com/kuriyen/kuri-pub/blob/main/docs/library.md)), and where the person is is kept
 per person there. Elsewhere it shows a sample made up in the page
 (`lib/sample_library.dart`), with positions kept in memory, and says why.
-[docs/media-front.md](../docs/media-front.md) is its design.
+[docs/media-front.md](https://github.com/kuriyen/kuri-pub/blob/main/docs/media-front.md) is its design.
 
 ## Build
 
@@ -229,5 +229,5 @@ kuri-pub-upload STATE mod.bg3 Evening 1 \
 ```
 
 The first run pairs with a ticket from `kuri-link-gateway pair phone` (on the
-home network) left in STATE as `home.ticket`, and keeps the home's address
-there; see the top-level README.
+home network), with an `--app` for each method it calls, left in STATE as
+`home.ticket`, and keeps the home's address there; see the top-level README.

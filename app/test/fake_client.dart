@@ -1,5 +1,5 @@
 // A LinkClient that answers each method with a reply the Rust contract crate
-// encoded (test/golden/, written by crates/kuri-pub/tests/front_golden.rs),
+// encoded (test/golden/, written by kuri-pub's crates/kuri-pub/tests/front_golden.rs),
 // and keeps what it was asked.
 
 import 'dart:async';

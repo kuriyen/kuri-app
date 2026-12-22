@@ -1773,9 +1773,10 @@ dependencies = [
 
 [[package]]
 name = "kuri-link"
-version = "0.6.0"
-source = "git+https://github.com/kuriyen/kuri-link?tag=v0.6.0#bd564171ac5d15f9a662a01d6e8f2f2d53df0bcf"
+version = "0.8.0"
+source = "git+https://github.com/kuriyen/kuri-link?tag=v0.8.0#39f0d0dba90017c46dd06013ed2bdb57b08af0b1"
 dependencies = [
+ "blake3",
  "ciborium",
  "data-encoding",
  "getrandom 0.4.3",
@@ -1794,8 +1795,8 @@ dependencies = [
 
 [[package]]
 name = "kuri-link-ffi"
-version = "0.6.0"
-source = "git+https://github.com/kuriyen/kuri-link?tag=v0.6.0#bd564171ac5d15f9a662a01d6e8f2f2d53df0bcf"
+version = "0.8.0"
+source = "git+https://github.com/kuriyen/kuri-link?tag=v0.8.0#39f0d0dba90017c46dd06013ed2bdb57b08af0b1"
 dependencies = [
  "ciborium",
  "flutter_rust_bridge",
