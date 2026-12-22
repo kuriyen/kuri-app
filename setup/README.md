@@ -2,7 +2,7 @@
 
 Where an owner of the home asks for changes to an app, looks at what was
 made, decides which version every device of the home uses, and tends the
-home's mods and lists.
+home's mods and lists; and which of its folders are shared, and with whom.
 
 It is a page of its own, on an address of its own, because it speaks for an
 owner. An app's page is what a change changes: code a model wrote and an owner
@@ -34,6 +34,13 @@ it, and an app's page only leads here.
   the home's share. Here each has its versions besides: which one is in use,
   another chosen, and the choice taken back (`lib/item_versions.dart`). All of
   it takes an owner's methods, so none of it is in an app's page.
+
+- **Folders** is `packages/kuri_drive`'s page for owners
+  ([its README](../packages/kuri_drive/README.md)): which folders of the home
+  its drive shares, who may look at each, and who may change it. The drive
+  takes this from an owner's own app and from this page, and refuses it to the
+  everyday page. A browser paired before the home had a drive is paired again,
+  with `--app pub-drive`.
 
 An app leads here with `?app=KIND/NAME`, the name of an app or of a mod. That
 says what to show first and nothing else: the page takes no words to say and
@@ -69,7 +76,7 @@ At the gateway, for someone who is an owner:
 
 ```sh
 kuri-link-gateway pair browser --role setup --origin https://setup.example \
-  --person ana --app pub --app pub-tinker --app pub-preview
+  --person ana --app pub --app pub-tinker --app pub-preview --app pub-drive
 ```
 
 The ticket goes after a `#` in this page's address, and is good for ten

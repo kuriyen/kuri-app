@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:kuri_home/backend.dart';
 import 'package:kuri_home/paired_page.dart';
 import 'package:pub_shelf/browser.dart';
 import 'package:pub_shelf/nexus.dart';
@@ -29,6 +30,9 @@ class Setup extends PairedPage {
     onEnded: () => unawaited(refresh()),
   );
   late final previewer = Previewer(connection.reach);
+
+  /// The home's services, for a page that knows no other way to them.
+  late final backend = LinkBackend((service) => connection.reach(service));
 
   /// The depot's mods, patches and lists: whatever is no app.
   late final shelf = Shelf(

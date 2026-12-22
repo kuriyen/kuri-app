@@ -27,6 +27,7 @@ class TestPage {
     String? asked,
     FakeClient? previewer,
     this.setupService,
+    this.drive,
     Fetch? nexus,
   }) : setup = Setup(
          asked: asked,
@@ -41,6 +42,9 @@ class TestPage {
 
   /// The home's setup service; null where the home runs none.
   final FakeClient? setupService;
+
+  /// Its drive, likewise.
+  final FakeClient? drive;
 
   /// The tabs the page opened, unless the browser opens none.
   final tabs = <FakeTab>[];
@@ -78,6 +82,7 @@ class TestPage {
           (app) async => switch (app) {
             'pub-preview' => previewer,
             'pub-setup' => setupService ?? (throw gone),
+            'pub-drive' => drive ?? (throw gone),
             _ => throw gone,
           },
         ),

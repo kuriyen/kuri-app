@@ -1,12 +1,13 @@
 // The home's setup page. An owner asks here for changes to an app, looks at
-// what was made, and decides which version every device of the home uses; and
-// tends the home's mods and lists. It is a page of its own because it speaks
-// for an owner: the page a change changes must not (docs/setup.md, "The setup
-// page").
+// what was made, and decides which version every device of the home uses;
+// tends the home's mods and lists; and says which of its folders are shared,
+// and with whom. It is a page of its own because it speaks for an owner: the
+// page a change changes must not (docs/setup.md, "The setup page").
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:kuri_drive/owners.dart';
 import 'package:kuri_home/page.dart';
 import 'package:kuri_home/paired_page.dart';
 import 'package:kuri_link/kuri_link.dart' show KuriLinkLib;
@@ -62,11 +63,11 @@ class SetupPage extends StatefulWidget {
 
 class _SetupPageState extends State<SetupPage>
     with SingleTickerProviderStateMixin {
-  /// The apps, and the mods.
+  /// The apps, the mods, and the folders.
   late final TabController _parts;
 
-  /// Whether the mods were looked at: not before, they are read.
-  bool _modsSeen = false;
+  /// Those that were looked at: not before, they are read.
+  final _seen = <int>{};
 
   /// Null follows the system's theme until the switch is pressed.
   bool? _dark = readDarkMode();
@@ -77,7 +78,7 @@ class _SetupPageState extends State<SetupPage>
   void initState() {
     super.initState();
     _parts = TabController(
-      length: 2,
+      length: 3,
       initialIndex: setup.askedOnShelf == null ? 0 : 1,
       vsync: this,
     )..addListener(() => setState(() {}));
@@ -117,11 +118,12 @@ class _SetupPageState extends State<SetupPage>
                   tabs: const [
                     Tab(text: 'Apps'),
                     Tab(text: 'Mods'),
+                    Tab(text: 'Folders'),
                   ],
                 )
               : null,
           actions: [
-            // The mods have their own.
+            // The others have their own.
             if (setup.phase == Phase.ready && (setup.notAnOwner || _onApps))
               IconButton(
                 tooltip: 'Look again',
@@ -226,12 +228,18 @@ class _SetupPageState extends State<SetupPage>
             'change that, or make a link for themselves.',
       );
     }
-    _modsSeen |= _parts.index == 1;
+    _seen.add(_parts.index);
     // The one not shown goes on as it was left.
     return IndexedStack(
       index: _parts.index,
       sizing: StackFit.expand,
-      children: [_apps(), _modsSeen ? _mods() : const SizedBox()],
+      children: [
+        _apps(),
+        _seen.contains(1) ? _mods() : const SizedBox(),
+        _seen.contains(2)
+            ? RulesView(backend: setup.backend)
+            : const SizedBox(),
+      ],
     );
   }
 
