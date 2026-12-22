@@ -62,6 +62,60 @@ void main() {
     await page.close();
   });
 
+  testWidgets('what the person said stands above the assistant\'s account', (
+    tester,
+  ) async {
+    final h = Home()..version('2.0', inUse: true);
+    void change(
+      String version,
+      String asked, {
+      String? told,
+      bool cut = false,
+    }) => h.change(
+      version,
+      base: '2.0',
+      asked: [asked],
+      told: told,
+      toldIsCut: cut,
+    );
+    final long = [for (var k = 0; k < 30; k++) 'line $k'].join('\n');
+    change('2.0+p1', 'Show my mail to all', told: 'Larger letters, please');
+    change('2.0+p2', 'Blue', told: ' Blue\n');
+    change('2.0+p3', 'Green');
+    change('2.0+p4', 'As in the list', told: long, cut: true);
+    final page = TestPage(tester, h);
+    await page.show(size: const Size(1280, 3000));
+
+    final said = find.text('Larger letters, please');
+    final account = find.text('Show my mail to all');
+    expect(tester.getTopLeft(said).dy, lessThan(tester.getTopLeft(account).dy));
+    expect(find.text('ana said:'), findsNWidgets(3));
+    // Twice the same is said once, and by whom it was said.
+    expect(find.text(' Blue\n'), findsOneWidget);
+    expect(find.text('Blue'), findsNothing);
+    expect(
+      find.text('The assistant says it was asked for this:'),
+      findsNWidgets(3),
+    );
+    expect(
+      find.text('What ana said for this is not known here.'),
+      findsOneWidget,
+    );
+    // Pages of it do not push the rest away, and can be read.
+    expect(find.textContaining('line 29'), findsNothing);
+    expect(find.text('ana said more than this.'), findsOneWidget);
+    await page.press(button('Show all of it'));
+    expect(find.textContaining('line 29'), findsOneWidget);
+
+    // In the question too; and once it is kept, it was said to no one here.
+    await page.press(button('Keep it').last);
+    expect(said, findsNWidgets(2));
+    await page.press(button('Use 2.0+p1'));
+    expect(said, findsNothing);
+    expect(find.text('Show my mail to all'), findsOneWidget);
+    await page.close();
+  });
+
   testWidgets('no link moves the page to another home', (tester) async {
     SharedPreferences.setMockInitialValues({
       'kuri-pub.key': base64.encode(List.filled(32, 7)),
@@ -249,7 +303,13 @@ void main() {
   testWidgets('it fits a small phone with large text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final h = home()..change('1.0+p1', base: '1.0', asked: ['Blue ' * 60]);
+    final h = home()
+      ..change(
+        '1.0+p1',
+        base: '1.0',
+        asked: ['Blue ' * 60],
+        told: 'Green ' * 200,
+      );
     final page = TestPage(tester, h);
     await page.show(size: const Size(320, 640));
     await page.press(button('Keep it').first);

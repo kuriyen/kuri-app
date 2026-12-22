@@ -255,7 +255,7 @@ class _VersionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (origin != null) Asked(origin.asked),
+            if (origin != null) WhatFor(origin, person: version.heldFor),
             Wrap(
               spacing: 12,
               runSpacing: 4,
@@ -292,33 +292,107 @@ class _VersionCard extends StatelessWidget {
   }
 }
 
-/// What a change was asked for, a line each, as the assistant that made it
-/// says. Nobody held that against what the person said, and something the
-/// assistant read may have talked it into another change, and into these words
-/// for it. So it is never shown as the person's own.
-class Asked extends StatelessWidget {
-  const Asked(this.asked, {super.key});
+/// What a change is for: what its person said, which the home learned without
+/// asking the assistant, and then what the assistant says it was asked for.
+///
+/// The second is never shown as the person's own words. Something the
+/// assistant read may have talked it into another change, and into other words
+/// for it. Whoever decides can hold it against the first, and where the home
+/// does not know that one, it says so.
+class WhatFor extends StatelessWidget {
+  const WhatFor(this.origin, {super.key, this.person});
 
-  final List<String> asked;
+  final Origin origin;
+
+  /// Whom it was made for, while it waits for a decision.
+  final String? person;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (asked.isNotEmpty)
-        Text(
-          'The assistant says it was asked for this:',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: WabColors.of(context).mutedColor,
+  Widget build(BuildContext context) {
+    final muted = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: WabColors.of(context).mutedColor);
+    final told = origin.told;
+    final asked = origin.asked;
+    // Said once if both say the same.
+    final same =
+        told != null &&
+        !told.isCut &&
+        asked.length == 1 &&
+        asked.single.trim() == told.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (person case final person?) ...[
+          if (told == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                'What $person said for this is not known here.',
+                style: muted,
+              ),
+            )
+          else ...[
+            Text('$person said:', style: muted),
+            _Words(told.text),
+            if (told.isCut)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text('$person said more than this.', style: muted),
+              ),
+          ],
+        ],
+        if (asked.isNotEmpty && !same) ...[
+          Text('The assistant says it was asked for this:', style: muted),
+          for (final what in asked) _Words(what),
+        ],
+      ],
+    );
+  }
+}
+
+/// Words someone or something else wrote, whole once they are asked for: what
+/// was said to an assistant can be pages long.
+class _Words extends StatefulWidget {
+  const _Words(this.text);
+
+  final String text;
+
+  @override
+  State<_Words> createState() => _WordsState();
+}
+
+class _WordsState extends State<_Words> {
+  bool _whole = false;
+
+  /// The first lines, or null where that is all there is.
+  static String? _begin(String text) {
+    final lines = text.split('\n');
+    final few = lines.take(6).join('\n').characters.take(400).toString();
+    return few.length < text.length ? '${few.trimRight()}…' : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final begin = _begin(widget.text);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _whole ? widget.text : begin ?? widget.text,
+            style: Theme.of(context).textTheme.bodyLarge,
           ),
-        ),
-      for (final what in asked)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text(what, style: Theme.of(context).textTheme.bodyLarge),
-        ),
-    ],
-  );
+          if (begin != null)
+            TextButton(
+              onPressed: () => setState(() => _whole = !_whole),
+              child: Text(_whole ? 'Show less' : 'Show all of it'),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// What to know of a change that did not begin with the version in use:
@@ -360,7 +434,7 @@ class _Sure extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (origin != null) Asked(origin.asked),
+            if (origin != null) WhatFor(origin, person: version.heldFor),
             Text(
               'Every device of the home gets this version of '
               '${versions.name}. '

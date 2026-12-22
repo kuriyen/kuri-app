@@ -16,11 +16,21 @@ const channel = 'stable';
 
 /// Where a version came from: read when it is first looked for.
 class Origin {
-  const Origin({this.asked = const [], this.agent, this.made, this.from});
+  const Origin({
+    this.asked = const [],
+    this.agent,
+    this.made,
+    this.from,
+    this.told,
+  });
 
-  /// What it was asked for, as the assistant tells it; empty for a version that is
-  /// no change to another.
+  /// What it was asked for, as the assistant tells it; empty for a version
+  /// that is no change to another.
   final List<String> asked;
+
+  /// What the person of a candidate had told their assistant, which the home
+  /// learned without asking the assistant; null where it did not.
+  final Told? told;
 
   /// What wrote the change, where it says.
   final String? agent;
@@ -152,12 +162,13 @@ class Versions extends ChangeNotifier {
 
   Future<void> _read(String version) async {
     final seq = _seq;
+    final told = entry(version)?.heldFor == null ? null : _toldFor(version);
     Origin origin;
     try {
-      origin = await _originOf(version);
+      origin = await _originOf(version, told);
     } catch (_) {
       // It is shown without: the version is still there to be chosen.
-      origin = const Origin();
+      origin = Origin(told: await told);
     }
     _asking.remove(version);
     // If another version came into use meanwhile, whoever shows this one
@@ -179,7 +190,16 @@ class Versions extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  Future<Origin> _originOf(String version) async {
+  /// A home that cannot say it, as an older one, is one that does not know.
+  Future<Told?> _toldFor(String version) async {
+    try {
+      return await depot.told(kind, name, version);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Origin> _originOf(String version, Future<Told?>? told) async {
     final m = await depot.manifest(kind, name, version);
     final patch = m.patch;
     if (patch == null) return const Origin();
@@ -189,6 +209,7 @@ class Versions extends ChangeNotifier {
       agent: record.agent,
       made: record.made,
       from: await _beginning(patch),
+      told: await told,
     );
   }
 

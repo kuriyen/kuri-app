@@ -19,11 +19,13 @@ class Home {
     Map<String, Object?>? origin,
     String? channel,
     String? heldFor,
+    Map<String, Object?>? told,
   }) {
     depot.add(
       {'kind': kind, 'name': name, 'version': version, 'origin': ?origin},
       channel: channel,
       heldFor: heldFor,
+      told: told,
     );
     _digests['$name@$version'] = MemoryDepot.digestOf(
       depot.versions[kind]![name]!.last,
@@ -37,13 +39,16 @@ class Home {
     bool inUse = false,
   }) => _add(name, version, kind: kind, channel: inUse ? 'stable' : null);
 
-  /// A change that began with `base` and was made for ana.
+  /// A change that began with `base` and was made for ana, who had said
+  /// `told`.
   void change(
     String version, {
     required String base,
     required List<String> asked,
     String name = 'kuri-pub',
     String? person = 'ana',
+    String? told,
+    bool toldIsCut = false,
   }) {
     final record = Uint8List.fromList(
       cbor.encode(
@@ -68,6 +73,9 @@ class Home {
         'source': {'alg': 'sha256', 'hex': hex},
       },
       heldFor: person,
+      told: told == null
+          ? null
+          : {'text': told, 'at': 1796860800000, if (toldIsCut) 'cut': true},
     );
   }
 

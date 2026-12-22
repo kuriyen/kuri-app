@@ -87,6 +87,28 @@ void main() {
     expect(names(v.waiting), ['2.0+p1']);
   });
 
+  test('a home that cannot say what was told shows the rest', () async {
+    final h = Home()
+      ..version('2.0', inUse: true)
+      ..change('2.0+p1', base: '2.0', asked: ['Blue'], told: 'Green');
+    var v = await loaded(h);
+    expect((await origin(v, '2.0+p1')).told!.text, 'Green');
+    await origin(v, '2.0');
+    expect(h.depot.asked.where((m) => m == 'told'), hasLength(1));
+    // Refused, as by an older home or one that takes this page for another.
+    h.depot.denied = {'told'};
+    v = await loaded(h);
+    final from = await origin(v, '2.0+p1');
+    expect(from.told, isNull);
+    expect(from.asked, ['Blue']);
+    // And what was told is there where the rest cannot be read.
+    h.depot
+      ..denied = {}
+      ..blobs.clear();
+    v = await loaded(h);
+    expect((await origin(v, '2.0+p1')).told!.text, 'Green');
+  });
+
   test('keeping one, and going back', () async {
     final h = home();
     final v = await loaded(h);

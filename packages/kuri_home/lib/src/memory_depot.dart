@@ -24,6 +24,10 @@ class MemoryDepot implements LinkClient {
   /// candidate any more.
   final Map<String, String> held = {};
 
+  /// What a candidate's person had told their assistant, by its manifest's
+  /// digest.
+  final Map<String, Map<String, Object?>> told = {};
+
   /// Methods asked, in order.
   final List<String> asked = [];
 
@@ -82,6 +86,7 @@ class MemoryDepot implements LinkClient {
     Map<String, Uint8List> files = const {},
     String? channel,
     String? heldFor,
+    Map<String, Object?>? told,
   }) {
     for (final b in files.values) {
       blobs[hexOf(b)] = b;
@@ -100,6 +105,7 @@ class MemoryDepot implements LinkClient {
     };
     _store(m);
     if (heldFor != null) held[digestOf(m)['hex']!] = heldFor;
+    if (told != null) this.told[digestOf(m)['hex']!] = told;
     if (channel != null) {
       _move(
         m['kind'] as String,
@@ -232,6 +238,7 @@ class MemoryDepot implements LinkClient {
         final to = _find(kind, name, a['version'] as String);
         if (to == null) _fault('not_found', '${a['version']}');
         held.remove(digestOf(to)['hex']);
+        told.remove(digestOf(to)['hex']);
         final (previous, seq) = _move(
           kind,
           name,
@@ -239,6 +246,14 @@ class MemoryDepot implements LinkClient {
           a['version'] as String,
         );
         return {'previous': previous, 'seq': seq};
+      case 'told':
+        final of = _find(
+          a['kind'] as String,
+          a['name'] as String,
+          a['version'] as String,
+        );
+        if (of == null) _fault('not_found', '${a['version']}');
+        return {'told': ?told[digestOf(of)['hex']]};
       case 'deliver':
         // A list delivers its members in its place, each once (section 3).
         final out = <Map<String, Object?>>[];

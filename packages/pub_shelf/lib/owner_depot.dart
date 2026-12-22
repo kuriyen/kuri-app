@@ -1,5 +1,5 @@
-// What only an owner may do with the depot: bring content in, and move a
-// channel (docs/contract.md, section 3). The home checks who asks; it is
+// What only an owner may do with the depot: bring content in, move a channel,
+// and read what a change's person said (docs/contract.md, section 3). The home checks who asks; it is
 // apart from the depot's client so that a page a change can rewrite need not
 // hold it.
 
@@ -8,6 +8,15 @@ import 'dart:typed_data';
 import 'package:cbor/cbor.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_link/kuri_link.dart';
+
+/// What a person told their assistant, in their own words.
+class Told {
+  const Told(this.text, {this.isCut = false});
+  final String text;
+
+  /// Whether they said more than this.
+  final bool isCut;
+}
 
 class OwnerDepot extends Depot {
   OwnerDepot(super.client);
@@ -33,6 +42,22 @@ class OwnerDepot extends Depot {
             })
             as Map;
     return (previous: r['previous'] as String?, seq: cborInt(r['seq']));
+  }
+
+  /// What the person a candidate was made for had told their assistant when
+  /// it was handed in; null where the home never learned it. An owner's
+  /// alone: it was said to the assistant, and to no one at home.
+  Future<Told?> told(String kind, String name, String version) async {
+    final r =
+        await service.call('told', {
+              'kind': kind,
+              'name': name,
+              'version': version,
+            })
+            as Map;
+    final told = r['told'] as Map?;
+    if (told == null) return null;
+    return Told(told['text'] as String, isCut: told['cut'] == true);
   }
 
   /// Uploads one blob, `bytes`, whose digest is `digest`: whether the depot

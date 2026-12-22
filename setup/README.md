@@ -12,11 +12,12 @@ release and never from a home's own changed copy, the builder is never given
 it, and an app's page only leads here.
 
 - **Versions.** The version in use, the changes that wait for a decision, and
-  the others. A change shows what it was asked for as the assistant
-  tells it, and says that these are the assistant's words: nobody held them
-  against the person's. One that did not begin with the version in use says
-  so, since keeping it changes more than was asked for. Choosing a version is refused if someone chose
-  another meanwhile, and can be taken back.
+  the others. A change shows what its person said to the assistant, which the
+  home learned without asking the assistant, and below it what the assistant
+  says it was asked for, as its own account. Where the home does not know the
+  first, the page says so. One that did not begin with the version in use says
+  so too, since keeping it changes more than was asked for. Choosing a version
+  is refused if someone chose another meanwhile, and can be taken back.
 - **Look at it** opens a candidate in a tab of its own, through the home's
   previewer: a link that works once. The candidate needs the home to show
   anything, so the link also carries a ticket that pairs its tab, from the
