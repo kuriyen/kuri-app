@@ -1,0 +1,99 @@
+// What the setup page holds, apart from how it is drawn: the home's apps,
+// each with its versions, and the one shown.
+
+import 'dart:async';
+
+import 'package:kuri_home/paired_page.dart';
+
+import 'look.dart';
+import 'tinker.dart';
+import 'versions.dart';
+import 'words.dart';
+
+class Setup extends PairedPage {
+  /// `asked` is the app the page was opened for, as `kind/name`.
+  Setup({this.asked});
+
+  final String? asked;
+
+  /// The person's assistant, and the previewer that shows a candidate.
+  late final tinker = HomeTinker(
+    () => connection.reach(tinkerApp),
+    onEnded: () => unawaited(refresh()),
+  );
+  late final previewer = Previewer.reaching(() => connection.reach(previewApp));
+
+  /// The home's apps: names of kind `app`, or of `app.` and a second part.
+  List<Versions> apps = const [];
+
+  /// The one shown; null where there is none.
+  Versions? shown;
+
+  /// Whether the person of this page may not set the home up.
+  bool notAnOwner = false;
+
+  /// Why the apps could not be read, if they could not.
+  String? trouble;
+
+  static bool _isApp(String kind) => kind == 'app' || kind.startsWith('app.');
+
+  @override
+  Future<void> connected() => refresh();
+
+  Future<void>? _refreshing;
+
+  /// Reads everything again, once however many ask while it does.
+  Future<void> refresh() =>
+      _refreshing ??= _load().whenComplete(() => _refreshing = null);
+
+  /// Reads which apps there are, and the versions of each: the one shown
+  /// first, and then the others, for what waits in them.
+  Future<void> _load() async {
+    try {
+      final depot = connection.depot;
+      final now = <Versions>[];
+      for (final kind in await depot.kinds()) {
+        if (!_isApp(kind.kind)) continue;
+        String? after;
+        do {
+          final page = await depot.list(kind.kind, after: after);
+          for (final app in page.items) {
+            now.add(
+              _known(kind.kind, app.name) ??
+                  (Versions(depot, kind.kind, app.name)
+                    ..addListener(notifyListeners)),
+            );
+          }
+          after = page.next;
+        } while (after != null);
+      }
+      for (final gone in apps) {
+        if (!now.contains(gone)) gone.dispose();
+      }
+      apps = now;
+      if (!apps.contains(shown)) {
+        shown =
+            apps.where((a) => '${a.kind}/${a.name}' == asked).firstOrNull ??
+            apps.firstOrNull;
+      }
+      notAnOwner = false;
+      trouble = null;
+    } catch (e) {
+      notAnOwner = isRefusal(e);
+      trouble = inWords(e);
+    }
+    notifyListeners();
+    await shown?.load();
+    for (final app in apps) {
+      if (app != shown) await app.load();
+    }
+  }
+
+  Versions? _known(String kind, String name) =>
+      apps.where((a) => a.kind == kind && a.name == name).firstOrNull;
+
+  void show(Versions app) {
+    shown = app;
+    notifyListeners();
+  }
+}

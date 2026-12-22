@@ -4,3 +4,6 @@
 # Build output of any Flutter app, whatever its folder is called.
 .dart_tool/
 build/
+
+# Written by Flutter, with paths of the machine it ran on.
+.flutter-plugins-dependencies

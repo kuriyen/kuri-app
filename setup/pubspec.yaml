@@ -1,0 +1,39 @@
+name: kuri_pub_setup
+description: "The home's setup page: where an owner asks for changes to an app, looks at them, and decides which version the home uses."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  cbor: ^6.5.0
+  flutter:
+    sdk: flutter
+  # Kuri Link's Dart package, from the same tag the native library takes in
+  # crates/kuri-pub-ffi/Cargo.toml: the two must be one release.
+  kuri_link:
+    git:
+      url: https://github.com/kuriyen/kuri-link
+      ref: v0.8.0
+      path: dart
+  # What this page shares with the home's other page: pairing, and the
+  # depot's client.
+  kuri_home:
+    path: ../packages/kuri_home
+  # The conversation with the assistant, on screen.
+  tinker_view:
+    path: ../packages/tinker_view
+  # The theme and the fonts, shared likewise.
+  wabisabi:
+    path: ../packages/wabisabi
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  shared_preferences: ^2.5.0
+
+flutter:
+  uses-material-design: true

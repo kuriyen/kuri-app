@@ -1,0 +1,327 @@
+// The home's setup page. An owner asks here for changes to an app, looks at
+// what was made, and decides which version every device of the home uses. It
+// is a page of its own because it speaks for an owner: the page a change
+// changes must not (docs/setup.md, "The setup page").
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:kuri_home/page.dart';
+import 'package:kuri_home/paired_page.dart';
+import 'package:kuri_link/kuri_link.dart' show KuriLinkLib;
+import 'package:tinker_view/tinker_view.dart';
+import 'package:wabisabi/kai.dart';
+import 'package:wabisabi/theme/wab_colors.dart';
+
+import 'platform/export.dart';
+import 'setup.dart';
+import 'versions_view.dart';
+import 'words.dart';
+
+Future<void> main() async {
+  final ticket = takeTicket();
+  final setup = Setup(asked: askedFor());
+  runApp(SetupPage(setup: setup));
+  unawaited(loadFullKai());
+  try {
+    await KuriLinkLib.init(externalLibrary: await loadLibrary());
+    await setup.open(ticket);
+  } catch (e) {
+    setup.failed(e);
+  }
+  // What was made while the person was elsewhere is there when they return.
+  onReturn(() {
+    if (setup.phase == Phase.ready) unawaited(setup.refresh());
+  });
+}
+
+class SetupPage extends StatefulWidget {
+  const SetupPage({
+    super.key,
+    required this.setup,
+    this.newTab = openEmptyTab,
+    this.goTo = openLink,
+  });
+
+  final Setup setup;
+
+  /// The browser's, or a test's stand-ins.
+  final EmptyTab? Function() newTab;
+  final void Function(Uri url) goTo;
+
+  @override
+  State<SetupPage> createState() => _SetupPageState();
+}
+
+class _SetupPageState extends State<SetupPage> {
+  /// Null follows the system's theme until the switch is pressed.
+  bool? _dark = readDarkMode();
+
+  Setup get setup => widget.setup;
+
+  void _toggleDark(bool darkNow) {
+    setState(() => _dark = !darkNow);
+    writeDarkMode(!darkNow);
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Setup',
+    theme: wabLight,
+    darkTheme: wabDark,
+    themeMode: switch (_dark) {
+      true => ThemeMode.dark,
+      false => ThemeMode.light,
+      null => ThemeMode.system,
+    },
+    home: ListenableBuilder(
+      listenable: setup,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(
+          title: setup.phase == Phase.ready && setup.apps.isNotEmpty
+              ? AppPicker(setup: setup)
+              : const Text('Setup'),
+          actions: [
+            if (setup.phase == Phase.ready)
+              IconButton(
+                tooltip: 'Look again',
+                icon: const Icon(Icons.refresh),
+                onPressed: setup.refresh,
+              ),
+            Builder(
+              builder: (context) {
+                final darkNow = Theme.of(context).brightness == Brightness.dark;
+                return IconButton(
+                  tooltip: darkNow ? 'Light mode' : 'Dark mode',
+                  icon: Icon(darkNow ? Icons.light_mode : Icons.dark_mode),
+                  onPressed: () => _toggleDark(darkNow),
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+        body: switch (setup.phase) {
+          Phase.ready => _home(),
+          Phase.unpaired || Phase.damagedTicket || Phase.staleTicket => Told(
+            title: 'Pair this browser',
+            text:
+                'This page is opened with a link the home makes for an owner. '
+                'A link pairs one browser, once, within 10 minutes.',
+            trouble:
+                setup.notice ??
+                (setup.phase == Phase.damagedTicket ? setup.status : null),
+          ),
+          Phase.failed => Told(
+            title: 'This page is not connected',
+            trouble: inWords(setup.failure!),
+            action: ('Try again', () => setup.open(null).catchError((_) {})),
+          ),
+          _ => Told(title: setup.status, text: setup.notice),
+        },
+      ),
+    ),
+  );
+
+  Widget _home() {
+    if (setup.notAnOwner) {
+      return const Told(
+        title: 'This page is for the owners of the home',
+        text:
+            'This browser is paired for someone who is not one. An owner can '
+            'change that, or make a link for themselves.',
+      );
+    }
+    final shown = setup.shown;
+    if (shown == null) {
+      return switch (setup.trouble) {
+        final trouble? => Told(
+          title: 'The home\'s apps could not be read',
+          trouble: trouble,
+          action: ('Try again', setup.refresh),
+        ),
+        _ => const Told(
+          title: 'No apps yet',
+          text: 'An app the home keeps shows up here.',
+        ),
+      };
+    }
+    return SideBySide(
+      waiting: shown.waiting.length,
+      askFirst: setup.asked != null,
+      changes: VersionsView(
+        key: ValueKey('${shown.kind}/${shown.name}'),
+        versions: shown,
+        previewer: setup.previewer,
+        newTab: widget.newTab,
+        goTo: widget.goTo,
+      ),
+      conversation: TinkerView(source: setup.tinker),
+    );
+  }
+}
+
+/// The versions and the conversation: beside each other where there is room,
+/// and else one at a time. The one not shown goes on: the conversation keeps
+/// what the person typed, and what is said meanwhile.
+class SideBySide extends StatefulWidget {
+  const SideBySide({
+    super.key,
+    required this.waiting,
+    required this.askFirst,
+    required this.changes,
+    required this.conversation,
+  });
+
+  /// How many changes wait for a decision.
+  final int waiting;
+
+  /// Whether the conversation is shown first where only one is: the person
+  /// came from an app, to ask for something.
+  final bool askFirst;
+  final Widget changes;
+  final Widget conversation;
+
+  @override
+  State<SideBySide> createState() => _SideBySideState();
+}
+
+class _SideBySideState extends State<SideBySide> {
+  late int _at = widget.askFirst ? 1 : 0;
+
+  // They keep their state when the window grows or shrinks past the width.
+  final _changes = GlobalKey();
+  final _conversation = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final changes = KeyedSubtree(key: _changes, child: widget.changes);
+    final conversation = KeyedSubtree(
+      key: _conversation,
+      child: widget.conversation,
+    );
+    if (MediaQuery.sizeOf(context).width >= 960) {
+      return Row(
+        children: [
+          Expanded(flex: 3, child: changes),
+          VerticalDivider(width: 1, color: WabColors.of(context).lineColor),
+          Expanded(flex: 2, child: conversation),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Expanded(
+          child: IndexedStack(index: _at, children: [changes, conversation]),
+        ),
+        NavigationBar(
+          selectedIndex: _at,
+          onDestinationSelected: (at) => setState(() => _at = at),
+          destinations: [
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: widget.waiting > 0,
+                label: Text('${widget.waiting}'),
+                child: const Icon(Icons.layers_outlined),
+              ),
+              label: 'Versions',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.chat_bubble_outline),
+              label: 'Ask for a change',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The app shown, and the choice of another where there is one. An app that
+/// something waits in says so.
+class AppPicker extends StatelessWidget {
+  const AppPicker({super.key, required this.setup});
+
+  final Setup setup;
+
+  @override
+  Widget build(BuildContext context) {
+    if (setup.apps.length == 1) return Text(setup.apps.single.name);
+    return DropdownButtonHideUnderline(
+      child: DropdownButton(
+        isExpanded: true,
+        value: setup.shown,
+        onChanged: (app) => setup.show(app!),
+        items: [
+          for (final app in setup.apps)
+            DropdownMenuItem(
+              value: app,
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(app.name, overflow: TextOverflow.ellipsis),
+                  ),
+                  if (app.waiting.length case final n when n > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Badge(
+                        label: Text('$n'),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The whole page, when there is one thing to say.
+class Told extends StatelessWidget {
+  const Told({
+    super.key,
+    required this.title,
+    this.text,
+    this.trouble,
+    this.action,
+  });
+
+  final String title;
+  final String? text;
+  final String? trouble;
+  final (String, void Function())? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleLarge),
+              if (trouble case final trouble?) ...[
+                const SizedBox(height: 12),
+                Text(trouble, style: TextStyle(color: theme.colorScheme.error)),
+              ],
+              if (text case final text?) ...[
+                const SizedBox(height: 12),
+                Text(text),
+              ],
+              if (action case (final label, final act)) ...[
+                const SizedBox(height: 16),
+                FilledButton(onPressed: act, child: Text(label)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

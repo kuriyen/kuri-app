@@ -1,0 +1,389 @@
+// An app's versions as its owner sees them: the one in use, what waits for a
+// decision, and the others. What the person asked for is what a change is
+// called here; its version stands beside it, small.
+
+import 'package:flutter/material.dart';
+import 'package:kuri_home/depot.dart' show VersionEntry;
+import 'package:kuri_home/when.dart';
+import 'package:wabisabi/theme/typography.dart' show kWabMonoFamily;
+import 'package:wabisabi/theme/wab_colors.dart';
+
+import 'look.dart';
+import 'platform/export.dart';
+import 'versions.dart';
+import 'words.dart';
+
+class VersionsView extends StatelessWidget {
+  const VersionsView({
+    super.key,
+    required this.versions,
+    required this.previewer,
+    required this.newTab,
+    required this.goTo,
+  });
+
+  final Versions versions;
+  final Previewer previewer;
+  final EmptyTab? Function() newTab;
+  final void Function(Uri url) goTo;
+
+  /// Only a web page can be looked at in a browser before it is kept.
+  bool get _canLook => versions.kind == 'app';
+
+  /// Shows a candidate running. The tab is opened first, at the click.
+  Future<void> _look(BuildContext context, String version) async {
+    final tab = newTab();
+    final say = ScaffoldMessenger.of(context);
+    void told(String text, {SnackBarAction? action}) => say
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text), action: action));
+    try {
+      final (kind, name) = (versions.kind, versions.name);
+      final link = await previewer.show(kind, name, version, tab: tab);
+      versions.wasLookedAt(version);
+      if (link != null) {
+        told(
+          'The browser opened no new tab for it.',
+          action: SnackBarAction(
+            label: 'Open it',
+            onPressed: () => goTo(link.url),
+          ),
+        );
+      }
+    } catch (e) {
+      told('It could not be shown. ${inWords(e)}');
+    }
+  }
+
+  /// Asks before every device of the home gets another version.
+  Future<void> _use(BuildContext context, VersionEntry v) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (_) => _Sure(
+        versions: versions,
+        version: v,
+        looked: !_canLook || versions.looked.contains(v.version),
+      ),
+    );
+    if (sure ?? false) await versions.use(v.version);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: versions,
+    builder: (context, _) {
+      final title = Theme.of(context).textTheme.titleMedium;
+      final wab = WabColors.of(context);
+      final now = switch (versions.inUse) {
+        final v? => versions.entry(v),
+        null => null,
+      };
+      final waiting = versions.waiting, others = versions.others;
+      Widget heading(String text) => Padding(
+        padding: const EdgeInsets.only(top: 24, bottom: 8),
+        child: Semantics(header: true, child: Text(text, style: title)),
+      );
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+            children: [
+              if (versions.trouble case final trouble?)
+                _Notice(
+                  text: 'The versions could not be read. $trouble',
+                  isError: true,
+                  actions: [('Try again', versions.load)],
+                ),
+              if (versions.refused case final refused?)
+                _Notice(
+                  text: refused,
+                  isError: true,
+                  actions: [('OK', versions.dismiss)],
+                ),
+              if (versions.moved case final moved?)
+                _Notice(
+                  text: '${moved.to} is in use at home now.',
+                  actions: [
+                    (
+                      'Go back to ${moved.from}',
+                      versions.moving ? null : versions.takeBack,
+                    ),
+                    ('OK', versions.dismiss),
+                  ],
+                ),
+              if (!versions.loaded && versions.trouble == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 24),
+                  child: LinearProgressIndicator(),
+                ),
+              if (versions.loaded) ...[
+                heading('In use'),
+                if (now == null)
+                  const Text('No device of the home follows this app yet.')
+                else
+                  _VersionCard(versions: versions, version: now),
+                heading('Waiting for you'),
+                if (waiting.isEmpty)
+                  Text(
+                    'Nothing. A change someone at home asked for waits here '
+                    'until an owner keeps it.',
+                    style: TextStyle(color: wab.mutedColor),
+                  ),
+                for (final v in waiting)
+                  _VersionCard(
+                    versions: versions,
+                    version: v,
+                    actions: [
+                      if (_canLook)
+                        OutlinedButton(
+                          onPressed: () => _look(context, v.version),
+                          child: Semantics(
+                            label: 'Look at ${v.version}',
+                            excludeSemantics: true,
+                            child: const Text('Look at it'),
+                          ),
+                        ),
+                      FilledButton(
+                        onPressed: versions.moving
+                            ? null
+                            : () => _use(context, v),
+                        child: Semantics(
+                          label: 'Keep ${v.version}',
+                          excludeSemantics: true,
+                          child: const Text('Keep it'),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (others.isNotEmpty) ...[
+                  heading('Other versions'),
+                  for (final v in others)
+                    _VersionCard(
+                      versions: versions,
+                      version: v,
+                      actions: [
+                        TextButton(
+                          onPressed: versions.moving
+                              ? null
+                              : () => _use(context, v),
+                          child: Text(
+                            versions.isEarlier(v.version)
+                                ? 'Go back to ${v.version}'
+                                : 'Use ${v.version}',
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Something just happened here, and what can be done about it.
+class _Notice extends StatelessWidget {
+  const _Notice({
+    required this.text,
+    required this.actions,
+    this.isError = false,
+  });
+
+  final String text;
+  final bool isError;
+  final List<(String, void Function()?)> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Material(
+        color: isError ? scheme.errorContainer : scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(liveRegion: true, child: Text(text)),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final (label, act) in actions)
+                      TextButton(onPressed: act, child: Text(label)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A version: what was asked for, where it came from, and what can be done.
+class _VersionCard extends StatelessWidget {
+  const _VersionCard({
+    required this.versions,
+    required this.version,
+    this.actions = const [],
+  });
+
+  final Versions versions;
+  final VersionEntry version;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final wab = WabColors.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: wab.mutedColor);
+    final origin = versions.origin(version.version);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (origin != null) Asked(origin.asked),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(
+                  version.version,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFamily: kWabMonoFamily,
+                  ),
+                ),
+                if (version.heldFor case final person?)
+                  Text('asked by $person', style: muted),
+                Text(when(version.published), style: muted),
+              ],
+            ),
+            if (version.heldFor != null)
+              if (_began(origin?.from, versions.inUse) case final began?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(began, style: TextStyle(color: wab.sealColor)),
+                ),
+            if (actions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(spacing: 8, runSpacing: 8, children: actions),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What the person asked for, a line each, in their own words.
+class Asked extends StatelessWidget {
+  const Asked(this.asked, {super.key});
+
+  final List<String> asked;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (final what in asked)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(what, style: Theme.of(context).textTheme.bodyLarge),
+        ),
+    ],
+  );
+}
+
+/// What to know of a change that did not begin with the version in use:
+/// keeping it changes more than was asked for.
+String? _began(Beginning? from, String? inUse) => switch (from) {
+  null || Beginning(inUse: true) => null,
+  Beginning(version: null) =>
+    'It began with a version that is gone, not with the one in use. What '
+        'differs between the two changes as well if you keep it.',
+  Beginning(:final version) =>
+    'It began with $version, and ${inUse ?? 'none'} is in use. What differs '
+        'between the two changes as well if you keep it.',
+};
+
+/// The last question before every device of the home changes.
+class _Sure extends StatelessWidget {
+  const _Sure({
+    required this.versions,
+    required this.version,
+    required this.looked,
+  });
+
+  final Versions versions;
+  final VersionEntry version;
+  final bool looked;
+
+  @override
+  Widget build(BuildContext context) {
+    final origin = versions.origin(version.version);
+    final candidate = version.heldFor != null;
+    final warned = TextStyle(color: WabColors.of(context).sealColor);
+    return AlertDialog(
+      // The question itself too: large text may fill a small screen.
+      scrollable: true,
+      title: Text('Use ${version.version} at home?'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (origin != null) Asked(origin.asked),
+            Text(
+              'Every device of the home gets this version of '
+              '${versions.name}. '
+              '${versions.inUse == null ? '' : 'You can go back to ${versions.inUse} here.'}',
+            ),
+            if (candidate) ...[
+              if (_began(origin?.from, versions.inUse) case final began?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(began, style: warned),
+                ),
+              if (!looked)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    'You have not looked at it here yet.',
+                    style: warned,
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text('Use ${version.version}'),
+        ),
+      ],
+    );
+  }
+}
