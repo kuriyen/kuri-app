@@ -7,13 +7,11 @@ import 'dart:typed_data';
 
 import 'package:cbor/cbor.dart';
 import 'package:kuri_home/depot.dart';
-import 'package:kuri_home/home_app.dart';
 import 'package:kuri_link/kuri_link.dart';
 
 class OwnerDepot extends Depot {
-  OwnerDepot(super.client) : _app = HomeApp(client);
-
-  final HomeApp _app;
+  OwnerDepot(super.client);
+  OwnerDepot.on(super.service) : super.on();
 
   /// Moves `channel` to `version`, only if it is still at `expect` (0 for
   /// a channel that does not exist yet): `channel_moved` otherwise. Returns
@@ -26,7 +24,7 @@ class OwnerDepot extends Depot {
     required int expect,
   }) async {
     final r =
-        await _app.call('set_channel', {
+        await service.call('set_channel', {
               'kind': kind,
               'name': name,
               'channel': channel,
@@ -41,7 +39,7 @@ class OwnerDepot extends Depot {
   /// stored it now (false: it held it already). The depot checks the size
   /// and the digest, and keeps nothing of a blob that fails them.
   Future<bool> put(Digest digest, Uint8List bytes) async {
-    final s = await _app.open('put', {
+    final s = await service.open('put', {
       'digest': digest.toWire(),
       'size': bytes.length,
     });
@@ -94,7 +92,7 @@ class OwnerDepot extends Depot {
   Future<({Digest digest, bool created})> publish(
     Map<String, Object?> manifest,
   ) async {
-    final r = await _app.call('publish', {'manifest': manifest}) as Map;
+    final r = await service.call('publish', {'manifest': manifest}) as Map;
     return (digest: Digest.of(r['digest']), created: r['created'] as bool);
   }
 }

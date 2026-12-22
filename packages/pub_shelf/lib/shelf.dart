@@ -212,7 +212,7 @@ class Shelf extends ChangeNotifier {
     required this.fetch,
     required this.openKeys,
     this.shows = _every,
-  }) : depot = OwnerDepot(depot.client);
+  }) : depot = OwnerDepot.on(depot.service);
 
   final OwnerDepot depot;
 

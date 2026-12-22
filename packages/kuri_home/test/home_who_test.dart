@@ -58,6 +58,7 @@ Future<HomeWho> _ask(_Chat chat, {Duration again = Duration.zero}) =>
 void main() {
   test('says who is here and whom they may reach', () async {
     final who = await _ask(_Chat(_people('ann', with_: ['bo'])));
+    expect(who.answered, isTrue);
     expect(who.me, const Dot(id: 'ann', name: 'Ann'));
     expect((await who.reachable('')).dots, const [
       Dot(id: 'bo', name: 'bo'),
@@ -82,6 +83,7 @@ void main() {
     ]) {
       final who = await _ask(_Chat(BackendError(code, offline: true)));
       expect(who.me, _paired, reason: code);
+      expect(who.answered, isFalse, reason: code);
     }
     expect((await _ask(_Chat(const {'me': 7}))).me, _paired);
   });

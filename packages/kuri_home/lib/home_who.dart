@@ -44,6 +44,10 @@ class HomeWho implements Who {
   final _asked = Stopwatch();
   final _changes = StreamController<Dot?>.broadcast();
 
+  /// Whether the home's chat ever said who is here.
+  bool get answered => _answered;
+  bool _answered = false;
+
   @override
   Dot get me => _me;
 
@@ -74,6 +78,7 @@ class HomeWho implements Who {
         (_dot(me), [...people.map(_dot), ...agents.map(_dot)]),
       _ => throw _bad,
     };
+    _answered = true;
     _others = {for (final dot in others) dot.id: dot};
     if (me == _me) return;
     _me = me;

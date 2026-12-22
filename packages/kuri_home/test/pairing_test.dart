@@ -79,11 +79,11 @@ Matcher connectsTo(PeerAddr home, Uint8List key) => throwsA(
 
 /// A page that notes how it stood when it was told to load.
 class _Loading extends PairedPage {
-  (Phase, String, bool)? loaded;
+  (Phase, String, Depot)? loaded;
 
   @override
   Future<void> connected() async {
-    loaded = (phase, status, connection.depot.client is MemoryDepot);
+    loaded = (phase, status, connection.depot);
   }
 }
 
@@ -344,15 +344,16 @@ void main() {
 
   test('once connected, the page is ready before it loads anything', () async {
     keep();
+    final depot = Depot(MemoryDepot());
     final p = _Loading()
       ..pairWith = ((key, ticket) async => _new)
       ..connectWith = (key, home) async {
         expect(key, _key);
         expect(home, same(_new));
-        return Connection(Depot(MemoryDepot()), (app) => throw 'not asked');
+        return Connection(depot, (app) => throw 'not asked');
       };
     await p.open('KURI-LINK:ANY');
-    expect(p.loaded, (Phase.ready, 'Connected', true));
+    expect(p.loaded, (Phase.ready, 'Connected', depot));
   });
 
   test('another failure is shown as it is', () async {

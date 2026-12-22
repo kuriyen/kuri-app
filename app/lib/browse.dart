@@ -24,7 +24,14 @@ class Browse extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            if (front.kinds.isEmpty) const Text('The depot is empty.'),
+            if (front.depotTrouble case final why?) ...[
+              Text('The depot does not answer: $why'),
+              TextButton(
+                onPressed: front.tryDepot,
+                child: const Text('Try again'),
+              ),
+            ] else if (front.kinds.isEmpty)
+              const Text('The depot is empty.'),
             for (final k in front.kinds)
               ChoiceChip(
                 label: Text('${k.kind}  ${k.names}'),

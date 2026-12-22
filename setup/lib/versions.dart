@@ -56,7 +56,7 @@ class Moved {
 
 class Versions extends ChangeNotifier {
   Versions(Depot depot, this.kind, this.name)
-    : depot = OwnerDepot(depot.client);
+    : depot = OwnerDepot.on(depot.service);
 
   final OwnerDepot depot;
   final String kind;

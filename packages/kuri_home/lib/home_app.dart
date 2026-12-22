@@ -39,6 +39,9 @@ class HomeApp {
   LinkClient? _client;
   Future<LinkClient>? _reaching;
 
+  /// Reaches it now, for whoever has to know that it is there.
+  Future<void> reached() async => _client ?? await _reached();
+
   /// Once for all who ask while it is on its way.
   Future<LinkClient> _reached() => _reaching ??= _reach!()
       .then((client) => _client = client)

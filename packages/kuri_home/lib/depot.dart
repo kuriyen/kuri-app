@@ -84,13 +84,14 @@ class Delivered {
 
 /// The depot, opened through Kuri Link.
 class Depot {
-  Depot(this.client) : _app = HomeApp(client);
+  Depot(LinkClient client) : this.on(HomeApp(client));
+  Depot.on(this.service);
 
-  final LinkClient client;
-  final HomeApp _app;
+  /// The home's application the depot is.
+  final HomeApp service;
 
   Future<List<KindCount>> kinds() async {
-    final r = await _app.call('kinds') as List;
+    final r = await service.call('kinds') as List;
     return [
       for (final k in r.cast<Map>())
         KindCount(k['kind'] as String, cborInt(k['names'])),
@@ -98,7 +99,7 @@ class Depot {
   }
 
   Future<Page<NameEntry>> list(String kind, {String? after}) async {
-    final r = await _app.call('list', {'kind': kind, 'after': after}) as Map;
+    final r = await service.call('list', {'kind': kind, 'after': after}) as Map;
     return Page([
       for (final i in (r['items'] as List).cast<Map>())
         NameEntry(i['name'] as String, cborInt(i['versions']), {
@@ -114,7 +115,7 @@ class Depot {
     String? after,
   }) async {
     final r =
-        await _app.call('versions', {
+        await service.call('versions', {
               'kind': kind,
               'name': name,
               'after': after,
@@ -136,7 +137,7 @@ class Depot {
 
   Future<Manifest> manifest(String kind, String name, String version) async {
     final r =
-        await _app.call('manifest', {
+        await service.call('manifest', {
               'kind': kind,
               'name': name,
               'version': version,
@@ -221,7 +222,7 @@ class Depot {
   ) async {
     try {
       final r =
-          await _app.call('manifest', {
+          await service.call('manifest', {
                 'kind': kind,
                 'name': name,
                 'channel': channel,
@@ -237,7 +238,7 @@ class Depot {
   /// Which of `digests` the depot holds, in their order (at most 1024).
   Future<List<bool>> has(List<Digest> digests) async {
     final r =
-        await _app.call('has', {
+        await service.call('has', {
               'digests': [for (final d in digests) d.toWire()],
             })
             as List;
@@ -248,7 +249,7 @@ class Depot {
   /// carries its bytes to the end, then ends. A reply has no length, so a
   /// stream cut short ends as a whole one does: the caller compares what
   /// came with the size it knows, and asks again from where it stopped.
-  Future<LinkStream> openGet(Digest digest, {int offset = 0}) => _app.open(
+  Future<LinkStream> openGet(Digest digest, {int offset = 0}) => service.open(
     'get',
     {'digest': digest.toWire(), if (offset > 0) 'offset': offset},
   );
@@ -257,7 +258,7 @@ class Depot {
   /// returns once every file is in place: for gigabytes, minutes.
   Future<List<Delivered>> deliver(List<Digest> manifests, Layout layout) async {
     final r =
-        await _app.call('deliver', {
+        await service.call('deliver', {
               'manifests': [for (final d in manifests) d.toWire()],
               'layout': layout.name,
             })

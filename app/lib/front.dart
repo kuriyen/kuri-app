@@ -63,6 +63,10 @@ class ThisApp {
 }
 
 class Front extends PairedPage {
+  Front() {
+    connectWith = Connection.toEach;
+  }
+
   Depot get depot => connection.depot;
 
   /// This app, when its server says what it is.
@@ -92,6 +96,12 @@ class Front extends PairedPage {
   LinkBackend? backend;
   HomeWho? who;
 
+  /// Why the depot did not say what it has.
+  Object? depotTrouble;
+
+  /// The depot is one of the home's services: where it does not answer, the
+  /// others may, and the page has those. Only a home of which nothing answers
+  /// is not connected.
   @override
   Future<void> connected() async {
     final backend = LinkBackend(connection.reach);
@@ -102,11 +112,28 @@ class Front extends PairedPage {
         paired: Dot(id: connection.home, name: ''),
         gone: 'Someone who left',
       ).then((w) => who = w),
-      showKinds(),
+      tryDepot(),
     ]);
+    if (depotTrouble case final why? when !who.answered && !_refused(why)) {
+      await connection.close?.call();
+      throw why;
+    }
     this.backend = backend;
     this.who = who;
     notifyListeners();
+  }
+
+  /// Whether the home answered, if only to refuse.
+  static bool _refused(Object why) => why is LinkError && why.fault != null;
+
+  /// Asks the depot what it has, and notes why if it does not say.
+  Future<void> tryDepot() async {
+    try {
+      await showKinds();
+    } catch (e) {
+      depotTrouble = e;
+      notifyListeners();
+    }
   }
 
   List<KindCount> kinds = const [];
@@ -130,6 +157,7 @@ class Front extends PairedPage {
 
   Future<List<KindCount>> showKinds() async {
     kinds = await depot.kinds();
+    depotTrouble = null;
     notifyListeners();
     return kinds;
   }

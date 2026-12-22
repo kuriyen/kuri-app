@@ -10,9 +10,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/home.dart';
+import 'package:kuri_home/home_app.dart';
 import 'package:kuri_home/paired_page.dart';
 import 'package:kuri_home/testing.dart';
-import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError, PeerAddr;
+import 'package:kuri_link/kuri_link.dart'
+    show FaultCode, LinkClient, LinkError, PeerAddr;
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/main.dart';
 import 'package:kuri_pub_app/patch.dart' show PatchHooks;
@@ -70,6 +72,89 @@ void main() {
       'layout': 'tree',
     });
     expect(find.textContaining('2 of 2 files written'), findsOneWidget);
+  });
+
+  group('a home whose depot does not answer', () {
+    const nothing = LinkError(message: 'no route to the home');
+    const refused = LinkError(fault: FaultCode.denied, message: 'no');
+    // `{me: {dot: "ana"}, people: [], agents: []}`
+    final people = Uint8List.fromList([
+      ...[0xa3, 0x62, ...'me'.codeUnits, 0xa1, 0x63, ...'dot'.codeUnits],
+      ...[0x63, ...'ana'.codeUnits, 0x66, ...'people'.codeUnits, 0x80],
+      ...[0x66, ...'agents'.codeUnits, 0x80],
+    ]);
+
+    var closed = 0;
+    setUp(() => closed = 0);
+
+    /// With what the depot's kinds are asked of, and what chat says.
+    Future<Front> open(
+      WidgetTester tester,
+      Future<LinkClient> Function() depot,
+      Object chat,
+    ) async {
+      final f = Front();
+      await tester.pumpWidget(KuriPub(front: f));
+      await tester.runAsync(
+        () => f
+            .enter(
+              Connection(
+                Depot.on(HomeApp.reaching(depot)),
+                (app) async => FakeClient({'chat.people': chat}),
+                close: () async => closed++,
+              ),
+            )
+            .catchError(f.failed),
+      );
+      await tester.pumpAndSettle();
+      return f;
+    }
+
+    testWidgets('has its other services, and says so in its place', (
+      tester,
+    ) async {
+      // The gateway says that it serves no depot before anything is asked.
+      Object kinds = nothing;
+      final f = await open(
+        tester,
+        () async =>
+            kinds is LinkError ? throw kinds : FakeClient({'kinds': kinds}),
+        people,
+      );
+      expect(closed, 0);
+      expect(f.phase, Phase.ready);
+      expect(f.who!.me.id, 'ana');
+      expect(find.textContaining('The depot does not answer'), findsOneWidget);
+      expect(find.text('The depot is empty.'), findsNothing);
+      kinds = golden('kinds');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Try again'));
+        await pumpEventQueue();
+      });
+      await tester.pumpAndSettle();
+      expect(find.textContaining('does not answer'), findsNothing);
+      expect(find.text('mod.bg3  3'), findsOneWidget);
+    });
+
+    testWidgets('is there though all it says is no', (tester) async {
+      final f = await open(
+        tester,
+        () async => FakeClient({'kinds': refused}),
+        refused,
+      );
+      expect(f.phase, Phase.ready);
+    });
+
+    testWidgets('is not there where nothing answers', (tester) async {
+      final f = await open(tester, () async => throw nothing, nothing);
+      expect(f.phase, Phase.failed);
+      expect(find.textContaining('no route to the home'), findsOneWidget);
+      expect(closed, 1);
+    });
+
+    test('is reached by the page, as each service is asked', () {
+      expect(Front().connectWith, Connection.toEach);
+    });
   });
 
   testWidgets('the page shows why a link did not pair, whole', (tester) async {

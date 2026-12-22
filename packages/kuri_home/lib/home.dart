@@ -8,6 +8,7 @@ import 'package:kuri_link/kuri_link.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'depot.dart';
+import 'home_app.dart';
 
 /// What a page keeps between visits: its key and the home's address.
 /// In a web page that is the origin's local storage, which only this origin
@@ -96,7 +97,7 @@ class DamagedTicket implements Exception {
 /// The way into the home of a page that is paired: the depot, and any other
 /// of the home's applications.
 class Connection {
-  const Connection(this.depot, this.reach, {this.home = 'home'});
+  const Connection(this.depot, this.reach, {this.home = 'home', this.close});
 
   final Depot depot;
 
@@ -107,9 +108,25 @@ class Connection {
   /// does not include it is refused at its first request.
   final Future<LinkClient> Function(String app) reach;
 
+  /// Lets go of this device's node; null where there is none.
+  final Future<void> Function()? close;
+
   /// Binds this device's node to the relays of `home`, an address [pair]
   /// returned, and opens the depot on it.
   static Future<Connection> open(Uint8List key, PeerAddr home) async {
+    final connection = await toEach(key, home);
+    try {
+      await connection.depot.service.reached();
+      return connection;
+    } catch (_) {
+      await connection.close!();
+      rethrow;
+    }
+  }
+
+  /// As [open], and reaches each service of the home, the depot too, as it is
+  /// first asked something: a home may have some of them and not others.
+  static Future<Connection> toEach(Uint8List key, PeerAddr home) async {
     if (home.relays.isEmpty) {
       throw StateError(
         'the home names no relay, and a page has no other way in',
@@ -117,11 +134,11 @@ class Connection {
     }
     final node = await LinkNode.startWithKey(key: key, relays: home.relays);
     Future<LinkClient> reach(String app) => node.connect(peer: home, app: app);
-    try {
-      return Connection(Depot(await reach(app)), reach, home: home.id);
-    } catch (_) {
-      await node.shutdown();
-      rethrow;
-    }
+    return Connection(
+      Depot.on(HomeApp.reaching(() => reach(app))),
+      reach,
+      home: home.id,
+      close: node.shutdown,
+    );
   }
 }
