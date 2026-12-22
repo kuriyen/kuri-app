@@ -176,7 +176,8 @@ the home network that publishes two mods, a second version and a list
 policy and drives headless Chrome over the DevTools protocol through the
 page's hooks (`window.kuriPub`, the steps a person takes): a damaged ticket is
 reported, pair by a browser ticket, open a book and turn its page (the page
-comes, and the Kavita is told), browse by kind, deliver a version in a
+comes, and the Kavita is told), browse by kind, ask for a version that is not
+there (the hook fails with what the depot said), deliver a version in a
 tree and a list flat, deliver again (nothing written), reload (reconnects
 without a ticket). It then reads the share and checks every file. Any page
 error, a policy violation included, fails the run. An app named in Chinese

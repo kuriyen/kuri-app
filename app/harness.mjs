@@ -325,6 +325,11 @@ async function main() {
   check(result.camera_versions.join() === "1.0,1.1", "Camera's versions");
   const detail = await evaluate("window.kuriPub.showDetail('mod.bg3', 'Camera', '1.0')");
   check(detail.files.map((f) => f.path).join() === "Camera.pak,info.json", "Camera 1.0's files");
+  // What a step cannot do it says in words, which is all this run has to tell
+  // of a page that fails.
+  result.refused = await evaluate("window.kuriPub.showDetail('mod.bg3', 'Camera', '9')")
+    .then(() => "nothing", (e) => e.message.split("\n")[0]);
+  check(/not_found: /.test(result.refused), `asked for a version that is not there, the page said: ${result.refused}`);
 
   // Select Camera 1.0 and deliver it in a tree.
   t = performance.now();

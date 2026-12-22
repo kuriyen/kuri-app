@@ -35,10 +35,30 @@ JSAny? _js(Object? v) => v.jsify();
 
 Map<String, Object?> _digest(Digest d) => d.toWire();
 
+/// What went wrong, as JavaScript's own `Error`: its message is what Dart
+/// says of it.
+JSObject _error(Object e) => globalContext
+    .getProperty<JSFunction>('Error'.toJS)
+    .callAsConstructor<JSObject>('$e'.toJS);
+
+/// `future` as a promise that fails in words. The one `toJS` makes keeps the
+/// Dart error in a box, which JavaScript can only show as `[object Object]`.
+JSPromise<JSAny?> _promise(Future<Object?> future) => JSPromise<JSAny?>(
+  ((JSFunction resolve, JSFunction reject) {
+    future
+        .then(_js)
+        .then(
+          (value) => resolve.callAsFunction(null, value),
+          onError: (Object e) => reject.callAsFunction(null, _error(e)),
+        );
+  }).toJS,
+);
+
 /// For tests driving the page: `window.kuriPub`, the same steps a person
-/// takes, each resolving to plain data.
+/// takes, each resolving to plain data, or failing with an `Error` that says
+/// why.
 void exposeHooks(Front front, Future<void> ready, String? ticket) {
-  JSPromise<JSAny?> run(Future<Object?> Function() f) => f().then(_js).toJS;
+  JSPromise<JSAny?> run(Future<Object?> Function() f) => _promise(f());
 
   Pick pickOf(JSObject o) {
     final m = o.dartify() as Map;
@@ -51,7 +71,7 @@ void exposeHooks(Front front, Future<void> ready, String? ticket) {
   }
 
   final api = JSObject()
-    ..setProperty('ready'.toJS, ready.toJS)
+    ..setProperty('ready'.toJS, _promise(ready))
     ..setProperty('ticketRead'.toJS, (ticket != null && ticket.isNotEmpty).toJS)
     ..setProperty('ticketDamaged'.toJS, (ticket == '').toJS)
     ..setProperty('href'.toJS, (() => web.window.location.href.toJS).toJS)
