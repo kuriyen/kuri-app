@@ -32,6 +32,9 @@ const _near = 24.0;
 /// What the list of messages is made of.
 sealed class _Row {
   const _Row();
+
+  /// Null for one that has nothing to keep.
+  Key? get key => null;
 }
 
 final class _Day extends _Row {
@@ -49,11 +52,17 @@ final class _Said extends _Row {
 
   /// Whether it says who said it: the first of several in one breath.
   final bool named;
+
+  @override
+  Key get key => ValueKey(message.id);
 }
 
 final class _OnItsWay extends _Row {
   const _OnItsWay(this.unsent);
   final Unsent unsent;
+
+  @override
+  Key get key => ValueKey(unsent.id);
 }
 
 class TalkView extends StatefulWidget {
@@ -271,6 +280,12 @@ class _TalkViewState extends State<TalkView> {
                 reverse: true,
                 padding: EdgeInsets.fromLTRB(side, 16, side, 12),
                 itemCount: rows.length + 1,
+                // What is said moves all that was said before it. Each stays
+                // the same row, with its menu open and its words chosen.
+                findChildIndexCallback: (key) {
+                  final at = rows.lastIndexWhere((r) => r.key == key);
+                  return at < 0 ? null : rows.length - 1 - at;
+                },
                 itemBuilder: (context, i) => i == rows.length
                     ? _top(context)
                     : _row(context, rows[rows.length - 1 - i]),
@@ -324,7 +339,7 @@ class _TalkViewState extends State<TalkView> {
       ),
       _New() => _Line(words.fresh, color: wab.sealColor),
       _Said(:final message, :final named) => MessageRow(
-        key: ValueKey(message.id),
+        key: row.key,
         chats: _chats,
         talk: _talk,
         message: message,
@@ -340,7 +355,7 @@ class _TalkViewState extends State<TalkView> {
         act: _try,
       ),
       _OnItsWay(:final unsent) => _UnsentRow(
-        key: ValueKey(unsent.id),
+        key: row.key,
         chats: _chats,
         talk: _talk,
         unsent: unsent,

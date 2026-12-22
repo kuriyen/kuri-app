@@ -590,6 +590,18 @@ void main() {
       expect(find.text('Took this message back.'), findsOneWidget);
     });
 
+    shows('keep their menu open while others write', (tester) async {
+      final page = await open(tester, before: household);
+      await page.tap('Bo');
+      await tester.longPress(message('hello').first);
+      await tester.pumpAndSettle();
+      page.home.say(direct, 'bo', 'and another');
+      await tester.pumpAndSettle();
+      expect(message('and another'), findsOneWidget);
+      await page.tap('Answer');
+      expect(find.text('Answering Bo'), findsOneWidget);
+    });
+
     shows('open links by the shell, and say where they lead', (tester) async {
       final page = await open(
         tester,
