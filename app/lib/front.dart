@@ -109,7 +109,7 @@ class Front extends PairedPage {
     await Future.wait([
       HomeWho.ask(
         backend,
-        paired: Dot(id: connection.home, name: ''),
+        paired: Dot(id: connection.home, name: '', standsIn: true),
         gone: 'Someone who left',
       ).then((w) => who = w),
       tryDepot(),

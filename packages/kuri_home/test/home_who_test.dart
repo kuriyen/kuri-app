@@ -6,7 +6,7 @@ import 'package:kuri_home/home_who.dart';
 import 'package:kuri_shell/kuri_shell.dart';
 import 'package:kuri_shell/testing.dart';
 
-const _paired = Dot(id: 'paired', name: '');
+const _paired = Dot(id: 'paired', name: '', standsIn: true);
 
 Map<String, Object?> _people(String me, {List<String> with_ = const []}) => {
   'me': {'dot': me, 'display': 'Ann'},

@@ -29,6 +29,8 @@ must not is no `KuriApp` but an `Elsewhere`: the shell only opens it.
 What an app has to keep to:
 
 - **It starts afresh for each account** and is stopped when that account goes.
+  A dot that only stood in (`Dot.standsIn`) is not another account than the
+  one named after it.
 - **A place only points.** Never say, fill in or answer anything because of
   one: it may come from a program that others have changed. The shell gives a
   place to a program elsewhere behind `#/`, and that program reads nothing

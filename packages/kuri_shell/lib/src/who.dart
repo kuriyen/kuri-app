@@ -7,6 +7,7 @@ final class Dot {
     required this.name,
     this.kind = DotKind.person,
     this.agentOf,
+    this.standsIn = false,
   });
 
   /// The id the backend's contracts use for it, handed to [Backend] as it
@@ -18,6 +19,10 @@ final class Dot {
   /// For an agent, the id of the dot it acts for.
   final String? agentOf;
 
+  /// Not somebody the home named, but in the place of whoever is here until
+  /// it does. Whoever [Who.changes] gives next is the same account.
+  final bool standsIn;
+
   /// Equal in every field: whether it is the same dot is [id]'s to say.
   @override
   bool operator ==(Object other) =>
@@ -25,10 +30,11 @@ final class Dot {
       other.id == id &&
       other.name == name &&
       other.kind == kind &&
-      other.agentOf == agentOf;
+      other.agentOf == agentOf &&
+      other.standsIn == standsIn;
 
   @override
-  int get hashCode => Object.hash(id, name, kind, agentOf);
+  int get hashCode => Object.hash(id, name, kind, agentOf, standsIn);
 }
 
 enum DotKind { person, agent }
@@ -47,7 +53,9 @@ abstract interface class Who {
   /// A package that sees a different id, or null, drops everything it
   /// holds for the one before, and every answer still on its way to them.
   /// Only the id counts: a dot renamed is the same dot,
-  /// and nothing is dropped. Each package tests this.
+  /// and nothing is dropped. Nor is anything after one that stood in
+  /// ([Dot.standsIn]): that was the same person, not named yet. Each package
+  /// tests this.
   Stream<Dot?> get changes;
 
   /// Whether [me] may do [action] (`chat.send`), on [on] if given.

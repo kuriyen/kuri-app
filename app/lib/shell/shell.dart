@@ -76,7 +76,10 @@ class _HomeShellState extends State<HomeShell> {
         (String, String),
         ScaffoldFeatureController<SnackBar, SnackBarClosedReason>
       >{};
-  String? _me;
+  Dot? _me;
+
+  /// Counts the accounts there were: the apps of another are other apps.
+  int _account = 0;
   late final StreamSubscription<Dot?> _changes;
   late final StreamSubscription<List<PickedFile>> _dropped;
 
@@ -121,15 +124,28 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _here(Dot? dot) {
-    if (dot?.id == _me) return;
-    final another = _me != null;
+    final before = _me;
+    _me = dot;
+    if (dot?.id == before?.id) return;
+    if (dot != null && before != null && before.standsIn) {
+      // The same person, whom the home has named now: what they have open
+      // stays as it is, and what is kept from here on is under their name.
+      for (final host in _hosts.values) {
+        host.account = dot.id;
+      }
+      if (mounted) setState(() {});
+      return;
+    }
+    final another = before != null;
+    // Not asked to settle: the home takes what this device says as the next
+    // one's already, and would write the place of the one before as theirs.
     _end();
-    _me = dot?.id;
+    _account++;
     // What the one before looked at is not the next one's to see.
     if (another) widget.trail.go((app: _at.app, place: ''), replace: true);
-    if (_me case final me?) {
+    if (dot != null) {
       for (final app in widget.apps.whereType<KuriApp>()) {
-        final host = _hosts[app.id] = _AppHost(this, app, me);
+        final host = _hosts[app.id] = _AppHost(this, app, dot.id);
         _running[app.id] = app.start(
           Shell(
             who: widget.who,
@@ -281,7 +297,7 @@ class _HomeShellState extends State<HomeShell> {
           ])
             Offstage(
               // Another account's apps are other apps.
-              key: ValueKey((_me, id)),
+              key: ValueKey((_account, id)),
               offstage: id != at,
               child: TickerMode(
                 enabled: id == at,
@@ -428,11 +444,13 @@ final class _Declared implements Backend {
 }
 
 final class _AppHost implements Host {
-  _AppHost(this._shell, this.app, this._account);
+  _AppHost(this._shell, this.app, this.account);
 
   final _HomeShellState _shell;
   final KuriApp app;
-  final String _account;
+
+  /// Whose app it is, for what it keeps.
+  String account;
 
   /// The shell stopped the app: what it still asks for comes to nothing.
   bool _ended = false;
@@ -484,7 +502,7 @@ final class _AppHost implements Host {
   }
 
   String _key(String key) =>
-      ['kuri', _account, app.id, key].map(Uri.encodeComponent).join('/');
+      ['kuri', account, app.id, key].map(Uri.encodeComponent).join('/');
   @override
   Future<String?> kept(String key) async => _shell._device.read(_key(key));
   @override

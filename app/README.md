@@ -63,8 +63,9 @@ names the shell it runs in.
 
 - **Who is here** is what the home's chat says of whoever this browser was
   paired for (`packages/kuri_home/lib/home_who.dart`), or no more than that
-  they were paired, where the home has no chat. The apps are started for them,
-  and stopped and started anew when it is somebody else.
+  they were paired, where the home has no chat or it is slow to answer. The
+  apps are started for them, and stopped and started anew when it is somebody
+  else; whom the home names after it was slow is nobody else.
 - **The address** says which app is shown and where in it:
   `#/library/series/7`. It stays in the browser: what follows a `#` is never
   sent to the page's server. A visit without one begins with the app this

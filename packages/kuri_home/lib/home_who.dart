@@ -12,8 +12,8 @@ class HomeWho implements Who {
   ///
   /// A home whose chat does not answer them, one that has none or a pairing
   /// that does not include it, still has its other services: then who is here
-  /// is [paired], whoever this device was paired for, and nobody else is
-  /// known until the chat answers. So it is too where nothing answers at all:
+  /// is [paired], which stands in for whoever this device was paired for, and
+  /// nobody else is known until the chat answers. So it is too where nothing answers at all:
   /// over Kuri Link a home that never had a chat looks like one out of reach,
   /// and only another of its services tells the two apart.
   ///
@@ -26,6 +26,7 @@ class HomeWho implements Who {
     Duration again = const Duration(seconds: 30),
     Duration patience = const Duration(seconds: 5),
   }) async {
+    assert(paired.standsIn, 'the home has not named them');
     final who = HomeWho._(backend, paired, gone, again);
     await who
         ._ask()

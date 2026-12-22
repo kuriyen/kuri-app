@@ -377,6 +377,33 @@ void main() {
     expect(w.started, hasLength(2));
   });
 
+  testWidgets('one named after another stood in for them is the same one', (
+    tester,
+  ) async {
+    final w = _World(
+      at: 'chat/c/7',
+      me: const Dot(id: 'home', name: '', standsIn: true),
+    );
+    await w.show(tester);
+    final chat = w.of('chat');
+    await chat.shell.host.keep('draft/1', 'whose?');
+    w.who.sign(_ann);
+    await tester.pumpAndSettle();
+    expect(w.started, hasLength(2));
+    expect(chat.stopped, isFalse);
+    expect(find.text('chat at "c/7"'), findsOneWidget);
+    // What is kept is theirs from now on, and nobody else's.
+    expect(await chat.shell.host.kept('draft/1'), isNull);
+    await chat.shell.host.keep('draft/1', 'half');
+    w.who.sign(_bo);
+    await tester.pumpAndSettle();
+    expect(chat.stopped, isTrue);
+    expect(await w.of('chat').shell.host.kept('draft/1'), isNull);
+    w.who.sign(_ann);
+    await tester.pumpAndSettle();
+    expect(await w.of('chat').shell.host.kept('draft/1'), 'half');
+  });
+
   testWidgets('files go to the app in front', (tester) async {
     final w = _World(at: 'chat');
     await w.show(tester);

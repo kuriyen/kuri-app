@@ -5,9 +5,13 @@ import 'package:kuri_shell/kuri_shell.dart';
 
 /// Who the dots are that the page names, asked of the shell as they turn up.
 class Names extends ChangeNotifier {
-  Names(this._who);
+  /// Who is here may be named later than what they are in is read.
+  Names(this._who) {
+    _changes = _who.changes.listen((_) => notifyListeners());
+  }
 
   final Who _who;
+  late final StreamSubscription<Dot?> _changes;
   final _known = <String, Dot>{};
   final _wanted = <String>{};
   final _asked = <String>{};
@@ -69,6 +73,7 @@ class Names extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_changes.cancel());
     super.dispose();
   }
 }
