@@ -123,20 +123,37 @@ class Trouble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = DriveStrings.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(words.why(why), textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            TextButton(onPressed: again, child: Text(words.tryAgain)),
-          ],
-        ),
-      ),
-    );
+    return NotRead(words.why(why), tryAgain: words.tryAgain, again: again);
   }
+}
+
+/// [text] where something would be shown, and a way to try again.
+class NotRead extends StatelessWidget {
+  const NotRead(
+    this.text, {
+    super.key,
+    required this.tryAgain,
+    required this.again,
+  });
+
+  final String text;
+  final String tryAgain;
+  final VoidCallback again;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          TextButton(onPressed: again, child: Text(tryAgain)),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Small letters under or beside something.

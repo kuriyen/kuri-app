@@ -19,6 +19,17 @@ It is an app of whatever shell lists it (`driveApp`), and calls one contract,
   `trash_view.dart`, `transfers_view.dart`: the screens.
 - `lib/src/strings.dart`: every word on them, in English and Chinese.
 
+`lib/owners.dart` is apart from that: `RulesView`, where an owner says which
+folders are shared and with whom. The drive answers it on an owner's own app
+and on the setup page, which show it, and refuses it to the everyday page,
+which does not.
+
+- `lib/src/rules.dart`: the owners' calls, and the places as they were last
+  seen.
+- `lib/src/rules_view.dart`, `folder_pick.dart`, `rule_form.dart`: the list,
+  the way through the home's folders, and one place's own page.
+- `lib/src/rules_strings.dart`: their words.
+
 Some rules of the screens:
 
 - **Nothing is changed unseen.** Every change says the tag of what the person
@@ -36,9 +47,24 @@ Some rules of the screens:
   can be fetched, and is not changed here.
 - The kind of a place gives it its sign and nothing else.
 
+And of the owners':
+
+- **What is not said is narrow.** A folder is shared with the owners alone
+  until more is chosen.
+- **Only what was changed is sent**, with the tag it was seen with. A group
+  that a newer drive has is shown as one, and never sent back.
+- **A change that got no answer is looked for** in the list before anything is
+  said of it. Only where that cannot be read either does the page say that
+  nobody knows.
+- **What cannot be changed later is said before**: which folder it is, and
+  whether each person has their own in it.
+- Persons are typed by name, for the drive has no list of the household; the
+  page says what a wrong name does.
+
 Not here yet: choosing several files at once, sending a folder, going on with a
 file that was cut on its way up, which the contract has no way for, and
-the owner's page for adding places.
+choosing a person from the household rather than typing their name.
 
-`test/fake_drive.dart` is a home's drive made up for the tests, with the
-service's rules that the page leans on.
+`test/fake_drive.dart` and `test/fake_rules.dart` are a home's drive made up
+for the tests, with the service's rules that the pages lean on. `test/golden/`
+holds what the service writes and reads, as its own code encoded it.
