@@ -186,7 +186,12 @@ class _HomeShellState extends State<HomeShell> {
   bool _open(String id, [String? place]) {
     if (widget.addresses[id] case final page?
         when widget.apps.any((a) => a.id == id && a is Elsewhere)) {
-      _device.openLink(page.replace(fragment: place == '' ? null : place));
+      // Behind a `/`, as the shell's own places are: what follows the `#`
+      // without one is a pairing ticket to a page of the home, and an app
+      // here must not be able to hand it one.
+      _device.openLink(
+        page.replace(fragment: (place ?? '').isEmpty ? null : '/$place'),
+      );
       return true;
     }
     final host = _hosts[id];

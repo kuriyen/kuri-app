@@ -136,8 +136,12 @@ void main() {
     expect(await host.open('nothing'), isFalse);
     expect(w.device.opened.map((u) => '$u'), [
       'https://studio.example/',
-      'https://studio.example/#c/7',
+      'https://studio.example/#/c/7',
     ]);
+    // What follows the `#` without a `/` is a pairing ticket to a page of the
+    // home.
+    await host.open('studio', 'KURI-LINK:ABC');
+    expect(w.device.opened.last.fragment, '/KURI-LINK:ABC');
     expect(
       [host.has('chat'), host.has('studio'), host.has('gone')],
       [true, true, false],
