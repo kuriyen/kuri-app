@@ -85,6 +85,8 @@ page's address does not say which home is behind it, so an owner could be led
 to decide things in a home that is not theirs. Opened with a link for another
 home, the page redeems nothing and shows the first digits of both homes' ids.
 To move it on purpose, unpair it there and then open the link again.
+The first link a page is given it can only believe, so which home it is paired
+with stands above everything it shows.
 
 ## Tests
 

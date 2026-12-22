@@ -148,6 +148,8 @@ void main() {
     await tester.pump();
     expect(find.text('This link is for another home'), findsWidgets);
     expect(find.textContaining('the home bbbbbbbbbb,'), findsOneWidget);
+    final whose = find.text('Paired with the home aaaaaaaaaa');
+    expect(whose, findsOneWidget);
     expect(find.textContaining('Change to'), findsNothing);
 
     // Unpairing asks once more, and may be thought better of.
@@ -164,6 +166,7 @@ void main() {
     await settle();
     expect(setup.phase, Phase.ready);
     expect(went, ['aaaaaaaaaa1']);
+    expect(whose, findsOneWidget, reason: 'above what is decided');
 
     await tester.runAsync(() => setup.open('KURI-LINK:ANY'));
     await tester.pump();
@@ -176,6 +179,7 @@ void main() {
     await settle();
     expect(find.text('Pair this browser'), findsOneWidget);
     expect((await Keep.open()).home, isNull);
+    expect(find.textContaining('Paired with'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

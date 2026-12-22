@@ -141,28 +141,36 @@ class _SetupPageState extends State<SetupPage>
             const SizedBox(width: 8),
           ],
         ),
-        body: switch (setup.phase) {
-          Phase.ready => _home(),
-          Phase.unpaired || Phase.damagedTicket || Phase.staleTicket => Told(
-            title: 'Pair this browser',
-            text:
-                'This page is opened with a link the home makes for an owner. '
-                'A link pairs one browser, once, within 10 minutes.',
-            trouble:
-                setup.notice ??
-                (setup.phase == Phase.damagedTicket ? setup.status : null),
-          ),
-          Phase.otherHome => _otherHome(setup.other!),
-          Phase.failed => Told(
-            title: 'This page is not connected',
-            trouble: inWords(setup.failure!),
-            action: ('Try again', () => setup.open(null).catchError((_) {})),
-          ),
-          _ => Told(title: setup.status, text: setup.notice),
-        },
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (setup.pairedWith case final home?) PairedWith(home),
+            Expanded(child: _body()),
+          ],
+        ),
       ),
     ),
   );
+
+  Widget _body() => switch (setup.phase) {
+    Phase.ready => _home(),
+    Phase.unpaired || Phase.damagedTicket || Phase.staleTicket => Told(
+      title: 'Pair this browser',
+      text:
+          'This page is opened with a link the home makes for an owner. '
+          'A link pairs one browser, once, within 10 minutes.',
+      trouble:
+          setup.notice ??
+          (setup.phase == Phase.damagedTicket ? setup.status : null),
+    ),
+    Phase.otherHome => _otherHome(setup.other!),
+    Phase.failed => Told(
+      title: 'This page is not connected',
+      trouble: inWords(setup.failure!),
+      action: ('Try again', () => setup.open(null).catchError((_) {})),
+    ),
+    _ => Told(title: setup.status, text: setup.notice),
+  };
 
   Widget _otherHome(OtherHome other) => Builder(
     builder: (context) => Told(
@@ -379,6 +387,24 @@ class AppPicker extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Which home this page decides for. A page that is paired with none takes the
+/// first link it is given, whoever made it, so whose home that was stands
+/// above whatever is decided.
+class PairedWith extends StatelessWidget {
+  const PairedWith(this.home, {super.key});
+
+  final String home;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+    child: Text(
+      'Paired with the home $home',
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+  );
 }
 
 /// The whole page, when there is one thing to say.

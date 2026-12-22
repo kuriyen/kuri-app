@@ -73,6 +73,13 @@ abstract class PairedPage extends ChangeNotifier {
   /// The other home, while [phase] is [Phase.otherHome].
   OtherHome? other;
 
+  /// The home this page is paired with, as a [shortId]; null while it is
+  /// paired with none.
+  String? get pairedWith => switch (_keep?.home) {
+    final home? => shortId(home.id),
+    null => null,
+  };
+
   /// Whether the person can move the page to another home by a link. Where
   /// they cannot, they [unpair] it first and open the link again.
   bool get movesByLink => true;
