@@ -40,11 +40,15 @@ class ShelfView extends StatefulWidget {
     super.key,
     required this.shelf,
     required this.hooks,
+    this.opened,
     this.more,
   });
 
   final Shelf shelf;
   final ShelfHooks hooks;
+
+  /// The name to open first, by its kind, once the shelf is read.
+  final (String, String)? opened;
 
   /// What the page that shows the shelf has to add to an item, opened; null
   /// for nothing.
@@ -66,7 +70,18 @@ class _ShelfViewState extends State<ShelfView> {
   void initState() {
     super.initState();
     _search.addListener(() => setState(() {}));
-    if (shelf.items.isEmpty && !shelf.loading) shelf.load();
+    _begin();
+  }
+
+  Future<void> _begin() async {
+    if (shelf.items.isEmpty && !shelf.loading) await shelf.load();
+    final opened = widget.opened;
+    if (!mounted || opened == null) return;
+    final item = shelf.find(opened.$1, opened.$2);
+    if (item == null) return;
+    shelf.game = item.game;
+    shelf.say('');
+    _open(item);
   }
 
   @override
@@ -113,7 +128,9 @@ class _ShelfViewState extends State<ShelfView> {
           crossAxisCount: columns,
           mainAxisSpacing: _gap,
           crossAxisSpacing: _gap,
-          mainAxisExtent: tile / _pictureRatio + _captionHeight,
+          mainAxisExtent:
+              tile / _pictureRatio +
+              MediaQuery.textScalerOf(context).scale(_captionHeight),
         );
         return CustomScrollView(
           slivers: [
@@ -293,6 +310,12 @@ class Toolbar extends StatelessWidget {
               ),
               onPressed: () => _key(context),
             ),
+      if (keyed)
+        IconButton(
+          tooltip: 'Forget the Nexus key',
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () => shelf.setKey(null),
+        ),
     ];
     final games = GameSwitcher(shelf: shelf);
     return Column(
@@ -1378,22 +1401,28 @@ class _ItemDialogState extends State<ItemDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text('Updates', style: text.titleMedium),
-              const Spacer(),
-              if (shelf.nexus != null)
-                FilledButton.icon(
-                  icon: item.checking
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.update, size: 18),
-                  label: const Text('Check for update'),
-                  onPressed: item.checking ? null : () => shelf.checkFor(item),
-                ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Updates', style: text.titleMedium),
+                if (shelf.nexus != null)
+                  FilledButton.icon(
+                    icon: item.checking
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.update, size: 18),
+                    label: const Text('Check for update'),
+                    onPressed: item.checking
+                        ? null
+                        : () => shelf.checkFor(item),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           if (shelf.nexus == null)
@@ -1467,7 +1496,10 @@ class _ItemDialogState extends State<ItemDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Notice(
-            text: '${item.name} ${p.version} replaces ${p.previous}.',
+            text: item.version == p.version
+                ? '${item.name} ${p.version} replaces ${p.previous}.'
+                : '${item.name} ${p.version} is published. ${item.version} '
+                      'stays in use.',
             error: false,
           ),
           for (final l in p.lists)

@@ -1,9 +1,12 @@
 // What the setup page holds, apart from how it is drawn: the home's apps,
-// each with its versions, and the one shown.
+// each with its versions, the one shown, and the shelf of everything else.
 
 import 'dart:async';
 
 import 'package:kuri_home/paired_page.dart';
+import 'package:pub_shelf/browser.dart';
+import 'package:pub_shelf/nexus.dart';
+import 'package:pub_shelf/shelf.dart';
 
 import 'look.dart';
 import 'tinker.dart';
@@ -11,10 +14,14 @@ import 'versions.dart';
 import 'words.dart';
 
 class Setup extends PairedPage {
-  /// `asked` is the app the page was opened for, as `kind/name`.
-  Setup({this.asked});
+  /// `asked` is what the page was opened for, as `kind/name`.
+  Setup({this.asked, this.fetch = fetchText, this.openKeys = NexusKey.open});
 
   final String? asked;
+
+  /// How Nexus is asked, and where the person's key to it is kept.
+  final Fetch fetch;
+  final Future<NexusKey> Function() openKeys;
 
   /// The person's assistant, and the previewer that shows a candidate.
   late final tinker = HomeTinker(
@@ -22,6 +29,21 @@ class Setup extends PairedPage {
     onEnded: () => unawaited(refresh()),
   );
   late final previewer = Previewer.reaching(() => connection.reach(previewApp));
+
+  /// The depot's mods, patches and lists: whatever is no app.
+  late final shelf = Shelf(
+    connection.depot,
+    fetch: fetch,
+    openKeys: openKeys,
+    shows: (kind) => !_isApp(kind),
+  );
+
+  /// What the page was opened for, where that is on the shelf: its kind and
+  /// its name.
+  (String, String)? get askedOnShelf => switch (asked?.split('/')) {
+    [final kind, final name] when !_isApp(kind) => (kind, name),
+    _ => null,
+  };
 
   /// The home's apps: names of kind `app`, or of `app.` and a second part.
   List<Versions> apps = const [];

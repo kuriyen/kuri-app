@@ -213,6 +213,22 @@ void main() {
       await expectLater(nexus.files('bg3', 1), shaped);
     });
 
+    test('a picture is shown from Nexus\'s image host only', () {
+      Uri? picture(Object? url) => NexusMod.parse({'picture_url': url}).picture;
+      expect(picture('https://$nexusPictures/a.png')!.host, nexusPictures);
+      for (final other in [
+        'http://$nexusPictures/a.png',
+        'https://$nexusPictures.bad.example/a.png',
+        'https://bad.example/$nexusPictures',
+        'data:image/png;base64,AA==',
+        '//$nexusPictures/a.png',
+        7,
+        null,
+      ]) {
+        expect(picture(other), isNull, reason: '$other');
+      }
+    });
+
     test('a ref is read from meta, and refused in a shape no address holds', () {
       final r = NexusRef.of(nexusMeta(100, file: 500))!;
       expect((r.game, r.mod, r.file), ('baldursgate3', 100, 500));
@@ -318,6 +334,41 @@ void main() {
       expect(shelf.managerKindFor(list), 'bg3mm');
       expect(gameTitle('bg3'), 'Baldur\'s Gate 3');
     });
+
+    test('kinds the page shows elsewhere are not on the shelf', () async {
+      SharedPreferences.setMockInitialValues({});
+      final depot = home();
+      final shelf = Shelf(
+        Depot(depot),
+        fetch: FakeNexus().call,
+        openKeys: NexusKey.open,
+        shows: (kind) => kind != 'app',
+      );
+      await shelf.load();
+      expect(shelf.games, {'bg3': 4});
+      expect(shelf.find('app', 'kuri-pub'), isNull);
+    });
+
+    test(
+      'an item read again is at the version its channel names now',
+      () async {
+        final (shelf, depot, _) = await opened(
+          kept: {'kuri-pub.nexus-key': 'good-key'},
+        );
+        final camera = shelf.find('mod.bg3', 'Camera')!;
+        await shelf.checkFor(camera);
+        await shelf.again(camera);
+        expect(camera.check, isNotNull, reason: 'no channel, so nothing moved');
+        depot.add({
+          'kind': 'mod.bg3',
+          'name': 'Camera',
+          'version': '1.1',
+        }, channel: 'stable');
+        await shelf.again(camera);
+        expect((camera.version, camera.channels['stable']), ('1.1', '1.1'));
+        expect(camera.check, isNull, reason: 'it was of the other version');
+      },
+    );
 
     test('without a key, Nexus is never asked', () async {
       final (shelf, _, nexus) = await opened();

@@ -1,7 +1,8 @@
 # The setup page
 
 Where an owner of the home asks for changes to an app, looks at what was
-made, and decides which version every device of the home uses.
+made, decides which version every device of the home uses, and tends the
+home's mods and lists.
 
 It is a page of its own, on an address of its own, because it speaks for an
 owner. An app's page is what a change changes: code a model wrote and an owner
@@ -19,10 +20,17 @@ it, and an app's page only leads here.
   previewer: a link that works once.
 - **The conversation** with the home's assistant is `packages/tinker_view`;
   here is only how it reaches the home (`lib/tinker.dart`).
+- **Mods**, beside the apps, is `packages/pub_shelf`
+  ([its README](../packages/pub_shelf/README.md)): the home's mods, patches and
+  lists, whether Nexus has something newer, publishing it, and delivering to
+  the home's share. Here each has its versions besides: which one is in use,
+  another chosen, and the choice taken back (`lib/item_versions.dart`). All of
+  it takes an owner's methods, so none of it is in an app's page.
 
-An app leads here with `?app=KIND/NAME`. That says which app to show first and
-nothing else: the page takes no words to say and no answer from a link. Open
-it in the system's browser, never in a web view of the app's own.
+An app leads here with `?app=KIND/NAME`, the name of an app or of a mod. That
+says what to show first and nothing else: the page takes no words to say and
+no answer from a link. Open it in the system's browser, never in a web view of
+the app's own.
 
 ## Build
 
@@ -35,9 +43,14 @@ for either page. Serve it with these headers, where `RELAY` is the home's
 relay and `STYLE` the two hashes `web/index.html` names:
 
 ```text
-Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' STYLE; img-src 'self'; connect-src 'self' https://RELAY wss://RELAY; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' STYLE; img-src 'self' https://staticdelivery.nexusmods.com; connect-src 'self' https://RELAY wss://RELAY https://api.nexusmods.com https://staticdelivery.nexusmods.com; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
 Cache-Control: no-cache
 ```
+
+The two hosts of Nexus Mods are there for the mods alone: the page asks Nexus
+itself whether a mod has something newer, with the owner's own key, and shows
+the mod's picture. They are named whole, and nothing from them is run; once a
+service at home asks Nexus instead, both go.
 
 `frame-ancestors` matters most: a page that could show this one inside itself
 could have its buttons pressed.

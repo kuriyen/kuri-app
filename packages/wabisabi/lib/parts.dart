@@ -24,7 +24,12 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final wab = WabColors.of(context);
     final text = Theme.of(context).textTheme;
-    return Row(
+    // The larger the text, the wider a line has to be to hold both.
+    final under =
+        action != null &&
+        MediaQuery.sizeOf(context).width <
+            MediaQuery.textScalerOf(context).scale(320);
+    final line = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(title, style: text.titleLarge),
@@ -32,7 +37,15 @@ class SectionHeader extends StatelessWidget {
         Text('$count', style: text.titleMedium?.copyWith(color: wab.hintColor)),
         const SizedBox(width: 16),
         Expanded(child: Divider(color: wab.lineColor)),
-        if (action != null) ...[const SizedBox(width: 8), action!],
+        if (action != null && !under) ...[const SizedBox(width: 8), action!],
+      ],
+    );
+    if (!under) return line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        Align(alignment: Alignment.centerRight, child: action),
       ],
     );
   }

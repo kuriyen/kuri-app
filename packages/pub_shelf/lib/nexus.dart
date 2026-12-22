@@ -14,6 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Where the API is; the key goes to this host only.
 const nexusApi = 'api.nexusmods.com';
 
+/// Where the pictures of mods are; none is shown from elsewhere.
+const nexusPictures = 'staticdelivery.nexusmods.com';
+
 /// A GET's answer: its status and its body as text.
 class Fetched {
   const Fetched(this.status, this.body);
@@ -90,8 +93,8 @@ class NexusMod {
   final String version;
   final String author;
 
-  /// Its main picture, on Nexus's image host; null where it has none or
-  /// names one that is not https.
+  /// Its main picture, on [nexusPictures]; null where it has none or names
+  /// one elsewhere.
   final Uri? picture;
 
   static NexusMod parse(Map<String, dynamic> j) {
@@ -102,7 +105,12 @@ class NexusMod {
       summary: (j['summary'] ?? '') as String,
       version: (j['version'] ?? '') as String,
       author: (j['author'] ?? '') as String,
-      picture: picture != null && picture.scheme == 'https' ? picture : null,
+      picture:
+          picture != null &&
+              picture.isScheme('https') &&
+              picture.host == nexusPictures
+          ? picture
+          : null,
     );
   }
 }

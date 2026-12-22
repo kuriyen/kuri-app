@@ -39,7 +39,7 @@ server of ours stands between. Local storage is readable by any script the
 origin runs, so the key is as safe as the page's scripts are: the page's
 policy has to let only its own files run, and nothing it loads from elsewhere.
 Encrypting it would not help, since the same scripts could decrypt it. To take
-it away, use **Forget the key** (Nexus key), or revoke it on Nexus.
+it away, press **Forget the Nexus key** beside it, or revoke it on Nexus.
 
 A free account's key is enough: with it, the shelf shows each mod's picture
 and summary and checks for updates. Without a key, Nexus is never asked, and
@@ -76,5 +76,7 @@ img-src https://staticdelivery.nexusmods.com
 
 The first is the API; the second is the image host the covers come from. A
 cover is fetched; where the image host sends no CORS headers, the browser's
-own image element draws it, which is what `img-src` is for. Without them the
-shelf still works, with initials for covers and no checks.
+own image element draws it, which is what `img-src` is for. A picture named
+anywhere else is not shown, and what Nexus says of a mod is shown as text,
+never as a link or markup. Without the two hosts the shelf still works, with
+initials for covers and no checks.

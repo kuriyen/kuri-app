@@ -13,78 +13,8 @@ import 'package:kuri_pub_setup/setup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tinker_view/tinker_view.dart';
 
-import 'fake_tab.dart';
 import 'home.dart';
-
-const _gone = LinkError(fault: FaultCode.unavailable, message: 'no back end');
-
-/// The page on `home`, at the size of a computer's window or a phone's.
-class Page {
-  Page(this.tester, this.home, {String? asked, FakeClient? previewer})
-    : setup = Setup(asked: asked),
-      previewer = previewer ?? FakeClient({'look': golden('look')});
-
-  final WidgetTester tester;
-  final Home home;
-  final Setup setup;
-  final FakeClient previewer;
-
-  /// The tabs the page opened, unless the browser opens none.
-  final tabs = <FakeTab>[];
-  bool browserOpensTabs = true;
-  final followed = <Uri>[];
-
-  Future<void> show({Size size = const Size(1280, 800)}) async {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      SetupPage(
-        setup: setup,
-        newTab: () {
-          if (!browserOpensTabs) return null;
-          final tab = FakeTab();
-          tabs.add(tab);
-          return tab;
-        },
-        goTo: followed.add,
-      ),
-    );
-    await tester.runAsync(
-      () => setup.enter(
-        Connection(
-          Depot(home.depot),
-          (app) async => app == 'pub-preview' ? previewer : throw _gone,
-        ),
-      ),
-    );
-    await settle();
-  }
-
-  /// Lets what was asked be answered, and the page draw it. The
-  /// conversation tries again for ever, so there is no settling for good.
-  Future<void> settle() async {
-    for (var k = 0; k < 6; k++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 2)),
-      );
-      await tester.pump(const Duration(milliseconds: 120));
-    }
-  }
-
-  Future<void> press(Finder what) async {
-    await tester.ensureVisible(what);
-    await tester.pump();
-    await tester.tap(what);
-    await settle();
-  }
-
-  /// Ends the page, and with it the conversation's next try.
-  Future<void> close() async {
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 20));
-  }
-}
+import 'page.dart';
 
 void main() {
   Finder button(String text) => find.ancestor(
@@ -93,7 +23,7 @@ void main() {
   );
 
   testWidgets('a change is looked at, kept, and taken back', (tester) async {
-    final page = Page(tester, home());
+    final page = TestPage(tester, home());
     await page.show();
     expect(find.text('Make the buttons bigger'), findsOneWidget);
     expect(find.text('asked by ana'), findsOneWidget);
@@ -123,7 +53,7 @@ void main() {
   testWidgets('keeping one unseen says so, and may be thought better of', (
     tester,
   ) async {
-    final page = Page(tester, home());
+    final page = TestPage(tester, home());
     await page.show();
     await page.press(button('Keep it'));
     expect(find.textContaining('have not looked'), findsOneWidget);
@@ -136,7 +66,7 @@ void main() {
   testWidgets('a change to an older version says what else it changes', (
     tester,
   ) async {
-    final page = Page(
+    final page = TestPage(
       tester,
       Home()
         ..version('1.0')
@@ -155,7 +85,7 @@ void main() {
   testWidgets('a browser that opens no tab leaves a link to press', (
     tester,
   ) async {
-    final page = Page(tester, home())..browserOpensTabs = false;
+    final page = TestPage(tester, home())..browserOpensTabs = false;
     await page.show();
     await page.press(button('Look at it'));
     await page.press(find.text('Open it'));
@@ -166,7 +96,7 @@ void main() {
   testWidgets('a candidate that is gone is told, and its tab closed', (
     tester,
   ) async {
-    final page = Page(
+    final page = TestPage(
       tester,
       home(),
       previewer: FakeClient({
@@ -191,7 +121,7 @@ void main() {
     tester,
   ) async {
     final h = home()..version('5.0', name: 'zither', inUse: true);
-    final page = Page(tester, h, asked: 'app/zither');
+    final page = TestPage(tester, h, asked: 'app/zither');
     await page.show(size: const Size(400, 800));
     expect(page.setup.shown!.name, 'zither');
     expect(find.text('zither').hitTestable(), findsOneWidget);
@@ -206,7 +136,7 @@ void main() {
   testWidgets('a name from the link that is no app here is passed over', (
     tester,
   ) async {
-    final page = Page(tester, home(), asked: 'app/<b>nothing</b>');
+    final page = TestPage(tester, home(), asked: 'app/<b>nothing</b>');
     await page.show();
     expect(page.setup.shown!.name, 'kuri-pub');
     expect(find.textContaining('nothing</b>'), findsNothing);
@@ -220,7 +150,7 @@ void main() {
       ..version('1.0', kind: 'mod.bg3', name: 'Camera')
       ..version('5.0', name: 'zither', inUse: true)
       ..change('5.0+p1', name: 'zither', base: '5.0', asked: ['Louder']);
-    final page = Page(tester, h);
+    final page = TestPage(tester, h);
     await page.show();
     expect(page.setup.apps.map((a) => a.name), ['kuri-pub', 'zither']);
     await page.press(find.text('kuri-pub'));
@@ -233,7 +163,7 @@ void main() {
   testWidgets('what the person typed is there after the window changed', (
     tester,
   ) async {
-    final page = Page(tester, home());
+    final page = TestPage(tester, home());
     await page.show();
     await tester.enterText(find.byType(TextField), 'Make it ');
     tester.view.physicalSize = const Size(400, 800);
@@ -248,7 +178,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final h = home()..change('1.0+p1', base: '1.0', asked: ['Blue ' * 60]);
-    final page = Page(tester, h);
+    final page = TestPage(tester, h);
     await page.show(size: const Size(320, 640));
     await page.press(button('Keep it').first);
     await page.press(button('Cancel'));
@@ -260,7 +190,7 @@ void main() {
   ) async {
     final h = home();
     h.depot.denied = {'kinds'};
-    final page = Page(tester, h);
+    final page = TestPage(tester, h);
     await page.show();
     expect(find.textContaining('for the owners of the home'), findsOneWidget);
     expect(find.byType(TinkerView), findsNothing);
@@ -272,7 +202,7 @@ void main() {
   ) async {
     final h = home();
     h.depot.failOnce = {'kinds'};
-    final page = Page(tester, h);
+    final page = TestPage(tester, h);
     await page.show();
     expect(find.text('the disk is full'), findsOneWidget);
     await page.press(button('Try again'));
@@ -306,7 +236,7 @@ void main() {
   test('reading everything again keeps the app that is shown', () async {
     final h = home()..version('5.0', name: 'zither', inUse: true);
     final setup = Setup();
-    await setup.enter(Connection(Depot(h.depot), (_) async => throw _gone));
+    await setup.enter(Connection(Depot(h.depot), (_) async => throw gone));
     setup.show(setup.apps.last);
     final shown = setup.shown;
     await Future.wait([setup.refresh(), setup.refresh()]);

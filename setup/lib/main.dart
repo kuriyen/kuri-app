@@ -1,7 +1,8 @@
 // The home's setup page. An owner asks here for changes to an app, looks at
-// what was made, and decides which version every device of the home uses. It
-// is a page of its own because it speaks for an owner: the page a change
-// changes must not (docs/setup.md, "The setup page").
+// what was made, and decides which version every device of the home uses; and
+// tends the home's mods and lists. It is a page of its own because it speaks
+// for an owner: the page a change changes must not (docs/setup.md, "The setup
+// page").
 
 import 'dart:async';
 
@@ -9,10 +10,14 @@ import 'package:flutter/material.dart';
 import 'package:kuri_home/page.dart';
 import 'package:kuri_home/paired_page.dart';
 import 'package:kuri_link/kuri_link.dart' show KuriLinkLib;
+import 'package:pub_shelf/browser.dart';
+import 'package:pub_shelf/shelf.dart' show PickedArchive;
+import 'package:pub_shelf/shelf_view.dart';
 import 'package:tinker_view/tinker_view.dart';
 import 'package:wabisabi/kai.dart';
 import 'package:wabisabi/theme/wab_colors.dart';
 
+import 'item_versions.dart';
 import 'platform/export.dart';
 import 'setup.dart';
 import 'versions_view.dart';
@@ -41,6 +46,7 @@ class SetupPage extends StatefulWidget {
     required this.setup,
     this.newTab = openEmptyTab,
     this.goTo = openLink,
+    this.pick = pickArchive,
   });
 
   final Setup setup;
@@ -48,16 +54,40 @@ class SetupPage extends StatefulWidget {
   /// The browser's, or a test's stand-ins.
   final EmptyTab? Function() newTab;
   final void Function(Uri url) goTo;
+  final Future<PickedArchive?> Function() pick;
 
   @override
   State<SetupPage> createState() => _SetupPageState();
 }
 
-class _SetupPageState extends State<SetupPage> {
+class _SetupPageState extends State<SetupPage>
+    with SingleTickerProviderStateMixin {
+  /// The apps, and the mods.
+  late final TabController _parts;
+
+  /// Whether the mods were looked at: not before, they are read.
+  bool _modsSeen = false;
+
   /// Null follows the system's theme until the switch is pressed.
   bool? _dark = readDarkMode();
 
   Setup get setup => widget.setup;
+
+  @override
+  void initState() {
+    super.initState();
+    _parts = TabController(
+      length: 2,
+      initialIndex: setup.askedOnShelf == null ? 0 : 1,
+      vsync: this,
+    )..addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _parts.dispose();
+    super.dispose();
+  }
 
   void _toggleDark(bool darkNow) {
     setState(() => _dark = !darkNow);
@@ -78,11 +108,21 @@ class _SetupPageState extends State<SetupPage> {
       listenable: setup,
       builder: (context, _) => Scaffold(
         appBar: AppBar(
-          title: setup.phase == Phase.ready && setup.apps.isNotEmpty
+          title: _onApps && setup.apps.isNotEmpty
               ? AppPicker(setup: setup)
               : const Text('Setup'),
+          bottom: _ready
+              ? TabBar(
+                  controller: _parts,
+                  tabs: const [
+                    Tab(text: 'Apps'),
+                    Tab(text: 'Mods'),
+                  ],
+                )
+              : null,
           actions: [
-            if (setup.phase == Phase.ready)
+            // The mods have their own.
+            if (setup.phase == Phase.ready && (setup.notAnOwner || _onApps))
               IconButton(
                 tooltip: 'Look again',
                 icon: const Icon(Icons.refresh),
@@ -123,6 +163,11 @@ class _SetupPageState extends State<SetupPage> {
     ),
   );
 
+  /// Whether there is something here for the person of this page.
+  bool get _ready => setup.phase == Phase.ready && !setup.notAnOwner;
+
+  bool get _onApps => _ready && _parts.index == 0;
+
   Widget _home() {
     if (setup.notAnOwner) {
       return const Told(
@@ -132,6 +177,23 @@ class _SetupPageState extends State<SetupPage> {
             'change that, or make a link for themselves.',
       );
     }
+    _modsSeen |= _parts.index == 1;
+    // The one not shown goes on as it was left.
+    return IndexedStack(
+      index: _parts.index,
+      sizing: StackFit.expand,
+      children: [_apps(), _modsSeen ? _mods() : const SizedBox()],
+    );
+  }
+
+  Widget _mods() => ShelfView(
+    shelf: setup.shelf,
+    hooks: ShelfHooks(openLink: widget.goTo, pickArchive: widget.pick),
+    opened: setup.askedOnShelf,
+    more: (item) => ItemVersions(shelf: setup.shelf, item: item),
+  );
+
+  Widget _apps() {
     final shown = setup.shown;
     if (shown == null) {
       return switch (setup.trouble) {

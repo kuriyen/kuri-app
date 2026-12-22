@@ -207,10 +207,19 @@ String nextVersion(String v) {
 }
 
 class Shelf extends ChangeNotifier {
-  Shelf(Depot depot, {required this.fetch, required this.openKeys})
-    : depot = OwnerDepot(depot.client);
+  Shelf(
+    Depot depot, {
+    required this.fetch,
+    required this.openKeys,
+    this.shows = _every,
+  }) : depot = OwnerDepot(depot.client);
 
   final OwnerDepot depot;
+
+  /// Which kinds the shelf shows; without it, every kind.
+  final bool Function(String kind) shows;
+  static bool _every(String _) => true;
+
   final Fetch fetch;
 
   /// Where the person's key is kept; opened once, when first needed.
@@ -238,6 +247,10 @@ class Shelf extends ChangeNotifier {
   /// not tell a page its pairing's methods, so an empty `has` asks: the
   /// gateway refuses a method the pairing lacks whatever its arguments.
   bool? mayPublish;
+
+  /// How often something was published here: whoever shows a name's
+  /// versions reads them again when it grows.
+  int published = 0;
 
   /// Nexus with the person's key; null without one.
   Nexus? nexus;
@@ -391,6 +404,7 @@ class Shelf extends ChangeNotifier {
     managed.clear();
     final jobs = <Future<Item?> Function()>[];
     for (final k in await depot.kinds()) {
+      if (!shows(k.kind)) continue;
       String? after;
       do {
         final page = await depot.list(k.kind, after: after);
@@ -426,6 +440,18 @@ class Shelf extends ChangeNotifier {
       n.channels,
       await depot.manifest(kind, n.name, version),
     );
+  }
+
+  /// Reads `item` again, after its stable channel moved.
+  Future<void> again(Item item) async {
+    final on = await depot.onChannel(item.kind, item.name, 'stable');
+    if (on == null) return;
+    item.channels['stable'] = on.version;
+    if (on.version != item.version) {
+      item.manifest = await depot.manifest(item.kind, item.name, on.version);
+      item.check = null;
+    }
+    notifyListeners();
   }
 
   Future<List<VersionEntry>> _allVersions(String kind, String name) async {
@@ -617,6 +643,7 @@ class Shelf extends ChangeNotifier {
           ],
         'origin': {'type': 'upload'},
       });
+      published++;
       final previous = item.version;
       // The shelf shows a name at its stable channel where it has one, and
       // a publish does not move it: the item stays as a reload shows it.
@@ -940,6 +967,7 @@ class Shelf extends ChangeNotifier {
           if (old.target != null) 'target': old.target,
           'origin': {'type': 'upload'},
         });
+        published++;
       }
     } on LinkError catch (e) {
       if (e.fault == FaultCode.denied || e.fault == FaultCode.methodNotFound) {
@@ -957,7 +985,7 @@ class Shelf extends ChangeNotifier {
       }
       rethrow;
     }
-    final published = version;
+    final made = version;
     final moved = <String>[];
     // The channels at the old version not yet moved, nor found elsewhere.
     final left = [
@@ -975,10 +1003,10 @@ class Shelf extends ChangeNotifier {
           list.kind,
           list.name,
           channel,
-          published,
+          made,
           expect: now.seq,
         );
-        list.channels[channel] = published;
+        list.channels[channel] = made;
         moved.add(channel);
         left.remove(channel);
       }
@@ -999,7 +1027,7 @@ class Shelf extends ChangeNotifier {
           } on Object catch (_) {}
         }
         throw PublishFromHome(
-          '${list.name} $published is published'
+          '${list.name} $made is published'
           '${moved.isEmpty ? '' : ', and ${moved.join(', ')} moved to it'}'
           ', but this page\'s pairing does not allow moving channels '
           '(pub/set_channel)',
@@ -1007,7 +1035,7 @@ class Shelf extends ChangeNotifier {
             for (final c in left)
               'kuri-pub-channel STATE ${shellQuote(list.kind)} '
                   '${shellQuote(list.name)} ${shellQuote(c)} '
-                  '${shellQuote(published)} --from ${shellQuote(old.version)}',
+                  '${shellQuote(made)} --from ${shellQuote(old.version)}',
           ].join('\n'),
           how: 'From a machine at home, move it with:',
         );
@@ -1015,12 +1043,12 @@ class Shelf extends ChangeNotifier {
       rethrow;
     }
     // As a reload shows it: at its stable channel, or else the newest.
-    final shown = list.channels['stable'] ?? published;
+    final shown = list.channels['stable'] ?? made;
     if (shown != old.version) {
       list.manifest = await depot.manifest(list.kind, list.name, shown);
     }
     final line =
-        '${list.name} $published is published'
+        '${list.name} $made is published'
         '${moved.isEmpty ? '' : ', and ${moved.join(', ')} moved to it'}';
     say(line);
     return line;

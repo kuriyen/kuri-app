@@ -8,8 +8,8 @@ It began as the front end of [kuri-pub](https://github.com/kuriyen/kuri-pub),
 and its history here is that front end's.
 
 - `app/`: the app, in Flutter ([its README](app/README.md)).
-- `setup/`: the page where an owner asks for changes to an app and decides
-  which version the home uses ([its README](setup/README.md)).
+- `setup/`: the page where an owner asks for changes to an app, decides which
+  version the home uses, and tends its mods ([its README](setup/README.md)).
 - `packages/`: what pages share. `kuri_home` pairs a browser, keeps its
   connection and speaks to the home's services; `wabisabi` is the theme;
   `tinker_view` is the conversation with the home's assistant; `pub_shelf` is
