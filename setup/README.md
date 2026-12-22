@@ -67,6 +67,17 @@ kuri-link-gateway pair browser --role setup --origin https://setup.example \
 The ticket goes after a `#` in this page's address, and is good for ten
 minutes and one browser.
 
+`--origin` binds the pairing to this page's address, and only a relay that
+sees where a connection comes from carries such a pairing: the one the
+gateway serves itself (its `--serve-relay`). With a separate
+relay that asks the gateway, the page pairs and then never connects.
+
+**No link moves the page to another home.** Anyone can make a link, and this
+page's address does not say which home is behind it, so an owner could be led
+to decide things in a home that is not theirs. Opened with a link for another
+home, the page redeems nothing and shows the first digits of both homes' ids.
+To move it on purpose, unpair it there and then open the link again.
+
 ## Tests
 
 ```sh

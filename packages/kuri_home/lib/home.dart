@@ -42,12 +42,28 @@ class Keep {
     );
   }
 
+  /// Forgets the home and the key it knows this page by.
+  Future<void> clear() async {
+    await _prefs.remove(_home);
+    await _prefs.remove(_key);
+  }
+
   Future<void> save(Uint8List key, PeerAddr home) async {
     await _prefs.setString(_key, base64.encode(key));
     await _prefs.setString(
       _home,
       jsonEncode({'id': home.id, 'addrs': home.addrs, 'relays': home.relays}),
     );
+  }
+}
+
+/// The home `ticket` is for, read from the ticket alone: nothing is sent, and
+/// the ticket stays good. Throws [DamagedTicket] if it is not one.
+PeerAddr ticketHome(String ticket) {
+  try {
+    return ticketBackEnd(ticket: ticket);
+  } on LinkError catch (e) {
+    throw DamagedTicket(e.message);
   }
 }
 
@@ -59,11 +75,7 @@ class Keep {
 ///
 /// Throws [DamagedTicket] if `ticket` is not one, before anything is sent.
 Future<PeerAddr> pair(Uint8List key, String ticket) async {
-  try {
-    ticketBackEnd(ticket: ticket);
-  } on LinkError catch (e) {
-    throw DamagedTicket(e.message);
-  }
+  ticketHome(ticket);
   final node = await LinkNode.startWithKey(key: key, relays: const []);
   try {
     return await node.pair(ticket: ticket);
@@ -72,7 +84,7 @@ Future<PeerAddr> pair(Uint8List key, String ticket) async {
   }
 }
 
-/// What [pair] throws for text that is not a ticket.
+/// What [ticketHome] and [pair] throw for text that is not a ticket.
 class DamagedTicket implements Exception {
   const DamagedTicket(this.why);
   final String why;

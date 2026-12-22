@@ -152,6 +152,7 @@ class _SetupPageState extends State<SetupPage>
                 setup.notice ??
                 (setup.phase == Phase.damagedTicket ? setup.status : null),
           ),
+          Phase.otherHome => _otherHome(setup.other!),
           Phase.failed => Told(
             title: 'This page is not connected',
             trouble: inWords(setup.failure!),
@@ -162,6 +163,46 @@ class _SetupPageState extends State<SetupPage>
       ),
     ),
   );
+
+  Widget _otherHome(OtherHome other) => Builder(
+    builder: (context) => Told(
+      title: 'This link is for another home',
+      text:
+          'This page is paired with the home ${other.mine}. The link is for '
+          'the home ${other.theirs}, and nothing was sent there. If you did '
+          'not ask for it, stay.\n\n'
+          'To use this page for the other home, unpair it here and then open '
+          'the link again.',
+      action: (
+        'Stay with ${other.mine}',
+        () => setup.stay().catchError((_) {}),
+      ),
+      also: ('Unpair this page', () => unawaited(_unpair(context, other))),
+    ),
+  );
+
+  Future<void> _unpair(BuildContext context, OtherHome other) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Unpair this page from ${other.mine}?'),
+        content: const Text(
+          'To come back, you need a new link from that home.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Unpair'),
+          ),
+        ],
+      ),
+    );
+    if (sure ?? false) await setup.unpair();
+  }
 
   /// Whether there is something here for the person of this page.
   bool get _ready => setup.phase == Phase.ready && !setup.notAnOwner;
@@ -348,12 +389,15 @@ class Told extends StatelessWidget {
     this.text,
     this.trouble,
     this.action,
+    this.also,
   });
 
   final String title;
   final String? text;
   final String? trouble;
-  final (String, void Function())? action;
+
+  /// What the person can do about it, and what they can do instead.
+  final (String, void Function())? action, also;
 
   @override
   Widget build(BuildContext context) {
@@ -378,7 +422,15 @@ class Told extends StatelessWidget {
               ],
               if (action case (final label, final act)) ...[
                 const SizedBox(height: 16),
-                FilledButton(onPressed: act, child: Text(label)),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton(onPressed: act, child: Text(label)),
+                    if (also case (final label, final act))
+                      TextButton(onPressed: act, child: Text(label)),
+                  ],
+                ),
               ],
             ],
           ),

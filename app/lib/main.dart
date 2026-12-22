@@ -168,6 +168,11 @@ class _KuriPubState extends State<KuriPub> {
                   Phase.damagedTicket ||
                   Phase.staleTicket => Unpaired(notice: front.notice),
                   Phase.pairing => Pairing(notice: front.notice),
+                  Phase.otherHome => AnotherHome(
+                    other: front.other!,
+                    stay: () => front.stay().catchError((_) {}),
+                    move: () => front.move().catchError((_) {}),
+                  ),
                   _ => const SizedBox.shrink(),
                 },
               ],
@@ -189,6 +194,49 @@ class Pairing extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Padding(padding: const EdgeInsets.all(24), child: Text(notice ?? ''));
+}
+
+/// A page that is paired was opened with a link for another home.
+class AnotherHome extends StatelessWidget {
+  const AnotherHome({
+    super.key,
+    required this.other,
+    required this.stay,
+    required this.move,
+  });
+
+  final OtherHome other;
+  final VoidCallback stay, move;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'This page shows the home ${other.mine}. The link is for the home '
+          '${other.theirs}, and nothing was sent there. If you did not ask '
+          'for it, stay.',
+        ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton(
+              onPressed: stay,
+              child: Text('Stay with ${other.mine}'),
+            ),
+            TextButton(
+              onPressed: move,
+              child: Text('Change to ${other.theirs}'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }
 
 class Unpaired extends StatelessWidget {

@@ -4,12 +4,15 @@
 // window.kuriPub and so never touches these controls.
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/home.dart';
+import 'package:kuri_home/paired_page.dart';
 import 'package:kuri_home/testing.dart';
-import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError;
+import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError, PeerAddr;
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/main.dart';
 import 'package:kuri_pub_app/patch.dart' show PatchHooks;
@@ -85,6 +88,59 @@ void main() {
     expect(find.text(f.notice!), findsOneWidget);
     expect(find.text('Pair this browser'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a link for another home asks, and is left alone', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'kuri-pub.key': base64.encode(List.filled(32, 7)),
+      'kuri-pub.home': jsonEncode({
+        'id': 'aaaaaaaaaa1',
+        'addrs': [],
+        'relays': [],
+      }),
+    });
+    final asked = <String>[];
+    final f = Front()
+      ..readTicket = ((_) =>
+          const PeerAddr(id: 'bbbbbbbbbb2', addrs: [], relays: []))
+      ..freshKey = (() => Uint8List(32))
+      ..pairWith = ((key, ticket) {
+        asked.add(ticket);
+        throw const LinkError(fault: FaultCode.denied, message: 'no');
+      })
+      ..connectWith = ((key, home) async => Connection(
+        Depot(FakeClient({'kinds': golden('kinds')})),
+        (app) => throw const LinkError(fault: FaultCode.denied, message: ''),
+      ));
+    await tester.pumpWidget(KuriPub(front: f));
+    const page = ThisApp('app', 'kuri-pub', 'stable');
+    await tester.runAsync(() => f.open('KURI-LINK:ANY', app: page));
+    await tester.pump();
+    expect(find.text('This link is for another home'), findsOneWidget);
+    expect(find.textContaining('the home aaaaaaaaaa.'), findsOneWidget);
+    expect(asked, isEmpty);
+
+    // Changing says why it did not, and going back is one press away.
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Change to bbbbbbbbbb'));
+      await pumpEventQueue();
+    });
+    await tester.pump();
+    expect(asked, ['KURI-LINK:ANY']);
+    expect(find.textContaining('still has the home it had'), findsOneWidget);
+
+    await tester.runAsync(() => f.open('KURI-LINK:ANY', app: page));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Stay with aaaaaaaaaa'));
+      await pumpEventQueue();
+    });
+    await tester.pumpAndSettle();
+    expect(f.phase, Phase.ready);
+    expect(f.app, page, reason: 'the page is still what it was');
+    expect(asked, hasLength(1));
   });
 
   testWidgets('asking for a change leads to the setup page', (tester) async {

@@ -15,11 +15,28 @@ enum Phase {
   unpaired,
   damagedTicket,
   staleTicket,
+
+  /// The link is for another home than the page's: see [PairedPage.other].
+  otherHome,
   pairing,
   connecting,
   ready,
   failed,
 }
+
+/// What a page that is paired was opened with: a link for another home. Its
+/// ticket is not redeemed, so the other home has heard nothing.
+class OtherHome {
+  const OtherHome(this.mine, this.theirs, this._ticket);
+
+  /// The home the page is paired with, and the link's, as [shortId]s.
+  final String mine, theirs;
+
+  final String _ticket;
+}
+
+/// The first digits of a home's id: enough for a person to tell two apart.
+String shortId(String id) => id.length > 10 ? id.substring(0, 10) : id;
 
 abstract class PairedPage extends ChangeNotifier {
   Phase phase = Phase.starting;
@@ -38,6 +55,8 @@ abstract class PairedPage extends ChangeNotifier {
   /// How the page redeems a ticket, and connects once paired: [pair] and
   /// [Connection.open], or a test's stand-ins.
   Future<PeerAddr> Function(Uint8List key, String ticket) pairWith = pair;
+  PeerAddr Function(String ticket) readTicket = ticketHome;
+  Uint8List Function() freshKey = newKey;
   Future<Connection> Function(Uint8List key, PeerAddr home) connectWith =
       Connection.open;
 
@@ -50,6 +69,13 @@ abstract class PairedPage extends ChangeNotifier {
   Duration pairingPatience = const Duration(seconds: 45);
 
   Keep? _keep;
+
+  /// The other home, while [phase] is [Phase.otherHome].
+  OtherHome? other;
+
+  /// Whether the person can move the page to another home by a link. Where
+  /// they cannot, they [unpair] it first and open the link again.
+  bool get movesByLink => true;
 
   /// Which ticket is the latest the page tried: a late answer to an
   /// earlier one is not taken.
@@ -89,20 +115,64 @@ abstract class PairedPage extends ChangeNotifier {
 
   /// Pairs if a ticket came with the page, then connects with what is kept.
   /// `ticket` null means none came; empty means one came damaged.
-  Future<void> open(String? ticket) async {
+  ///
+  /// Anyone can make a link, and the address of this page says nothing of
+  /// the home behind it. So a page that is paired does not redeem a ticket
+  /// for another home: it asks, in [Phase.otherHome].
+  Future<void> open(String? ticket) => _open(ticket, moving: false);
+
+  /// Goes on with the page's own home, and leaves the link alone.
+  Future<void> stay() => _open(null, moving: false);
+
+  /// Moves the page to the [other] home, as the person said.
+  Future<void> move() {
+    if (!movesByLink) throw StateError('unpaired first, then paired again');
+    return _open(other!._ticket, moving: true);
+  }
+
+  /// Forgets the page's home. The home goes on listing this browser until
+  /// someone there removes it.
+  Future<void> unpair() async {
+    await (_keep ??= await Keep.open()).clear();
+    other = null;
+    phase = Phase.unpaired;
+    say('Not paired');
+  }
+
+  Future<void> _open(String? ticket, {required bool moving}) async {
     try {
       final keep = _keep = await Keep.open();
+      // Another tab may have paired since this one read it.
+      await keep.reload();
+      other = null;
       var key = keep.key;
       var home = keep.home;
       if (ticket != null && ticket.isEmpty) {
         _damaged();
         return;
       }
+      if (ticket != null && !moving && key != null && home != null) {
+        final String theirs;
+        try {
+          theirs = readTicket(ticket).id;
+        } on DamagedTicket {
+          _damaged();
+          return;
+        }
+        if (theirs != home.id) {
+          other = OtherHome(shortId(home.id), shortId(theirs), ticket);
+          phase = Phase.otherHome;
+          say('This link is for another home');
+          return;
+        }
+      }
       if (ticket != null) {
         final attempt = ++_pairings;
         phase = Phase.pairing;
         say('Pairing through the home\'s relay…');
-        final mine = key ?? newKey();
+        // Another home gets a key of its own, so that no two homes know this
+        // browser by the same one.
+        final mine = moving ? freshKey() : key ?? freshKey();
         final ({PeerAddr? home, String? stale, Future<PeerAddr>? late})
         redeemed;
         try {
@@ -115,6 +185,10 @@ abstract class PairedPage extends ChangeNotifier {
           key = mine;
           home = paired;
           await keep.save(mine, paired);
+        } else if (moving && home != null) {
+          phase = Phase.staleTicket;
+          say('Not moved', error: true, notice: '${redeemed.stale} $_stays');
+          return;
         } else if (key == null || home == null) {
           phase = Phase.staleTicket;
           say('Not paired', error: true, notice: redeemed.stale);
@@ -179,6 +253,10 @@ abstract class PairedPage extends ChangeNotifier {
   }
 
   static const _once = 'A link pairs once, within 10 minutes of being made';
+
+  static const _stays =
+      'This page still has the home it had: open it without the link to go '
+      'on there.';
 
   static const _waiting =
       'No answer from the home through its relay yet. $_once…';

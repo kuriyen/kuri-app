@@ -37,7 +37,9 @@ own host, there is no such button.
 
 The page keeps its key and the home's address in the origin's local storage
 (through `shared_preferences`), so a reload reconnects without a ticket;
-clearing the site's data means pairing again.
+clearing the site's data means pairing again. A link for another home than the
+page's is not redeemed until the person has said so: the page shows the first
+digits of both homes' ids, and staying is the first choice.
 
 What this page shares with the setup page is in packages beside it:
 `packages/kuri_home` pairs, keeps the connection and speaks to the home's

@@ -59,6 +59,11 @@ class Setup extends PairedPage {
 
   static bool _isApp(String kind) => kind == 'app' || kind.startsWith('app.');
 
+  /// This page decides what runs at home. Where a link could move it, a
+  /// person could be led to decide things in a home that is not theirs.
+  @override
+  bool get movesByLink => false;
+
   @override
   Future<void> connected() => refresh();
 

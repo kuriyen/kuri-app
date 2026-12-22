@@ -1,6 +1,8 @@
 // The page as an owner uses it: which app, what waits, looking at it and
 // keeping it, and what it says when it cannot.
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_home/depot.dart';
@@ -48,6 +50,66 @@ void main() {
     expect(page.home.inUse, '2.0');
     expect(find.textContaining('is in use at home now'), findsNothing);
     await page.close();
+  });
+
+  testWidgets('no link moves the page to another home', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'kuri-pub.key': base64.encode(List.filled(32, 7)),
+      'kuri-pub.home': jsonEncode({
+        'id': 'aaaaaaaaaa1',
+        'addrs': [],
+        'relays': [],
+      }),
+    });
+    // The conversation it opens goes on trying, so nothing ever settles.
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    final went = <String>[];
+    final setup = Setup()
+      ..readTicket = ((_) =>
+          const PeerAddr(id: 'bbbbbbbbbb2', addrs: [], relays: []))
+      ..pairWith = ((key, ticket) => throw StateError('redeemed'))
+      ..connectWith = ((key, to) async {
+        went.add(to.id);
+        return Connection(Depot(home().depot), (app) async => throw gone);
+      });
+    await tester.pumpWidget(SetupPage(setup: setup));
+    await tester.runAsync(() => setup.open('KURI-LINK:ANY'));
+    await tester.pump();
+    expect(find.text('This link is for another home'), findsWidgets);
+    expect(find.textContaining('the home bbbbbbbbbb,'), findsOneWidget);
+    expect(find.textContaining('Change to'), findsNothing);
+
+    // Unpairing asks once more, and may be thought better of.
+    await tester.tap(button('Unpair this page'));
+    await settle();
+    await tester.tap(button('Cancel'));
+    await settle();
+    expect(setup.phase, Phase.otherHome);
+
+    await tester.runAsync(() async {
+      await tester.tap(button('Stay with aaaaaaaaaa'));
+      await pumpEventQueue();
+    });
+    await settle();
+    expect(setup.phase, Phase.ready);
+    expect(went, ['aaaaaaaaaa1']);
+
+    await tester.runAsync(() => setup.open('KURI-LINK:ANY'));
+    await tester.pump();
+    await tester.tap(button('Unpair this page'));
+    await settle();
+    await tester.runAsync(() async {
+      await tester.tap(button('Unpair'));
+      await pumpEventQueue();
+    });
+    await settle();
+    expect(find.text('Pair this browser'), findsOneWidget);
+    expect((await Keep.open()).home, isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('keeping one unseen says so, and may be thought better of', (
