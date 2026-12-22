@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:kuri_chat/kuri_chat.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/page.dart';
@@ -25,6 +26,7 @@ import 'shell/device_plain.dart'
 import 'shell/settings.dart';
 import 'shell/shell.dart';
 import 'shell/trail.dart';
+import 'shell/words.dart';
 
 Future<void> main() async {
   final ticket = takeTicket();
@@ -118,6 +120,9 @@ class _KuriPubState extends State<KuriPub> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Kuri',
+    // An app that has no words of its own in one of these shows English.
+    supportedLocales: const [Locale('en'), Locale('zh')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: wabLight,
     darkTheme: wabDark,
     themeMode: switch (_dark) {
@@ -140,10 +145,12 @@ class _KuriPubState extends State<KuriPub> {
               trail: _trail,
               beside: [
                 if (_askForAChange case final ask?)
-                  IconButton(
-                    tooltip: 'Ask for a change',
-                    icon: const Icon(Icons.edit_note),
-                    onPressed: ask,
+                  Builder(
+                    builder: (context) => IconButton(
+                      tooltip: ShellWords.of(context).askForAChange,
+                      icon: const Icon(Icons.edit_note),
+                      onPressed: ask,
+                    ),
                   ),
               ],
               settings: (_) => HomeSettings(

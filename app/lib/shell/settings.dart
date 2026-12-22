@@ -3,6 +3,8 @@
 
 import 'package:flutter/material.dart';
 
+import 'words.dart';
+
 class HomeSettings extends StatelessWidget {
   const HomeSettings({
     super.key,
@@ -26,34 +28,35 @@ class HomeSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final words = ShellWords.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Settings', style: text.headlineSmall),
+        Text(words.settings, style: text.headlineSmall),
         if (here.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text('Paired for $here', style: text.bodyMedium),
+          Text(words.pairedFor(here), style: text.bodyMedium),
         ],
         const SizedBox(height: 24),
-        Text('Appearance', style: text.titleMedium),
+        Text(words.appearance, style: text.titleMedium),
         const SizedBox(height: 8),
         SegmentedButton<bool?>(
           showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: null, label: Text('System')),
-            ButtonSegment(value: false, label: Text('Light')),
-            ButtonSegment(value: true, label: Text('Dark')),
+          segments: [
+            ButtonSegment(value: null, label: Text(words.system)),
+            ButtonSegment(value: false, label: Text(words.light)),
+            ButtonSegment(value: true, label: Text(words.dark)),
           ],
           selected: {dark},
           onSelectionChanged: (to) => onDark(to.single),
         ),
         if (askForAChange case final ask?) ...[
           const SizedBox(height: 24),
-          Text('This app', style: text.titleMedium),
+          Text(words.thisApp, style: text.titleMedium),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             icon: const Icon(Icons.edit_note),
-            label: const Text('Ask for a change'),
+            label: Text(words.askForAChange),
             onPressed: ask,
           ),
         ],

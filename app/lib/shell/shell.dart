@@ -10,6 +10,7 @@ import 'package:wabisabi/parts.dart' show narrowWidth;
 
 import 'device.dart';
 import 'trail.dart';
+import 'words.dart';
 
 /// The shell's own settings, in addresses and in the row of tabs.
 const settingsId = 'settings';
@@ -213,7 +214,7 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         action: SnackBarAction(
-          label: 'Open',
+          label: ShellWords.of(context).open,
           onPressed: () => _open(app.id, notice.place),
         ),
       ),
@@ -297,9 +298,9 @@ class _HomeShellState extends State<HomeShell> {
                 destinations: [
                   for (final app in listed)
                     NavigationDestination(icon: _icon(app), label: _name(app)),
-                  const NavigationDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    label: 'Settings',
+                  NavigationDestination(
+                    icon: const Icon(Icons.settings_outlined),
+                    label: ShellWords.of(context).settings,
                   ),
                 ],
               ),
@@ -320,9 +321,9 @@ class _HomeShellState extends State<HomeShell> {
                       icon: _icon(app),
                       label: Text(_name(app)),
                     ),
-                  const NavigationRailDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    label: Text('Settings'),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.settings_outlined),
+                    label: Text(ShellWords.of(context).settings),
                   ),
                 ],
               ),

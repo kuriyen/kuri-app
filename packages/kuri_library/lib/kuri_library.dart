@@ -13,7 +13,7 @@ import 'src/sample_library.dart';
 
 const libraryApp = KuriApp(
   id: 'library',
-  names: {'en': 'Library'},
+  names: {'en': 'Library', 'zh': '书库'},
   icon: Icons.auto_stories_outlined,
   contracts: {libraryContract},
   start: _Books.new,

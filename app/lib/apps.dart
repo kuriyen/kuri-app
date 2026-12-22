@@ -21,7 +21,7 @@ List<Entry> homeApps(
   ...packages,
   KuriApp(
     id: 'patch',
-    names: const {'en': 'Patch'},
+    names: const {'en': 'Patch', 'zh': '补丁'},
     icon: Icons.extension_outlined,
     contracts: const {'pub/1'},
     outside: const {
@@ -36,7 +36,7 @@ List<Entry> homeApps(
   ),
   KuriApp(
     id: 'depot',
-    names: const {'en': 'Depot'},
+    names: const {'en': 'Depot', 'zh': '仓库'},
     icon: Icons.inventory_2_outlined,
     contracts: const {'pub/1'},
     start: (_) => _Page(

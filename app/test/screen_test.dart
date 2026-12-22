@@ -228,6 +228,32 @@ void main() {
     expect(asked, hasLength(1));
   });
 
+  testWidgets('the page speaks the device\'s language, or English', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    Future<void> on(Locale locale) async {
+      tester.platformDispatcher.localesTestValue = [locale];
+      final front = Front();
+      await tester.runAsync(
+        () => front.openOn(Depot(FakeClient({'kinds': golden('kinds')}))),
+      );
+      await tester.pumpWidget(KuriPub(key: UniqueKey(), front: front));
+      await tester.pumpAndSettle();
+    }
+
+    await on(const Locale('zh', 'CN'));
+    for (final name in ['补丁', '仓库', '设置']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('外观'), findsOneWidget);
+    await on(const Locale('pt', 'PT'));
+    expect(find.text('Depot'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+  });
+
   testWidgets('asking for a change leads to the setup page', (tester) async {
     final opened = <Uri>[];
     Future<void> show(Object? said) async {

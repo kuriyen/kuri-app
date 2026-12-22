@@ -11,6 +11,9 @@ dependencies:
   crypto: ^3.0.6
   flutter:
     sdk: flutter
+  # Material's own words, such as a dialog's, in the languages of the page.
+  flutter_localizations:
+    sdk: flutter
   # Kuri Link's Dart package, from the same tag the native library takes in
   # crates/kuri-pub-ffi/Cargo.toml: the two must be one release.
   kuri_link:
