@@ -156,7 +156,7 @@ async function main() {
     }
     return d;
   };
-  await run(publish, ["--key", key, "--ticket", ticketOf(await gatewayCmd("pair", "phone")),
+  await run(publish, ["--key", key, "--ticket", ticketOf(await gatewayCmd("pair", "phone", "--app", "pub")),
     "mod.bg3", "Camera", "1.0", mod("camera-1", { "Camera.pak": "camera one", "info.json": "{}" })]);
   const home = ["--key", key, "--home", join(dir, "publisher.home")];
   await run(publish, [...home, "mod.bg3", "Camera", "1.1", mod("camera-2", { "Camera.pak": "camera two", "info.json": "{}" })]);
@@ -187,6 +187,12 @@ async function main() {
   const page = createServer((req, res) => {
     requested.push(req.url);
     const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^\/+/, "");
+    // What the server says the app is, outside the build's files.
+    if (path === ".kuri/app.json") {
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      res.end(JSON.stringify({ kind: "app", name: "kuri-app", channel: "stable", setup: "https://setup.example" }));
+      return;
+    }
     const file = join(www, path || "index.html");
     if (!file.startsWith(www) || !existsSync(file)) {
       res.writeHead(404).end();
@@ -202,7 +208,7 @@ async function main() {
   });
   await new Promise((ok) => page.listen(pagePort, "127.0.0.1", ok));
 
-  const ticket = ticketOf(await gatewayCmd("pair", "browser"));
+  const ticket = ticketOf(await gatewayCmd("pair", "browser", "--app", "pub", "--app", "pub-library"));
   const url = `http://127.0.0.1:${pagePort}/index.html#${ticket}`;
 
   const profile = join(dir, "chrome");
