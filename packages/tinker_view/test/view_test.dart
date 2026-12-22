@@ -197,6 +197,32 @@ void main() {
     expect(source.calls, ['say 你好', 'say two']);
   });
 
+  // In a browser with a screen reader, the browser's own focus stays on what
+  // was pressed. A field given Flutter's focus alone would look ready and
+  // lose what is typed.
+  for (final reader in [false, true]) {
+    testWidgets(
+      reader
+          ? 'with a screen reader, sending leaves the focus where it is'
+          : 'sending goes back to the field',
+      (tester) async {
+        await open(tester);
+        source.now.welcome('a');
+        source.replies.add('m1');
+        await settle(tester);
+        await tester.enterText(find.byType(TextField), 'bigger');
+        final field = Focus.of(tester.element(find.byType(EditableText)));
+        field.unfocus();
+        await tester.pump();
+        await tester.tap(find.text('Send'));
+        await settle(tester);
+        expect(source.calls, ['say bigger']);
+        expect(field.hasFocus, !reader);
+      },
+      semanticsEnabled: reader,
+    );
+  }
+
   testWidgets('a phone\'s Enter begins a new line', (tester) async {
     await open(tester, platform: TargetPlatform.android);
     source.now.welcome('a');

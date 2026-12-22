@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:wabisabi/theme/typography.dart';
 import 'package:wabisabi/theme/wab_theme.dart';
@@ -118,14 +119,21 @@ class _TinkerViewState extends State<TinkerView> {
       _words.clear();
       _toEnd();
     }
-    _field.requestFocus();
+    _backToField();
+  }
+
+  /// Lets the person write on, except with a screen reader. In a browser its
+  /// focus stays on what was pressed, and what is typed into a field that
+  /// was given Flutter's focus alone is lost (Flutter 3.47).
+  void _backToField() {
+    if (!SemanticsBinding.instance.semanticsEnabled) _field.requestFocus();
   }
 
   void _takeBack(Outgoing words) {
     final typed = _words.text;
     final back = _talk.takeBack(words);
     _words.text = typed.trim().isEmpty ? back : '$back\n$typed';
-    _field.requestFocus();
+    _backToField();
   }
 
   /// Enter sends and Shift+Enter begins a new line, where there are keys.
