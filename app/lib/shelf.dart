@@ -8,9 +8,9 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
 import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/format.dart';
 import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError;
 
-import 'front.dart' show size;
 import 'nexus.dart';
 
 /// Kinds that hold a list's archive for a mod manager, by the game they are

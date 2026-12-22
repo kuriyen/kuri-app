@@ -4,8 +4,8 @@
 
 import 'dart:typed_data';
 
-import 'package:kuri_home/depot.dart' show DepotFault, cborInt;
 import 'package:kuri_home/home_app.dart';
+import 'package:kuri_home/manifest.dart';
 import 'package:kuri_link/kuri_link.dart';
 
 /// Kuri Link's name for the library's application (`kuri_pub::library::APP`).

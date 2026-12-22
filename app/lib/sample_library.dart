@@ -8,7 +8,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:kuri_home/depot.dart' show Dep, Digest, Manifest;
+import 'package:kuri_home/manifest.dart';
 import 'package:wabisabi/theme/wab_colors.dart';
 
 import 'library.dart';

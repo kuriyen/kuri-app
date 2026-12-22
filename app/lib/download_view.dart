@@ -4,9 +4,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/format.dart';
 
 import 'download.dart';
-import 'front.dart' show size;
 
 class AppFiles extends StatelessWidget {
   const AppFiles({

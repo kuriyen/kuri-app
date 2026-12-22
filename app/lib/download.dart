@@ -7,9 +7,8 @@
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/format.dart';
 import 'package:kuri_link/kuri_link.dart' show LinkError;
-
-import 'front.dart' show size;
 
 /// The most bytes one file may have to be downloaded to this device: the
 /// page holds a file whole before it saves it. A larger one is delivered

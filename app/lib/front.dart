@@ -3,6 +3,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/format.dart';
 import 'package:kuri_home/home.dart';
 import 'package:kuri_home/paired_page.dart';
 
@@ -187,11 +188,3 @@ class Front extends PairedPage {
     }
   }
 }
-
-String size(int n) => n < 1024
-    ? '$n B'
-    : n < 1 << 20
-    ? '${(n / 1024).toStringAsFixed(1)} KiB'
-    : n < 1 << 30
-    ? '${(n / (1 << 20)).toStringAsFixed(1)} MiB'
-    : '${(n / (1 << 30)).toStringAsFixed(1)} GiB';

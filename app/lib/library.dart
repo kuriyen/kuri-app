@@ -6,7 +6,8 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:kuri_home/depot.dart' show DepotFault, Manifest;
+import 'package:kuri_home/home_app.dart' show DepotFault;
+import 'package:kuri_home/manifest.dart';
 
 import 'library_client.dart' show Format, ListItem, libraryTrouble, maxQuery;
 

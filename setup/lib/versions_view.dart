@@ -4,7 +4,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:kuri_home/depot.dart' show VersionEntry;
-import 'package:kuri_home/when.dart';
+import 'package:kuri_home/format.dart';
 import 'package:wabisabi/theme/typography.dart' show kWabMonoFamily;
 import 'package:wabisabi/theme/wab_colors.dart';
 

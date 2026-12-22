@@ -6,9 +6,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/format.dart';
 import 'package:kuri_home/page.dart';
 import 'package:kuri_home/paired_page.dart';
-import 'package:kuri_home/when.dart';
 import 'package:kuri_link/kuri_link.dart' show KuriLinkLib;
 import 'package:wabisabi/kai.dart';
 
@@ -20,6 +20,7 @@ import 'library.dart';
 import 'library_client.dart';
 import 'library_view.dart';
 import 'nexus.dart';
+import 'parts.dart';
 import 'patch.dart';
 import 'platform/export.dart';
 import 'sample_library.dart';
