@@ -1,0 +1,16 @@
+name: kuri_shell
+description: "What an app asks of the shell it runs in, and what it tells the shell about itself. No transport."
+publish_to: 'none'
+version: 0.2.0
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

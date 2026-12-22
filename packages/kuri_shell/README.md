@@ -1,0 +1,43 @@
+# kuri_shell
+
+An app here is a package that exports one `KuriApp`: its name, its icon, the
+contracts it calls, and how to start it. A shell has a list of them. Adding
+an app is adding a line to that list.
+
+```dart
+final notes = KuriApp(
+  id: 'notes',
+  names: {'en': 'Notes'},
+  icon: Icons.notes,
+  contracts: {'notes/1'},
+  start: (shell) => Notes(shell),
+);
+```
+
+What the shell gives an app when it starts it:
+
+- `Who`: whose account this is, what they may do, and how to name others.
+- `Backend`: its service, by contract and method. The shell picks the
+  transport; the app sees values, events and files.
+- `Host`: its place in the address, the other apps, its window, notices, and
+  files in and out.
+
+The app shows whatever its place says, so the same package runs as a tab, in
+a window, or as a program by itself. One that may do what the shell's program
+must not is no `KuriApp` but an `Elsewhere`: the shell only opens it.
+
+What an app has to keep to:
+
+- **It starts afresh for each account** and is stopped when that account goes.
+- **A place only points.** Never say, fill in or answer anything because of
+  one: it may come from a program that others have changed.
+- **The end of a stream is no proof that all of it came.** Count a file's
+  bytes, and take a thing as done only when an event says so.
+- **It never sees the transport**: no `kuri_link`, no `kuri_home`, no HTTP.
+
+`package:kuri_shell/testing.dart` has a `FakeWho`, a `FakeBackend` and a
+`FakeHost` for an app's own tests.
+
+```sh
+flutter test
+```
