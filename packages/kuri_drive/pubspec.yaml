@@ -1,0 +1,26 @@
+name: kuri_drive
+description: "A home's files, as an app of a shell."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.2
+
+# An app reaches its service and everything else through the shell alone:
+# nothing here opens a connection (tools/check-apps.sh).
+dependencies:
+  flutter:
+    sdk: flutter
+  kuri_shell:
+    path: ../kuri_shell
+  # The theme and the fonts.
+  wabisabi:
+    path: ../wabisabi
+
+dev_dependencies:
+  flutter_localizations:
+    sdk: flutter
+  fake_async: ^1.3.0
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
