@@ -258,6 +258,21 @@ void main() {
       );
     });
 
+    testWidgets('a name is not waited for for ever, whatever went wrong', (
+      tester,
+    ) async {
+      final page = await open(tester, before: files);
+      await page.choose('trip', 'Rename');
+      await page.name('journey');
+      page.home.breaks = StateError('not a refusal');
+      await page.tap(find.widgetWithText(FilledButton, 'Rename'));
+      expect(find.text('That did not work.'), findsOneWidget);
+      page.home.breaks = null;
+      await page.tap(find.widgetWithText(FilledButton, 'Rename'));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('journey'), findsOneWidget);
+    });
+
     testWidgets('a place to look at offers no change', (tester) async {
       final page = await open(
         tester,

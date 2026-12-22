@@ -96,6 +96,32 @@ String nameOf(String path) => path.substring(path.lastIndexOf('/') + 1);
 String within(String folder, String name) =>
     folder.isEmpty ? name : '$folder/$name';
 
+/// Asks the drive for [method], and [read]s the answer. Whatever goes wrong is
+/// a [BackendError]: a screen that waits for the answer waits for nothing else.
+Future<T> askDrive<T>(
+  Backend backend,
+  String method,
+  T Function(Object? answer) read, [
+  Map<String, Object?> args = const {},
+]) async {
+  final Object? answer;
+  try {
+    answer = await backend.call(driveContract, method, args);
+  } on BackendError {
+    rethrow;
+  } catch (e, at) {
+    Error.throwWithStackTrace(
+      BackendError('broken', message: '$method: $e'),
+      at,
+    );
+  }
+  try {
+    return read(answer);
+  } on TypeError catch (e) {
+    throw BackendError('bad_answer', message: '$method: $e');
+  }
+}
+
 class DriveClient {
   const DriveClient(this._backend);
   final Backend _backend;
@@ -107,14 +133,7 @@ class DriveClient {
     String method,
     T Function(Object? answer) read, [
     Map<String, Object?> args = const {},
-  ]) async {
-    final answer = await _backend.call(driveContract, method, args);
-    try {
-      return read(answer);
-    } on TypeError catch (e) {
-      throw BackendError('bad_answer', message: '$method: $e');
-    }
-  }
+  ]) => askDrive(_backend, method, read, args);
 
   Future<List<Place>> places() => _ask(
     'places',

@@ -67,6 +67,9 @@ class FakeDrive implements Backend {
   /// Thrown at every request while set.
   BackendError? trouble;
 
+  /// Thrown likewise, though no shell should: it is no [BackendError].
+  Error? breaks;
+
   /// Every answer waits for it.
   Future<void>? gate;
 
@@ -145,6 +148,7 @@ class FakeDrive implements Backend {
     this.args.add(a);
     await gate;
     if (trouble case final e?) throw e;
+    if (breaks case final e?) throw e;
     if (contract != driveContract) _refuse('denied');
     final answer = _answer(method, a);
     checkValue(answer);

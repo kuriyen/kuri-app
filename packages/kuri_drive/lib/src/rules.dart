@@ -6,7 +6,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:kuri_shell/kuri_shell.dart';
 
-import 'api.dart' show driveContract;
+import 'api.dart' show askDrive;
 
 /// Some of the household; who is in one is the home's to say. An owner is in
 /// each but [nobody].
@@ -153,14 +153,7 @@ class Rules extends ChangeNotifier {
     String method,
     T Function(Object? answer) read, [
     Map<String, Object?> args = const {},
-  ]) async {
-    final answer = await _backend.call(driveContract, method, args);
-    try {
-      return read(answer);
-    } on TypeError catch (e) {
-      throw BackendError('bad_answer', message: '$method: $e');
-    }
-  }
+  ]) => askDrive(_backend, method, read, args);
 
   /// Once for all who ask while the answer is on its way.
   Future<void> read() => _reading ??= _read().whenComplete(() {
