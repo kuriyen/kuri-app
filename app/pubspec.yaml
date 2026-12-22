@@ -28,6 +28,8 @@ dependencies:
   # Chat.
   kuri_chat:
     path: ../packages/kuri_chat
+  kuri_drive:
+    path: ../packages/kuri_drive
   # The library.
   kuri_library:
     path: ../packages/kuri_library

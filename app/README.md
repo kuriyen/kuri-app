@@ -117,9 +117,23 @@ paired as one of a person of the home, with app `chat`, it speaks to the
 home's [kuri-dot](https://github.com/kuriyen/kuri-dot); elsewhere it says what
 is missing. It is a package, [`kuri_chat`](../packages/kuri_chat/README.md).
 
+## Files
+
+**Drive** is the folders the home shares with a person: what is in them is
+looked through, downloaded, sent, moved and removed. Where the page's pairing
+includes app `pub-drive`, it speaks to the home's drive; elsewhere it says
+what is missing. It is a package,
+[`kuri_drive`](../packages/kuri_drive/README.md). A file of 64 MiB or more goes
+straight to the disk in a browser that can write there, and the person says
+where; another browser holds it, up to 2 GiB.
+
+## Pairing a page
+
+A page is paired for a person, with the apps it is to reach:
+
 ```sh
 kuri-link-gateway pair browser --role page --person ana \
-  --app pub --app pub-library --app chat
+  --app pub --app pub-library --app chat --app pub-drive
 ```
 
 ## Build

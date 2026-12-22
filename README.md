@@ -1,7 +1,7 @@
 # The Kuri app
 
-The app people use their home with: its library, its chat, its mods and its
-apps, in a browser first. The services it talks to are at home and have
+The app people use their home with: its library, its chat, its files, its
+mods and its apps, in a browser first. The services it talks to are at home and have
 repositories of their own; this one holds the pages and nothing else.
 
 It began as the front end of [kuri-pub](https://github.com/kuriyen/kuri-pub),
@@ -13,8 +13,9 @@ and its history here is that front end's.
 - `packages/`: what pages share. `kuri_shell` is what an app and the shell
   around it ask of each other ([its README](packages/kuri_shell/README.md)),
   so that one app runs in more than one shell; `kuri_library`
-  ([its README](packages/kuri_library/README.md)) and `kuri_chat`
-  ([its README](packages/kuri_chat/README.md)) are such apps; `kuri_home`
+  ([its README](packages/kuri_library/README.md)), `kuri_chat`
+  ([its README](packages/kuri_chat/README.md)) and `kuri_drive`
+  ([its README](packages/kuri_drive/README.md)) are such apps; `kuri_home`
   pairs a browser, keeps its connection and speaks to the home's services;
   `wabisabi` is the theme; `tinker_view` is the conversation with the home's
   assistant; `pub_shelf` is the home's mods and lists, as an owner tends them.

@@ -2,6 +2,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_chat/kuri_chat.dart';
+import 'package:kuri_drive/kuri_drive.dart';
 import 'package:kuri_library/kuri_library.dart';
 import 'package:kuri_pub_app/apps.dart';
 import 'package:kuri_pub_app/front.dart';
@@ -12,12 +13,12 @@ import 'package:kuri_shell/kuri_shell.dart';
 /// that the home's assistant may have written, so none is here that acts for
 /// an owner, speaks to an assistant, or says what the page is to become: those
 /// are another program's, and what pairs this page leaves them out.
-const _services = {'pub', 'pub-library', 'chat'};
+const _services = {'pub', 'pub-library', 'chat', 'pub-drive'};
 
 void main() {
   final apps = homeApps(
     Front(),
-    packages: const [libraryApp, chatApp],
+    packages: const [libraryApp, chatApp, driveApp],
     shelf: () => throw StateError('not shown'),
     hooks: PatchHooks(openLink: (_) {}, pickArchive: () async => null),
   );

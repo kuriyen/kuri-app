@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:kuri_chat/kuri_chat.dart';
+import 'package:kuri_drive/kuri_drive.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/page.dart';
 import 'package:kuri_home/paired_page.dart';
@@ -34,7 +35,7 @@ Future<void> main() async {
   runApp(
     KuriPub(
       front: front,
-      packages: const [libraryApp, chatApp],
+      packages: const [libraryApp, chatApp, driveApp],
       device: thisDevice(),
     ),
   );
