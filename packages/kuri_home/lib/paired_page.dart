@@ -3,6 +3,7 @@
 // What it shows then is its own.
 
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:kuri_link/kuri_link.dart'
@@ -29,14 +30,31 @@ enum Phase {
 class OtherHome {
   const OtherHome(this.mine, this.theirs, this._ticket);
 
-  /// The home the page is paired with, and the link's, as [shortId]s.
+  /// The home the page is paired with, and the link's, as [toldApart] shows
+  /// them.
   final String mine, theirs;
 
   final String _ticket;
 }
 
-/// The first digits of a home's id: enough for a person to tell two apart.
-String shortId(String id) => id.length > 10 ? id.substring(0, 10) : id;
+/// The first digits of a home's id, for a person to know it by.
+String shortId(String id) => _first(id, _digits);
+
+const _digits = 10;
+
+String _first(String id, int n) => id.length > n ? id.substring(0, n) : id;
+
+/// The [shortId]s of two homes, longer where they begin alike, so that a
+/// person sees they are not the same: whoever makes a link may look for a key
+/// whose id begins as another's.
+(String, String) toldApart(String a, String b) {
+  var same = 0;
+  while (same < a.length && same < b.length && a[same] == b[same]) {
+    same++;
+  }
+  final shown = max(_digits, same + 4);
+  return (_first(a, shown), _first(b, shown));
+}
 
 abstract class PairedPage extends ChangeNotifier {
   Phase phase = Phase.starting;
@@ -73,10 +91,11 @@ abstract class PairedPage extends ChangeNotifier {
   /// The other home, while [phase] is [Phase.otherHome].
   OtherHome? other;
 
-  /// The home this page is paired with, as a [shortId]; null while it is
+  /// The home this page is paired with, as a [shortId], or, while the person
+  /// is asked about another, as it is shown beside that; null while it is
   /// paired with none.
   String? get pairedWith => switch (_keep?.home) {
-    final home? => shortId(home.id),
+    final home? => phase == Phase.otherHome ? other!.mine : shortId(home.id),
     null => null,
   };
 
@@ -167,7 +186,8 @@ abstract class PairedPage extends ChangeNotifier {
           return;
         }
         if (theirs != home.id) {
-          other = OtherHome(shortId(home.id), shortId(theirs), ticket);
+          final (ours, its) = toldApart(home.id, theirs);
+          other = OtherHome(ours, its, ticket);
           phase = Phase.otherHome;
           say('This link is for another home');
           return;

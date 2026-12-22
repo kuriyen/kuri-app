@@ -229,6 +229,30 @@ void main() {
       await expectLater(f.open('KURI-LINK:ANY'), connectsTo(_new, _another));
     });
 
+    test('that begins as the page\'s home does is shown beside it as far as '
+        'they differ, wherever the page names its home', () async {
+      SharedPreferences.setMockInitialValues({
+        'kuri-pub.key': base64.encode(_key),
+        'kuri-pub.home': jsonEncode({
+          'id': 'd4e4de9b49a7c0ffee',
+          'addrs': <String>[],
+          'relays': <String>[],
+        }),
+      });
+      final f = page(
+        pairs,
+        ticket: const PeerAddr(id: 'd4e4de9b49a7c1ffee', addrs: [], relays: []),
+      );
+      await f.open('KURI-LINK:ANY');
+      expect(f.phase, Phase.otherHome);
+      expect(f.other!.theirs, 'd4e4de9b49a7c1ffe');
+      expect(f.other!.mine, 'd4e4de9b49a7c0ffe');
+      expect(f.pairedWith, f.other!.mine);
+      // Asked about no other, it is short again.
+      await f.open(null).catchError((_) {});
+      expect(f.pairedWith, 'd4e4de9b49');
+    });
+
     test('is known by what another tab paired since', () async {
       final f = page(pairs, ticket: _new);
       await f.open(null).catchError((_) {});
@@ -249,9 +273,21 @@ void main() {
     expect((await Keep.open()).home?.id, _kept.id);
   });
 
-  test('a home is told apart by the first digits of its id', () {
-    expect(shortId('d4e4de9b49a7c0ffee'), 'd4e4de9b49');
-    expect(shortId('short'), 'short');
+  test('two homes are told apart by the first digits of their ids', () {
+    expect(toldApart('d4e4de9b49a7c0ffee', '07aa31c2f0d9b1e2'), (
+      'd4e4de9b49',
+      '07aa31c2f0',
+    ));
+    expect(toldApart('short', 'other'), ('short', 'other'));
+    // By more of them, where whoever made the link sought a key alike.
+    expect(toldApart('d4e4de9b49a7c0ffee', 'd4e4de9b49a7c1ffee'), (
+      'd4e4de9b49a7c0ffe',
+      'd4e4de9b49a7c1ffe',
+    ));
+    expect(toldApart('d4e4de9b49a7', 'd4e4de9b49b7'), (
+      'd4e4de9b49a7',
+      'd4e4de9b49b7',
+    ));
   });
 
   test('a pairing given up on that comes in late is kept', () async {
