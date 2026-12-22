@@ -12,16 +12,20 @@ final device = thisDevice();
 HomeShell(
   apps: const [libraryApp, chatApp],   // the tabs, in their order
   who: who,                            // a kuri_shell Who: starts and stops them
-  backend: backend,                    // a kuri_shell Backend, for all of them
+  backend: (me) => ...,                // a kuri_shell Backend, for all of theirs
   device: device,                      // the browser, or a MemoryDevice in a test
   trail: trailOf(apps, device, start: 'library'),
-  settings: (context) => ...,          // the page's own part of the settings
+  settings: (context) => ...,          // the page's own part, if it has one
 )
 ```
 
+`thisDevice(paths: true)` puts the place in the address's path, for a page whose
+server answers `/chat/c/…` with it. A `ShellExit` says which apps would lose
+something if the person went now, and has them save it first.
+
 - `lib/src/shell.dart`: the tabs, and the `Host` each app has.
 - `lib/src/trail.dart`: where the person is, and the browser's history under
-  it: `#/APP/PLACE`.
+  it: `#/APP/PLACE`, or `/APP/PLACE`.
 - `lib/src/device.dart`, `device_web.dart`: what it needs of a browser: files
   in and out, texts kept, links, and a word before the page closes.
 

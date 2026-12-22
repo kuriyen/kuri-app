@@ -14,13 +14,17 @@ import 'trail.dart';
 
 /// Called before the app is run: from then on the address is the shell's, and
 /// Flutter leaves it alone.
-Device thisDevice() {
+///
+/// Where the person is stands behind `#/` in it, which works wherever the page
+/// is served. With [paths] it is the address's path, `/chat/c/…`: the server
+/// has to answer every one of them with this page, at the root of its origin.
+Device thisDevice({bool paths = false}) {
   ui_web.urlStrategy = null;
-  return _Browser();
+  return _Browser(paths ? _Path() : _Fragment());
 }
 
 class _Browser implements Device {
-  _Browser() {
+  _Browser(this.history) {
     web.document.addEventListener(
       'visibilitychange',
       ((web.Event _) => visible.value = _inSight).toJS,
@@ -36,7 +40,7 @@ class _Browser implements Device {
   }
 
   @override
-  final BrowserHistory history = _Address();
+  final BrowserHistory history;
 
   static bool get _inSight => web.document.visibilityState == 'visible';
   @override
@@ -275,9 +279,8 @@ Stream<List<int>> _read(web.ReadableStream stream) async* {
   }
 }
 
-/// The part of the address after `#/`, which the page's server never sees.
-/// How much lay open over a stop is kept beside it.
-class _Address implements BrowserHistory {
+/// The page's address. How much lay open over a stop is kept beside it.
+abstract class _Address implements BrowserHistory {
   _Address() {
     web.window.addEventListener(
       'popstate',
@@ -289,12 +292,15 @@ class _Address implements BrowserHistory {
   @override
   set moved(void Function(Stop stop)? to) => _moved = to;
 
+  /// The stop's `at` in the address, and the address of one.
+  String get _at;
+  String _url(String at);
+
   @override
   Stop get now {
-    final hash = web.window.location.hash;
     final state = web.window.history.state.dartify();
     return (
-      at: hash.startsWith('#/') ? hash.substring(2) : '',
+      at: _at,
       over: switch (state) {
         {'over': final num over} => over.toInt(),
         _ => 0,
@@ -302,20 +308,43 @@ class _Address implements BrowserHistory {
     );
   }
 
-  /// Whole, for a bare `#/…` would be taken from the page's base address.
-  static String _url(Stop stop) {
-    final here = web.window.location;
-    return '${here.pathname}${here.search}#/${stop.at}';
-  }
-
   static JSAny? _state(Stop stop) => {'over': stop.over}.jsify();
 
   @override
   void push(Stop stop) =>
-      web.window.history.pushState(_state(stop), '', _url(stop));
+      web.window.history.pushState(_state(stop), '', _url(stop.at));
   @override
   void replace(Stop stop) =>
-      web.window.history.replaceState(_state(stop), '', _url(stop));
+      web.window.history.replaceState(_state(stop), '', _url(stop.at));
   @override
   void back() => web.window.history.back();
+}
+
+/// The part after `#/`, which the page's server never sees.
+class _Fragment extends _Address {
+  @override
+  String get _at {
+    final hash = web.window.location.hash;
+    return hash.startsWith('#/') ? hash.substring(2) : '';
+  }
+
+  /// Whole, for a bare `#/…` would be taken from the page's base address.
+  @override
+  String _url(String at) {
+    final here = web.window.location;
+    return '${here.pathname}${here.search}#/$at';
+  }
+}
+
+/// The path. What follows it, `?lang=`, stays as the page was opened.
+class _Path extends _Address {
+  @override
+  String get _at => web.window.location.pathname.substring(1);
+
+  /// With its origin: a path that began with two slashes would name another.
+  @override
+  String _url(String at) {
+    final here = web.window.location;
+    return '${here.origin}/$at${here.search}';
+  }
 }

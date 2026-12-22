@@ -137,7 +137,7 @@ class _KuriPubState extends State<KuriPub> {
             HomeShell(
               apps: _apps,
               who: who,
-              backend: backend,
+              backend: (_) => backend,
               device: _device,
               trail: _trail,
               beside: [

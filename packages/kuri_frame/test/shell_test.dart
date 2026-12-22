@@ -18,9 +18,16 @@ class _Probe extends Running {
   int built = 0;
   bool stopped = false;
   bool unsaved = false;
+  int settled = 0;
 
   @override
   bool get loses => unsaved;
+  @override
+  Future<bool> settle() {
+    settled++;
+    return super.settle();
+  }
+
   @override
   void stop() => stopped = true;
   @override
@@ -37,13 +44,20 @@ class _Probe extends Running {
 }
 
 class _World {
-  _World({String at = '', Dot? me = _ann})
-    : device = MemoryDevice(at: at),
-      who = FakeWho(me);
+  _World({
+    String at = '',
+    Dot? me = _ann,
+    this.settings = true,
+    this.unlisted = const {},
+  }) : device = MemoryDevice(at: at),
+       who = FakeWho(me);
 
   final MemoryDevice device;
   final FakeWho who;
-  final backend = FakeBackend();
+  final bool settings;
+  final Set<String> unlisted;
+  final exit = ShellExit();
+  final backends = <String, FakeBackend>{};
   final started = <_Probe>[];
 
   _Probe of(String id) => started.lastWhere((p) => p.id == id);
@@ -54,7 +68,7 @@ class _World {
     icon: Icons.circle,
     contracts: {'$id/1'},
     outside: const {'https://pictures.example'},
-    settings: id == 'chat',
+    settings: settings && id == 'chat',
     start: (shell) {
       final app = _Probe(id, shell);
       started.add(app);
@@ -73,7 +87,12 @@ class _World {
     const Elsewhere(id: 'gone', names: {'en': 'GONE'}, icon: Icons.open_in_new),
   ];
 
-  late final trail = trailOf(apps, device, start: 'library');
+  late final trail = trailOf(
+    apps,
+    device,
+    start: 'library',
+    settings: settings,
+  );
 
   Future<void> show(WidgetTester tester, {double width = 1000}) async {
     tester.view
@@ -89,11 +108,13 @@ class _World {
           body: HomeShell(
             apps: apps,
             who: who,
-            backend: backend,
+            backend: (me) => backends[me.id] = FakeBackend(),
             device: device,
             trail: trail,
             addresses: {'studio': Uri.parse('https://studio.example/')},
-            settings: (_) => const Text('the shell\'s own'),
+            settings: settings ? (_) => const Text('the shell\'s own') : null,
+            unlisted: unlisted,
+            exit: exit,
           ),
         ),
       ),
@@ -212,7 +233,7 @@ void main() {
   ) async {
     final w = _World();
     await w.show(tester);
-    w.backend
+    w.backends['ann']!
       ..on('chat/1', 'get', (_) => 'yes')
       ..on('library/1', 'get', (_) => 'yes');
     final chat = w.of('chat').shell.backend;
@@ -223,7 +244,7 @@ void main() {
     await expectLater(chat.call('library/1', 'get'), undeclared);
     expect(() => chat.open('library/1', 'follow'), undeclared);
     await expectLater(chat.download('library/1', 'x'), undeclared);
-    expect(w.backend.calls, ['chat/1 get']);
+    expect(w.backends['ann']!.calls, ['chat/1 get']);
   });
 
   testWidgets('an app reads from outside where it said, and nowhere else', (
@@ -362,6 +383,12 @@ void main() {
     expect(find.text('9'), findsNothing);
     expect(find.text('late'), findsNothing);
 
+    // And what it still sends goes out as the one it was for.
+    w.backends['ann']!.on('chat/1', 'keep', (_) => 'kept');
+    await first.shell.backend.call('chat/1', 'keep');
+    expect(w.backends['ann']!.calls, ['chat/1 keep']);
+    expect(w.backends['bo']!.calls, isEmpty);
+
     w.who.sign(null);
     await tester.pumpAndSettle();
     expect(w.of('chat').stopped, isTrue);
@@ -441,6 +468,100 @@ void main() {
     expect(w.device.loses!(), isFalse);
     w.of('chat').unsaved = true;
     expect(w.device.loses!(), isTrue);
+  });
+
+  testWidgets('a shell without settings has no tab for them, nor an address', (
+    tester,
+  ) async {
+    for (final width in [1000.0, 400.0]) {
+      final w = _World(at: 'settings/', settings: false);
+      await w.show(tester, width: width);
+      expect(find.text('Settings'), findsNothing);
+      expect(find.text('library at ""'), findsOneWidget);
+      expect(await w.of('library').shell.host.open('settings'), isFalse);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('one app alone has no tabs', (tester) async {
+    for (final width in [1000.0, 400.0]) {
+      final w = _World(
+        at: 'library/s/7',
+        settings: false,
+        unlisted: {'chat', 'studio'},
+      );
+      await w.show(tester, width: width);
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
+      final page = tester.element(find.text('library at "s/7"'));
+      await w.of('library').shell.host.open('chat');
+      await tester.pumpAndSettle();
+      expect(find.text('LIBRARY'), findsOneWidget);
+      expect(
+        tester.element(find.text('library at "s/7"', skipOffstage: false)),
+        same(page),
+        reason: 'the tabs come beside it',
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('one app and settings are two tabs', (tester) async {
+    final w = _World(unlisted: {'chat', 'studio'});
+    await w.show(tester);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('the shell\'s own'), findsOneWidget);
+  });
+
+  testWidgets('an unlisted app has a tab only while one is in it', (
+    tester,
+  ) async {
+    for (final width in [1000.0, 400.0]) {
+      final w = _World(unlisted: {'chat'});
+      await w.show(tester, width: width);
+      expect(find.text('CHAT'), findsNothing);
+      final host = w.of('library').shell.host;
+      expect(host.has('chat'), isTrue);
+      expect(await host.open('chat', 'c/1'), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.text('CHAT'), findsOneWidget);
+      expect(find.text('chat at "c/1"'), findsOneWidget);
+      await tester.tap(find.text('LIBRARY'));
+      await tester.pumpAndSettle();
+      expect(find.text('CHAT'), findsNothing);
+      expect(
+        find.text('chat at "c/1"', skipOffstage: false),
+        findsOneWidget,
+        reason: 'left as it was',
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('before the person goes, every app saves what it can', (
+    tester,
+  ) async {
+    final w = _World();
+    Future<void> nothing() async {
+      expect(w.exit.losing, isEmpty);
+      expect(await w.exit.settle(), isTrue);
+    }
+
+    await nothing();
+    await w.show(tester);
+    await nothing();
+    w.of('chat').unsaved = true;
+    expect(w.exit.losing, {'chat'});
+    expect(await w.exit.settle(), isFalse);
+    expect(w.of('library').settled, 2, reason: 'asked, though chat would lose');
+
+    // Of another account, the apps are others.
+    w.who.sign(_bo);
+    await tester.pumpAndSettle();
+    await nothing();
+    await tester.pumpWidget(const SizedBox());
+    expect(w.exit.losing, isEmpty);
   });
 
   testWidgets('settings are the shell\'s, then those of the apps that have '

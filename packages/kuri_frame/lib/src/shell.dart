@@ -22,16 +22,42 @@ const _lastKey = 'kuri.last';
 bool _starts(Entry app) => app is KuriApp;
 
 /// The trail of a shell with [apps] on [device]: from the address, or the app
-/// this device was in last, or [start].
-Trail trailOf(List<Entry> apps, Device device, {required String start}) {
+/// this device was in last, or [start]. Without [settings] the shell has none.
+Trail trailOf(
+  List<Entry> apps,
+  Device device, {
+  required String start,
+  bool settings = true,
+}) {
   bool has(String id) =>
-      id == settingsId || apps.any((a) => a.id == id && _starts(a));
+      id == settingsId && settings || apps.any((a) => a.id == id && _starts(a));
   final last = device.read(_lastKey);
   return Trail(
     device.history,
     start: last != null && has(last) ? last : start,
     has: has,
   );
+}
+
+/// What whoever mounts a [HomeShell] asks of it before the person goes: signs
+/// out, takes another account, or loads a new version.
+final class ShellExit {
+  Map<String, Running> _running = const {};
+
+  /// The apps that would lose something if they were stopped now, by id.
+  Set<String> get losing => {
+    for (final MapEntry(key: id, value: app) in _running.entries)
+      if (app.loses) id,
+  };
+
+  /// Has every app save what it can, and answers whether nothing would be
+  /// lost then. On a no, ask the person.
+  Future<bool> settle() async {
+    final settled = await Future.wait([
+      for (final app in _running.values) app.settle(),
+    ]);
+    return settled.every((nothingLost) => nothingLost);
+  }
 }
 
 class HomeShell extends StatefulWidget {
@@ -42,9 +68,11 @@ class HomeShell extends StatefulWidget {
     required this.backend,
     required this.device,
     required this.trail,
-    required this.settings,
+    this.settings,
     this.beside = const [],
     this.addresses = const {},
+    this.unlisted = const {},
+    this.exit,
   });
 
   final List<Entry> apps;
@@ -52,13 +80,23 @@ class HomeShell extends StatefulWidget {
   /// Where the home says the apps are that run elsewhere.
   final Map<String, Uri> addresses;
 
+  /// The apps of [apps] that have a tab only while the person is in them: an
+  /// address leads there, and nothing here says so.
+  final Set<String> unlisted;
+
+  final ShellExit? exit;
+
   final Who who;
-  final Backend backend;
+
+  /// The services as an account reaches them, asked for once when it comes:
+  /// what its apps still send after another came goes out as theirs.
+  final Backend Function(Dot me) backend;
   final Device device;
   final Trail trail;
 
-  /// The shell's own part of the settings; each app's follows it.
-  final WidgetBuilder settings;
+  /// The shell's own part of the settings; each app's follows it. With
+  /// neither there is no tab for them.
+  final WidgetBuilder? settings;
 
   /// What stands under the tabs where they are in a column.
   final List<Widget> beside;
@@ -107,6 +145,7 @@ class _HomeShellState extends State<HomeShell> {
     _device
       ..takes = (() => _hosts[_at.app]?.takesDrops ?? false)
       ..loses = () => _running.values.any((app) => app.loses);
+    widget.exit?._running = _running;
   }
 
   @override
@@ -144,12 +183,13 @@ class _HomeShellState extends State<HomeShell> {
     // What the one before looked at is not the next one's to see.
     if (another) widget.trail.go((app: _at.app, place: ''), replace: true);
     if (dot != null) {
+      final backend = widget.backend(dot);
       for (final app in widget.apps.whereType<KuriApp>()) {
         final host = _hosts[app.id] = _AppHost(this, app, dot.id);
         _running[app.id] = app.start(
           Shell(
             who: widget.who,
-            backend: _Declared(widget.backend, app.contracts),
+            backend: _Declared(backend, app.contracts),
             host: host,
           ),
         );
@@ -192,11 +232,21 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  /// The apps to list: one elsewhere only where the home has it.
-  List<Entry> get _listed => [
+  /// The apps there are: one elsewhere only where the home has it.
+  List<Entry> get _apps => [
     for (final app in widget.apps)
       if (app is KuriApp || widget.addresses.containsKey(app.id)) app,
   ];
+
+  /// Those of them that have a tab now.
+  List<Entry> get _listed => [
+    for (final app in _apps)
+      if (app.id == _at.app || !widget.unlisted.contains(app.id)) app,
+  ];
+
+  bool get _hasSettings =>
+      widget.settings != null ||
+      widget.apps.any((app) => app is KuriApp && app.settings);
 
   /// Opens the app [id], at [place] or, without one, where it was left.
   bool _open(String id, [String? place]) {
@@ -211,7 +261,7 @@ class _HomeShellState extends State<HomeShell> {
       return true;
     }
     final host = _hosts[id];
-    if (host == null && id != settingsId) return false;
+    if (host == null && !(id == settingsId && _hasSettings)) return false;
     widget.trail.go((app: id, place: place ?? host?.place.value ?? ''));
     return true;
   }
@@ -291,7 +341,7 @@ class _HomeShellState extends State<HomeShell> {
         key: _body,
         children: [
           for (final id in [
-            for (final app in listed)
+            for (final app in widget.apps)
               if (app is KuriApp) app.id,
             settingsId,
           ])
@@ -314,6 +364,10 @@ class _HomeShellState extends State<HomeShell> {
         : listed.indexWhere((a) => a.id == at);
     void select(int i) => _open(i == listed.length ? settingsId : listed[i].id);
 
+    // One alone needs no tabs.
+    if (listed.length + (_hasSettings ? 1 : 0) < 2) {
+      return SafeArea(child: body);
+    }
     return LayoutBuilder(
       builder: (context, box) {
         if (box.maxWidth < narrowWidth) {
@@ -326,10 +380,11 @@ class _HomeShellState extends State<HomeShell> {
                 destinations: [
                   for (final app in listed)
                     NavigationDestination(icon: _icon(app), label: _name(app)),
-                  NavigationDestination(
-                    icon: const Icon(Icons.settings_outlined),
-                    label: ShellWords.of(context).settings,
-                  ),
+                  if (_hasSettings)
+                    NavigationDestination(
+                      icon: const Icon(Icons.settings_outlined),
+                      label: ShellWords.of(context).settings,
+                    ),
                 ],
               ),
             ],
@@ -349,10 +404,11 @@ class _HomeShellState extends State<HomeShell> {
                       icon: _icon(app),
                       label: Text(_name(app)),
                     ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.settings_outlined),
-                    label: Text(ShellWords.of(context).settings),
-                  ),
+                  if (_hasSettings)
+                    NavigationRailDestination(
+                      icon: const Icon(Icons.settings_outlined),
+                      label: Text(ShellWords.of(context).settings),
+                    ),
                 ],
               ),
               const VerticalDivider(width: 1),
@@ -369,7 +425,7 @@ class _HomeShellState extends State<HomeShell> {
 class _Settings extends StatelessWidget {
   const _Settings({required this.own, required this.apps});
 
-  final WidgetBuilder own;
+  final WidgetBuilder? own;
   final Map<String, WidgetBuilder> apps;
 
   @override
@@ -380,7 +436,7 @@ class _Settings extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          own(context),
+          ?own?.call(context),
           for (final MapEntry(key: name, value: settings) in apps.entries) ...[
             const SizedBox(height: 32),
             Text(name, style: Theme.of(context).textTheme.titleLarge),
@@ -478,7 +534,7 @@ final class _AppHost implements Host {
   }
 
   @override
-  bool has(String id) => _shell._listed.any((a) => a.id == id);
+  bool has(String id) => _shell._apps.any((a) => a.id == id);
   @override
   Future<bool> open(String id, [String place = '']) async =>
       !_ended && _shell._open(id, place);
