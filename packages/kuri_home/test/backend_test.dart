@@ -352,4 +352,98 @@ void main() {
       );
     });
   });
+
+  group('a file', () {
+    final whole = Uint8List.fromList(List.generate(40, (i) => i));
+
+    Future<Download> get(FakeStream stream, [FakeClient? client]) =>
+        LinkBackend(
+          (_) async =>
+              client ?? FakeClient(const {}, streams: {'page': stream}),
+        ).download('library/1', 'page', {'page': 2, 'size': null});
+
+    test(
+      'is the bytes of the service\'s stream, which is then freed',
+      () async {
+        final stream = FakeStream(whole, chunk: 16);
+        final client = FakeClient(const {}, streams: {'page': stream});
+        final file = await get(stream, client);
+        expect(client.asked.single.args, {'page': 2}, reason: 'none unsaid');
+        expect((file.length, file.type), (null, ''));
+        expect(await file.bytes.expand((b) => b).toList(), whole);
+        expect(stream.finished, 1);
+        expect(stream.disposed, 1);
+      },
+    );
+
+    test('comes though this side could not be ended', () async {
+      final stream = FakeStream(whole, breaksOnFinish: true);
+      final file = await get(stream);
+      expect(await file.bytes.expand((b) => b).toList(), whole);
+    });
+
+    test('that is refused says so before it begins', () async {
+      final client = FakeClient(
+        const {},
+        streams: {
+          'page': const LinkError(
+            fault: FaultCode.app,
+            message: 'bad_range: page 9',
+          ),
+        },
+      );
+      await expectLater(
+        get(FakeStream(whole), client),
+        throwsA(_refused('bad_range')),
+      );
+    });
+
+    test('cut short ends with an error, and is freed', () async {
+      final stream = FakeStream(whole, chunk: 16, breaksAfter: 16);
+      final file = await get(stream);
+      await expectLater(
+        file.bytes,
+        emitsInOrder([
+          hasLength(16),
+          emitsError(_refused('unreachable', offline: true)),
+          emitsDone,
+        ]),
+      );
+      expect(stream.disposed, 1);
+    });
+
+    test('given up on is freed, begun or not', () async {
+      final never = FakeStream(whole);
+      final file = await get(never);
+      file
+        ..cancel()
+        ..cancel();
+      expect(never.disposed, 1);
+      await expectLater(file.bytes, emitsError(_refused('cancelled')));
+      expect(never.disposed, 1);
+
+      final begun = FakeStream(whole, chunk: 16);
+      final half = await get(begun);
+      final got = <int>[];
+      Object? error;
+      try {
+        await for (final part in half.bytes) {
+          got.addAll(part);
+          half.cancel();
+        }
+      } catch (e) {
+        error = e;
+      }
+      expect(got, hasLength(16));
+      expect(error, _refused('cancelled'));
+      expect(begun.disposed, 1);
+    });
+
+    test('nobody listens to any more is freed', () async {
+      final stream = FakeStream(whole, chunk: 16);
+      final file = await get(stream);
+      expect(await file.bytes.first, hasLength(16));
+      expect(stream.disposed, 1);
+    });
+  });
 }

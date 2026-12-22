@@ -203,8 +203,11 @@ final class _Declared implements Backend {
   );
 
   @override
-  Future<Download> download(String contract, String id) async =>
-      _for(contract).download(contract, id);
+  Future<Download> download(
+    String contract,
+    String method, [
+    Object? args,
+  ]) async => _for(contract).download(contract, method, args);
 }
 
 final class _AppHost implements Host {

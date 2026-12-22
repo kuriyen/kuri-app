@@ -121,8 +121,8 @@ void main() {
     test('a file served comes down whole, with its type', () async {
       final b = FakeBackend();
       final data = List.generate(10, (i) => i);
-      b.serve('drive/1', 'f_1', data, type: 'text/plain');
-      final d = await b.download('drive/1', 'f_1');
+      b.serve('drive/1', 'file', (_) => data, type: 'text/plain');
+      final d = await b.download('drive/1', 'file');
       expect(d.length, 10);
       expect(d.type, 'text/plain');
       expect(await d.bytes.expand((c) => c).toList(), data);
@@ -130,8 +130,8 @@ void main() {
 
     test('a download cancelled ends with cancelled', () async {
       final b = FakeBackend();
-      b.serve('drive/1', 'f_1', List.filled(10, 0));
-      final d = await b.download('drive/1', 'f_1');
+      b.serve('drive/1', 'file', (_) => List.filled(10, 0));
+      final d = await b.download('drive/1', 'file');
       final got = <int>[];
       final done = Completer<Object>();
       d.bytes.listen((c) {
@@ -145,8 +145,8 @@ void main() {
 
     test('a download sends nothing while paused', () async {
       final b = FakeBackend();
-      b.serve('drive/1', 'f_1', List.filled(10, 0));
-      final d = await b.download('drive/1', 'f_1');
+      b.serve('drive/1', 'file', (_) => List.filled(10, 0));
+      final d = await b.download('drive/1', 'file');
       final got = <int>[];
       Object? error;
       try {
@@ -170,8 +170,8 @@ void main() {
       await runZoned(
         () async {
           final b = FakeBackend();
-          b.serve('drive/1', 'f_1', List.filled(64, 1));
-          final d = await b.download('drive/1', 'f_1');
+          b.serve('drive/1', 'file', (_) => List.filled(64, 1));
+          final d = await b.download('drive/1', 'file');
           final sub = d.bytes.listen((_) {});
           await sub.cancel();
         },
@@ -192,8 +192,8 @@ void main() {
         await runZoned(
           () async {
             final b = FakeBackend();
-            b.serve('drive/1', 'f_1', List.filled(64, 1));
-            final d = await b.download('drive/1', 'f_1');
+            b.serve('drive/1', 'file', (_) => List.filled(64, 1));
+            final d = await b.download('drive/1', 'file');
             final got = Completer<void>();
             late final StreamSubscription<List<int>> sub;
             sub = d.bytes.listen((_) {
@@ -218,8 +218,8 @@ void main() {
 
     test('a download is one stream, listened to once', () async {
       final b = FakeBackend();
-      b.serve('drive/1', 'f_1', List.filled(10, 1));
-      final d = await b.download('drive/1', 'f_1');
+      b.serve('drive/1', 'file', (_) => List.filled(10, 1));
+      final d = await b.download('drive/1', 'file');
       expect(identical(d.bytes, d.bytes), isTrue);
       final first = d.bytes.listen((_) {});
       expect(() => d.bytes.listen((_) {}), throwsStateError);
@@ -228,8 +228,8 @@ void main() {
 
     test('cancelling a download and its subscription raises nothing', () async {
       final b = FakeBackend();
-      b.serve('drive/1', 'f_1', List.filled(64, 1));
-      final d = await b.download('drive/1', 'f_1');
+      b.serve('drive/1', 'file', (_) => List.filled(64, 1));
+      final d = await b.download('drive/1', 'file');
       final sub = d.bytes.listen((_) {});
       await Future<void>.delayed(Duration.zero);
       d.cancel();
@@ -238,7 +238,7 @@ void main() {
 
     test('an empty download cancelled ends with cancelled', () async {
       final b = FakeBackend();
-      b.serve('drive/1', 'empty', const []);
+      b.serve('drive/1', 'empty', (_) => const []);
       final d = (await b.download('drive/1', 'empty'))..cancel();
       await expectLater(
         d.bytes,
@@ -250,9 +250,31 @@ void main() {
       expect(await whole.bytes.toList(), isEmpty);
     });
 
+    test(
+      'is asked for with arguments, and may not say how long it is',
+      () async {
+        final b = FakeBackend();
+        b.serve('library/1', 'page', (args) {
+          final page = (args! as Map)['page'] as int;
+          if (page > 1) throw const BackendError('bad_range');
+          return [page];
+        }, sized: false);
+        final d = await b.download('library/1', 'page', {'page': 1});
+        expect(d.length, isNull);
+        expect(await d.bytes.single, [1]);
+        await expectLater(
+          b.download('library/1', 'page', {'page': 2}),
+          throwsA(
+            isA<BackendError>().having((e) => e.code, 'code', 'bad_range'),
+          ),
+        );
+        expect(b.calls, ['library/1 page', 'library/1 page']);
+      },
+    );
+
     test('a file not served is not found', () {
       expect(
-        () => FakeBackend().download('drive/1', 'f_9'),
+        () => FakeBackend().download('drive/1', 'other'),
         throwsA(isA<BackendError>().having((e) => e.code, 'code', 'not_found')),
       );
     });

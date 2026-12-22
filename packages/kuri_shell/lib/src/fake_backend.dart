@@ -117,35 +117,46 @@ final class FakeBackend implements Backend {
 
   int _uploads = 0;
 
-  final Map<(String, String), (List<int>, String)> _files = {};
+  final Map<(String, String), Download Function(Object? args)> _files = {};
 
-  /// Makes [download] of [id] from [contract] give [bytes] as [type].
+  /// Makes [download] of [method] from [contract] give what [answer] says for
+  /// its arguments, or throws, as [type]; its length told only if [sized].
   void serve(
     String contract,
-    String id,
-    List<int> bytes, {
+    String method,
+    List<int> Function(Object? args) answer, {
     String type = 'application/octet-stream',
-  }) => _files[(contract, id)] = (bytes, type);
+    bool sized = true,
+  }) =>
+      _files[(contract, method)] = (args) =>
+          _FakeDownload(answer(args), type, sized: sized);
 
   @override
-  Future<Download> download(String contract, String id) async {
-    final file = _files[(contract, id)];
+  Future<Download> download(
+    String contract,
+    String method, [
+    Object? args,
+  ]) async {
+    calls.add('$contract $method');
+    checkValue(args);
+    final file = _files[(contract, method)];
     if (file == null) throw const BackendError('not_found');
-    return _FakeDownload(file.$1, file.$2);
+    return file(args);
   }
 }
 
 final class _FakeDownload implements Download {
-  _FakeDownload(this._data, this.type);
+  _FakeDownload(this._data, this.type, {required this.sized});
 
   final List<int> _data;
+  final bool sized;
   bool _cancelled = false;
 
   @override
   final String type;
 
   @override
-  int get length => _data.length;
+  int? get length => sized ? _data.length : null;
 
   /// The file in chunks of at most 4 bytes, one stream for the download,
   /// listened to once; once cancelled, it ends with `cancelled`, an empty

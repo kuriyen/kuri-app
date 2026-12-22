@@ -135,7 +135,7 @@ class LinkBackend implements Backend {
     ).events;
   }
 
-  /// No contract here takes or gives a file this way yet.
+  /// No contract here takes a file this way yet.
   @override
   Transfer upload(
     String contract,
@@ -147,9 +147,72 @@ class LinkBackend implements Backend {
     Object? args,
   }) => throw UnsupportedError('no way yet to send a file to $contract');
 
+  /// The bytes of one stream of the service's, which says neither how many
+  /// there are nor of what type.
   @override
-  Future<Download> download(String contract, String id) =>
-      throw UnsupportedError('no way yet to get a file from $contract');
+  Future<Download> download(
+    String contract,
+    String method, [
+    Object? args,
+  ]) async {
+    try {
+      return _Fetched(await _app(contract).open(method, _map(args)));
+    } catch (e) {
+      throw _error(e);
+    }
+  }
+}
+
+class _Fetched implements Download {
+  _Fetched(this._stream);
+
+  final LinkStream _stream;
+  var _begun = false;
+  var _cancelled = false;
+  var _freed = false;
+
+  @override
+  int? get length => null;
+
+  @override
+  String get type => '';
+
+  /// A stream that is cut fails to be read, so its end is the file's.
+  @override
+  late final Stream<List<int>> bytes = _read();
+
+  Stream<List<int>> _read() async* {
+    _begun = true;
+    try {
+      // Nothing goes the other way. The file comes whether or not the end of
+      // this side reaches the service.
+      try {
+        await _stream.finish();
+      } catch (_) {}
+      while (true) {
+        final part = _cancelled ? null : await _stream.read(max: 1 << 18);
+        if (part == null || _cancelled) throw const BackendError('cancelled');
+        if (part.isEmpty) return;
+        yield part;
+      }
+    } catch (e) {
+      throw _error(e);
+    } finally {
+      _free();
+    }
+  }
+
+  /// At once, not when the garbage collector comes by.
+  void _free() {
+    if (!_freed) _stream.dispose();
+    _freed = true;
+  }
+
+  @override
+  void cancel() {
+    _cancelled = true;
+    if (!_begun) _free();
+  }
 }
 
 Map<String, Object?> _map(Object? args) => switch (args) {

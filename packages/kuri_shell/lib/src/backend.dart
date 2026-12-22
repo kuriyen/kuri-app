@@ -49,11 +49,10 @@ abstract interface class Backend {
     Object? args,
   });
 
-  /// Its length and type are known once the answer has begun.
-  ///
-  /// That its bytes end is no proof that they are all there: count them
-  /// against the length, or check them against the file's digest.
-  Future<Download> download(String contract, String id);
+  /// Gets a file from [method] of [contract], asked with [args] as a call
+  /// is: a message's attachment, a page of a book. Answers once the file has
+  /// begun, and what refuses it is a [BackendError] here.
+  Future<Download> download(String contract, String method, [Object? args]);
 }
 
 /// One event of a stream. [resume] is opaque: given back as `from`, the
@@ -113,8 +112,17 @@ abstract interface class Transfer {
 
 /// A file on its way down.
 abstract interface class Download {
-  int get length;
+  /// Null where the service does not say.
+  int? get length;
+
+  /// Its media type; empty where the service does not say.
   String get type;
+
+  /// Listened to once. Where there is a [length], count them: that they end
+  /// is then no proof that they are all there. Where there is none, a file cut
+  /// short ends with a [BackendError].
   Stream<List<int>> get bytes;
+
+  /// Gives up on what has not come yet: [bytes] ends with `cancelled`.
   void cancel();
 }
