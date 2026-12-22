@@ -12,6 +12,7 @@ import 'package:wabisabi/theme/wab_colors.dart';
 
 import 'library.dart';
 import 'library_client.dart' show Format;
+import 'strings.dart';
 
 /// At this width and wider, a screen wider than it is tall shows two
 /// pages, unless the person chose otherwise for the work.
@@ -360,23 +361,27 @@ class _ReaderState extends State<Reader> {
 
   /// A volume whose pages are not images: said so, and the way on is a
   /// turn into the next.
-  Widget _unreadable(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Text(
-        volume.pages < 1
-            ? 'This has no pages to show.'
-            : volume.format == Format.epub
-            ? 'This is an EPUB, which cannot be read here yet.'
-            : 'This is in a form that cannot be read here yet.',
-        key: ValueKey('unreadable $_volume'),
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.titleMedium,
+  Widget _unreadable(BuildContext context) {
+    final words = LibraryStrings.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(
+          volume.pages < 1
+              ? words.noPagesLong
+              : volume.format == Format.epub
+              ? words.epubLong
+              : words.otherFormLong,
+          key: ValueKey('unreadable $_volume'),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _top(BuildContext context, bool two) {
+    final words = LibraryStrings.of(context);
     final wab = WabColors.of(context);
     final rtl = direction == Direction.rtl;
     return Material(
@@ -397,7 +402,9 @@ class _ReaderState extends State<Reader> {
             ),
             if (work.multiVolume)
               PopupMenuButton<int>(
-                tooltip: 'Volumes',
+                tooltip: work.series != null
+                    ? words.chaptersHere
+                    : words.volumesHere,
                 icon: const Icon(Icons.library_books_outlined),
                 onSelected: (v) => _goto(v, 1),
                 itemBuilder: (_) => [
@@ -410,9 +417,7 @@ class _ReaderState extends State<Reader> {
                 ],
               ),
             IconButton(
-              tooltip: rtl
-                  ? 'Pages turn right to left'
-                  : 'Pages turn left to right',
+              tooltip: rtl ? words.turnsLeft : words.turnsRight,
               icon: Icon(
                 rtl
                     ? Icons.format_textdirection_r_to_l
@@ -422,7 +427,7 @@ class _ReaderState extends State<Reader> {
             ),
             if (work.scan == Scan.leaf)
               IconButton(
-                tooltip: two ? 'Two pages' : 'One page',
+                tooltip: two ? words.twoPages : words.onePage,
                 icon: Icon(two ? Icons.menu_book : Icons.description_outlined),
                 onPressed: () => library.setTwoPages(work, !two),
               ),

@@ -319,15 +319,3 @@ class LibraryClient {
     return image.takeBytes();
   }
 }
-
-/// What to tell a person when the library refused or failed them, in words
-/// rather than the wire's code.
-String libraryTrouble(Object e) => switch (e) {
-  BackendError(code: 'no_person') =>
-    'This device isn\'t paired for a person yet. Ask whoever keeps the home '
-        'to pair it for you.',
-  BackendError(code: 'not_found') => 'Not found, or not yours to read.',
-  BackendError(code: 'denied') =>
-    'This page\'s pairing does not include the library.',
-  _ => 'The library can\'t be reached right now.',
-};

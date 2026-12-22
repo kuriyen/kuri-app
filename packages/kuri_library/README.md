@@ -13,8 +13,7 @@ where they are, which the home keeps.
 Where the home's library cannot be reached, it shows a sample made up here,
 with positions kept in memory, and says why.
 
-- `lib/src/library_client.dart`: the contract's calls, and what a refusal is
-  in words.
+- `lib/src/library_client.dart`: the contract's calls.
 - `lib/src/library.dart`: works, shelves and positions, as the screens see
   them.
 - `lib/src/home_library.dart`: those from the home. A page is fetched once and
@@ -22,6 +21,9 @@ with positions kept in memory, and says why.
   app is stopped.
 - `lib/src/sample_library.dart`: those from the sample.
 - `lib/src/library_view.dart`, `lib/src/reader.dart`: the screens.
+- `lib/src/strings.dart`: every word on them, in English and Chinese, and what
+  a refusal is in words. The model keeps the refusal itself, so that the words
+  follow the device's language.
 
 [docs/media-front.md](https://github.com/kuriyen/kuri-pub/blob/main/docs/media-front.md)
 is its design.

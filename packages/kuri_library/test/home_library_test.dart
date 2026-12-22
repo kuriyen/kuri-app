@@ -15,10 +15,12 @@ import 'package:kuri_library/src/library_client.dart';
 import 'package:kuri_library/src/library_view.dart';
 import 'package:kuri_library/src/reader.dart';
 import 'package:kuri_library/src/sample_library.dart';
+import 'package:kuri_library/src/strings.dart';
 import 'package:wabisabi/theme/wab_theme.dart';
 
 import 'fake_library.dart';
 
+final words = LibraryStrings.en;
 const wide = Size(1400, 1000);
 const phone = Size(400, 800);
 const rest = Duration(seconds: 3);
@@ -1172,13 +1174,13 @@ void main() {
         'coming once a minute has', (tester) async {
       await waitFor(tester, Completer<Uint8List>().future);
       await tester.pump(FetchedPage.slow);
-      expect(said(tester), FetchedPage.slowNote);
+      expect(said(tester), words.slow);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
       await tester.pump(FetchedPage.long - FetchedPage.slow - moment);
-      expect(said(tester), FetchedPage.slowNote);
+      expect(said(tester), words.slow);
       await tester.pump(moment);
-      expect(said(tester), '${FetchedPage.slowNote} ${FetchedPage.longNote}');
+      expect(said(tester), '${words.slow} ${words.long}');
     });
 
     testWidgets('the page come takes the place of what was said', (
@@ -1220,7 +1222,7 @@ void main() {
       await waitFor(tester, Completer<Uint8List>().future);
       expect(wait, findsNothing);
       await tester.pump(FetchedPage.slow);
-      expect(said(tester), FetchedPage.slowNote);
+      expect(said(tester), words.slow);
     });
 
     testWidgets('an image fetched again keeps the page shown, and says '
@@ -1247,7 +1249,7 @@ void main() {
       expect(find.text(trouble), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       await tester.pump(FetchedPage.slow);
-      expect(said(tester), FetchedPage.slowNote);
+      expect(said(tester), words.slow);
     });
 
     testWidgets('the reader left leaves no wait timed', (tester) async {

@@ -8,7 +8,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:kuri_shell/kuri_shell.dart' show BackendError;
 
-import 'library_client.dart' show Format, ListItem, libraryTrouble, maxQuery;
+import 'library_client.dart' show Format, ListItem, maxQuery;
 
 /// The order pages are turned in. A work in vertical Chinese is read right
 /// to left: the next page is on the left.
@@ -276,17 +276,18 @@ class Library extends ChangeNotifier {
 
   List<Work> works = const [];
   bool loading = false;
-  String? error;
+  Object? error;
 
-  /// Why the sample is shown in place of the library, in words.
-  String? notice;
+  /// Why the sample is shown in place of the library. The words for it, as
+  /// for each failure below, are the screen's (`LibraryStrings.why`).
+  Object? notice;
 
   /// Whether the source has more works than those read so far, and the
   /// last page of them read.
   bool more = false;
   int _page = 0;
   bool loadingMore = false;
-  String? moreError;
+  Object? moreError;
 
   /// The shelves the source keeps, and the one shown; none for all works.
   List<LibraryShelf> shelves = const [];
@@ -321,8 +322,8 @@ class Library extends ChangeNotifier {
     if (shelf?.kind == ShelfKind.wanted) await showShelf(shelf);
   }
 
-  /// Why the shelf shown could not be read, in words.
-  String? shelfError;
+  /// Why the shelf shown could not be read.
+  Object? shelfError;
   int _shelving = 0;
 
   /// Every work read from the source so far, by key: those on the shelf
@@ -369,12 +370,12 @@ class Library extends ChangeNotifier {
       final fallback = _fallback;
       if (fallback != null) {
         _fallback = null;
-        notice = libraryTrouble(e);
+        notice = e;
         source = fallback.$1;
         progress = fallback.$2;
         return load();
       }
-      error = libraryTrouble(e);
+      error = e;
     }
     // The shelves are known either way; whether it is loading, only the
     // last shelf chosen says.
@@ -400,7 +401,7 @@ class Library extends ChangeNotifier {
       _page++;
     } catch (e) {
       if (mine != _shelving) return;
-      moreError = libraryTrouble(e);
+      moreError = e;
     }
     loadingMore = false;
     notifyListeners();
@@ -455,7 +456,7 @@ class Library extends ChangeNotifier {
       }
     } catch (e) {
       if (mine != _shelving) return;
-      shelfError = libraryTrouble(e);
+      shelfError = e;
     }
     loading = false;
     notifyListeners();
@@ -556,11 +557,11 @@ class Library extends ChangeNotifier {
   /// How long typing rests before a source that searches itself is asked.
   static const searchAfter = Duration(milliseconds: 400);
 
-  /// What the source found for the query, once it answers; why not, in
-  /// words, if it does not.
+  /// What the source found for the query, once it answers; why not, if it
+  /// does not.
   List<Work>? found;
   bool searching = false;
-  String? searchError;
+  Object? searchError;
   Timer? _searchTimer;
   int _searches = 0;
 
@@ -602,7 +603,7 @@ class Library extends ChangeNotifier {
         found = learned;
       } catch (e) {
         if (mine != _searches) return;
-        searchError = libraryTrouble(e);
+        searchError = e;
       }
       searching = false;
       notifyListeners();

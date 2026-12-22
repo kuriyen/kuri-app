@@ -189,26 +189,4 @@ void main() {
     bridge.file = FakeFile([onePixel.sublist(0, 16)], breaks: cut);
     await expectLater(library.page(1000, 0), throwsA(cut));
   });
-
-  test('each refusal is told in words', () {
-    expect(
-      libraryTrouble(fault('no_person', 'device abc')),
-      startsWith('This device isn\'t paired for a person yet.'),
-    );
-    expect(
-      libraryTrouble(fault('not_found', 'chapter 9')),
-      'Not found, or not yours to read.',
-    );
-    for (final other in [
-      fault('storage', 'kavita said 500'),
-      const BackendError('unreachable', offline: true),
-      StateError('broken'),
-    ]) {
-      expect(libraryTrouble(other), 'The library can\'t be reached right now.');
-    }
-    expect(
-      libraryTrouble(fault('denied', 'no')),
-      'This page\'s pairing does not include the library.',
-    );
-  });
 }

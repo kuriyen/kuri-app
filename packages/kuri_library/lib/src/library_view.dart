@@ -3,13 +3,14 @@
 // `library.dart`; the reader is `reader.dart`.
 
 import 'package:flutter/material.dart';
+import 'package:wabisabi/parts.dart';
 import 'package:wabisabi/theme/wab_colors.dart';
 import 'package:wabisabi/tokens/spacing.dart';
 
 import 'library.dart';
-import 'library_client.dart' show Format, ListItem, libraryTrouble;
-import 'package:wabisabi/parts.dart';
+import 'library_client.dart' show Format, ListItem;
 import 'reader.dart';
+import 'strings.dart';
 
 /// At this width and wider the collections stand in a column of their own.
 const collectionsWidth = 840.0;
@@ -91,6 +92,7 @@ class _LibraryTabState extends State<LibraryTab> {
     final finding = library.showsFound;
     final onList = !finding && library.shelf?.kind == ShelfKind.readingList;
     final inner = width - 2 * pad;
+    final words = LibraryStrings.of(context);
     // Three across even on a phone: a cover is there to be told from the
     // next, and a column of two leaves a screen showing four books.
     final columns = ((inner + _gap) / (_coverWidth + _gap)).floor().clamp(
@@ -107,7 +109,7 @@ class _LibraryTabState extends State<LibraryTab> {
         if (library.notice case final notice?)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(pad, 12, pad, 0),
-            sliver: SliverToBoxAdapter(child: _Notice(notice)),
+            sliver: SliverToBoxAdapter(child: _Notice(words.why(notice))),
           ),
         if (!wide)
           SliverPadding(
@@ -123,13 +125,13 @@ class _LibraryTabState extends State<LibraryTab> {
             hasScrollBody: false,
             child: Center(child: CircularProgressIndicator()),
           )
-        else if (library.error != null)
+        else if (library.error case final why?)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Empty(
               icon: Icons.error_outline,
-              title: 'The library is out of reach',
-              body: library.error!,
+              title: words.outOfReach,
+              body: words.why(why),
             ),
           )
         else if (finding && library.searching)
@@ -137,31 +139,31 @@ class _LibraryTabState extends State<LibraryTab> {
             hasScrollBody: false,
             child: Center(child: CircularProgressIndicator()),
           )
-        else if (finding && library.searchError != null)
+        else if (library.searchError case final why? when finding)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Empty(
               icon: Icons.error_outline,
-              title: library.searchError!,
-              body: 'Search again in a while.',
+              title: words.why(why),
+              body: words.searchAgain,
             ),
           )
-        else if (!finding && library.shelfError != null)
+        else if (library.shelfError case final why? when !finding)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Empty(
               icon: Icons.error_outline,
-              title: library.shelfError!,
-              body: 'Another shelf, or this one again in a while.',
+              title: words.why(why),
+              body: words.shelfAgain,
             ),
           )
         else if (!finding && library.shelf == null && library.works.isEmpty)
-          const SliverFillRemaining(
+          SliverFillRemaining(
             hasScrollBody: false,
             child: Empty(
               icon: Icons.auto_stories_outlined,
-              title: 'No books here yet',
-              body: 'Books in the home\'s library show up here.',
+              title: words.noBooks,
+              body: words.noBooksWhy,
             ),
           )
         else ...[
@@ -169,7 +171,10 @@ class _LibraryTabState extends State<LibraryTab> {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(pad, 28, pad, 12),
               sliver: SliverToBoxAdapter(
-                child: SectionHeader(title: 'Reading', count: reading.length),
+                child: SectionHeader(
+                  title: words.reading,
+                  count: reading.length,
+                ),
               ),
             ),
             SliverToBoxAdapter(
@@ -194,23 +199,24 @@ class _LibraryTabState extends State<LibraryTab> {
             sliver: SliverToBoxAdapter(
               child: SectionHeader(
                 title: finding
-                    ? 'Found'
-                    : library.shelf?.title ??
-                          (library.collection.isEmpty
-                              ? 'All books'
-                              : library.collection.join(' › ')),
+                    ? words.found
+                    : switch (library.shelf) {
+                        final shelf? => words.shelf(shelf),
+                        null when library.collection.isEmpty => words.allBooks,
+                        null => library.collection.join(' › '),
+                      },
                 count: onList ? library.listed.length : shown.length,
               ),
             ),
           ),
           if (onList)
             library.listed.isEmpty
-                ? const SliverFillRemaining(
+                ? SliverFillRemaining(
                     hasScrollBody: false,
                     child: Empty(
                       icon: Icons.playlist_remove,
-                      title: 'Nothing on this list yet',
-                      body: 'Chapters put on it show up here, in its order.',
+                      title: words.listEmpty,
+                      body: words.listEmptyWhy,
                     ),
                   )
                 : SliverPadding(
@@ -231,15 +237,15 @@ class _LibraryTabState extends State<LibraryTab> {
                   (library.source.keepsShelves
                       ? !finding
                       : library.query.trim().isEmpty)
-                  ? const Empty(
+                  ? Empty(
                       icon: Icons.auto_stories_outlined,
-                      title: 'Nothing on this shelf yet',
-                      body: 'Books put on it show up here.',
+                      title: words.shelfEmpty,
+                      body: words.shelfEmptyWhy,
                     )
                   : Empty(
                       icon: Icons.search_off,
-                      title: 'Nothing here holds "${library.query}"',
-                      body: 'Other words, or another collection.',
+                      title: words.nothingHolds(library.query),
+                      body: words.nothingHoldsWhy,
                     ),
             )
           else
@@ -281,7 +287,7 @@ class _LibraryTabState extends State<LibraryTab> {
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            why,
+            LibraryStrings.of(context).why(why),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ),
@@ -290,7 +296,7 @@ class _LibraryTabState extends State<LibraryTab> {
             ? const CircularProgressIndicator()
             : OutlinedButton(
                 onPressed: library.loadMore,
-                child: const Text('More'),
+                child: Text(LibraryStrings.of(context).more),
               ),
     ],
   );
@@ -307,8 +313,8 @@ class _LibraryTabState extends State<LibraryTab> {
         isDense: true,
         prefixIcon: const Icon(Icons.search, size: 20),
         hintText: library.source.keepsShelves
-            ? 'A series\' name'
-            : 'Title, author or collection',
+            ? LibraryStrings.of(context).findSeries
+            : LibraryStrings.of(context).findWork,
         filled: true,
         fillColor: wab.surfaceColor,
         border: edge,
@@ -344,7 +350,7 @@ class _Notice extends StatelessWidget {
               children: [
                 Text(why, style: text.bodyMedium),
                 Text(
-                  'What is shown is a sample, to try the reader with.',
+                  LibraryStrings.of(context).sample,
                   style: text.bodySmall?.copyWith(color: wab.hintColor),
                 ),
               ],
@@ -367,10 +373,11 @@ class ShelfList extends StatelessWidget {
   Widget build(BuildContext context) {
     final wab = WabColors.of(context);
     final text = Theme.of(context).textTheme;
-    Widget row(String title, LibraryShelf? shelf) => ListTile(
+    final words = LibraryStrings.of(context);
+    Widget row(LibraryShelf? shelf) => ListTile(
       dense: true,
       selected: library.shelf == shelf,
-      title: Text(title),
+      title: Text(shelf == null ? words.allBooks : words.shelf(shelf)),
       trailing: shelf?.count == null
           ? null
           : Text('${shelf!.count}', style: TextStyle(color: wab.hintColor)),
@@ -390,17 +397,17 @@ class ShelfList extends StatelessWidget {
       ];
       return [
         if (some.isNotEmpty && title != null) heading(title),
-        for (final s in some) row(s.title, s),
+        for (final s in some) row(s),
       ];
     }
 
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 12),
       children: [
-        row('All books', null),
+        row(null),
         ...group(ShelfKind.wanted, null),
-        ...group(ShelfKind.collection, 'Collections'),
-        ...group(ShelfKind.readingList, 'Reading lists'),
+        ...group(ShelfKind.collection, words.collections),
+        ...group(ShelfKind.readingList, words.readingLists),
       ],
     );
   }
@@ -418,13 +425,13 @@ class ShelfChips extends StatelessWidget {
     child: Row(
       children: [
         _Chip(
-          label: 'All books',
+          label: LibraryStrings.of(context).allBooks,
           on: library.shelf == null,
           onTap: () => library.showShelf(null),
         ),
         for (final s in library.shelves)
           _Chip(
-            label: s.title,
+            label: LibraryStrings.of(context).shelf(s),
             on: library.shelf == s,
             onTap: () => library.showShelf(s),
           ),
@@ -442,32 +449,36 @@ class ListedChapter extends StatelessWidget {
   final ListItem item;
 
   Future<void> _open(BuildContext context) async {
+    final words = LibraryStrings.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       final (work, volume, page) = await library.openListed(item);
       if (!context.mounted) return;
       await openReader(context, library, work, volume: volume, page: page);
     } catch (e) {
-      messenger?.showSnackBar(SnackBar(content: Text(libraryTrouble(e))));
+      messenger?.showSnackBar(SnackBar(content: Text(words.why(e))));
     }
   }
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    title: Text(
-      item.title.isEmpty
-          ? item.seriesName
-          : '${item.seriesName} · ${item.title}',
-    ),
-    subtitle: Text(
-      !item.format.readable
-          ? item.format == Format.epub
-                ? 'EPUB: not read here yet'
-                : 'Not read here yet'
-          : '${item.pages} pages',
-    ),
-    onTap: () => _open(context),
-  );
+  Widget build(BuildContext context) {
+    final words = LibraryStrings.of(context);
+    return ListTile(
+      title: Text(
+        item.title.isEmpty
+            ? item.seriesName
+            : '${item.seriesName} · ${item.title}',
+      ),
+      subtitle: Text(
+        !item.format.readable
+            ? item.format == Format.epub
+                  ? words.epub
+                  : words.otherForm
+            : words.pages(item.pages),
+      ),
+      onTap: () => _open(context),
+    );
+  }
 }
 
 /// The collections as a tree, for a wide screen.
@@ -479,7 +490,15 @@ class CollectionList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final root = library.collections;
-    final rows = <Widget>[_row(context, 'All books', const [], root.works, 0)];
+    final rows = <Widget>[
+      _row(
+        context,
+        LibraryStrings.of(context).allBooks,
+        const [],
+        root.works,
+        0,
+      ),
+    ];
     void walk(Collection c, int depth) {
       for (final child in c.children.values) {
         rows.add(_row(context, child.name, child.path, child.works, depth));
@@ -541,7 +560,7 @@ class CollectionChips extends StatelessWidget {
       child: Row(
         children: [
           if (path.isEmpty)
-            const _Chip(label: 'All books', on: true)
+            _Chip(label: LibraryStrings.of(context).allBooks, on: true)
           else
             _Chip(
               label: '‹ ${path.last}',
@@ -629,7 +648,7 @@ class BookCover extends StatelessWidget {
           ),
           Text(
             [
-              if (work.multiVolume) partsOf(work),
+              if (work.multiVolume) partsOf(LibraryStrings.of(context), work),
               if (work.author.isNotEmpty) work.author,
             ].join(' · '),
             maxLines: 1,
@@ -644,11 +663,8 @@ class BookCover extends StatelessWidget {
 
 /// How many parts `work` is in: a series of the home's library is in
 /// chapters, a work of the depot in volumes.
-String partsOf(Work work) {
-  final n = work.volumes.length;
-  final part = work.series != null ? 'chapter' : 'volume';
-  return '$n ${part}s';
-}
+String partsOf(LibraryStrings words, Work work) =>
+    (work.series != null ? words.chapters : words.volumes)(work.volumes.length);
 
 /// A work being read, and where: which volume and page, on which device.
 class _ReadingCard extends StatelessWidget {
@@ -668,6 +684,7 @@ class _ReadingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final wab = WabColors.of(context);
     final text = Theme.of(context).textTheme;
+    final words = LibraryStrings.of(context);
     // The library offers only positions in a volume the work has.
     final volume = work.volumes[at.volume];
     final elsewhere = at.device != library.progress.device;
@@ -714,9 +731,10 @@ class _ReadingCard extends StatelessWidget {
                         style: text.titleSmall,
                       ),
                       Text(
-                        work.multiVolume
-                            ? '${volume.label} · p. ${at.page} of ${volume.pages}'
-                            : 'p. ${at.page} of ${volume.pages}',
+                        [
+                          if (work.multiVolume) volume.label,
+                          words.pageOf(at.page, volume.pages),
+                        ].join(' · '),
                         style: text.bodySmall?.copyWith(color: wab.hintColor),
                       ),
                       const SizedBox(height: 6),
@@ -728,7 +746,7 @@ class _ReadingCard extends StatelessWidget {
                       if (elsewhere) ...[
                         const SizedBox(height: 6),
                         Text(
-                          'On ${at.device}',
+                          words.onDevice(at.device),
                           style: text.bodySmall?.copyWith(
                             color: wab.accentColor,
                           ),
@@ -783,12 +801,12 @@ class _WorkPageState extends State<WorkPage> {
         appBar: AppBar(title: Text(widget.work.title)),
         body: Empty(
           icon: Icons.error_outline,
-          title: libraryTrouble(error),
-          body: 'Back, and try again in a while.',
+          title: LibraryStrings.of(context).why(error),
+          body: LibraryStrings.of(context).backAgain,
         ),
         floatingActionButton: FloatingActionButton.extended(
           icon: const Icon(Icons.refresh),
-          label: const Text('Try again'),
+          label: Text(LibraryStrings.of(context).tryAgain),
           onPressed: () => setState(() => _opened = library.open(widget.work)),
         ),
       ),
@@ -809,11 +827,12 @@ class _WorkView extends StatelessWidget {
   /// Puts the work on what the person wants to read, or takes it off; why
   /// not, in words, if the library refuses.
   Future<void> _want(BuildContext context, bool on) async {
+    final words = LibraryStrings.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
       await library.want(work, on);
     } catch (e) {
-      messenger?.showSnackBar(SnackBar(content: Text(libraryTrouble(e))));
+      messenger?.showSnackBar(SnackBar(content: Text(words.why(e))));
     }
   }
 
@@ -823,22 +842,24 @@ class _WorkView extends StatelessWidget {
     builder: (context, _) {
       final wab = WabColors.of(context);
       final text = Theme.of(context).textTheme;
+      final words = LibraryStrings.of(context);
       final here = library.here(work);
       final there = library.elsewhere(work);
       String where(Position p) => work.multiVolume
-          ? '${work.volumes[p.volume].label}, p. ${p.page}'
-          : 'p. ${p.page}';
+          ? words.pageIn(work.volumes[p.volume].label, words.page(p.page))
+          : words.page(p.page);
       final facts = [
-        if (work.author.isNotEmpty) ('Author', work.author),
-        if (work.edition.isNotEmpty) ('Edition', work.edition),
+        if (work.author.isNotEmpty) (words.author, work.author),
+        if (work.edition.isNotEmpty) (words.edition, work.edition),
         if (work.collection.isNotEmpty)
-          ('Collection', work.collection.join(' › ')),
-        if (work.langs.isNotEmpty) ('Languages', work.langs.join(', ')),
+          (words.collection, work.collection.join(' › ')),
+        if (work.langs.isNotEmpty)
+          (words.languages, work.langs.join(words.and)),
         (
-          'Pages turn',
+          words.pagesTurn,
           library.directionOf(work) == Direction.rtl
-              ? 'right to left'
-              : 'left to right',
+              ? words.rightToLeft
+              : words.leftToRight,
         ),
       ];
       return Scaffold(
@@ -879,10 +900,10 @@ class _WorkView extends StatelessWidget {
                       icon: const Icon(Icons.auto_stories),
                       label: Text(
                         work.volumes.isEmpty
-                            ? 'Nothing in it to read'
+                            ? words.nothingToRead
                             : here == null
-                            ? 'Read'
-                            : 'Go on: ${where(here)}',
+                            ? words.read
+                            : words.goOn(where(here)),
                       ),
                       onPressed: work.volumes.isEmpty
                           ? null
@@ -891,7 +912,7 @@ class _WorkView extends StatelessWidget {
                     if (there != null)
                       OutlinedButton.icon(
                         icon: const Icon(Icons.devices),
-                        label: Text('${there.device}: ${where(there)}'),
+                        label: Text(words.deviceAt(there.device, where(there))),
                         onPressed: () => openReader(
                           context,
                           library,
@@ -907,7 +928,7 @@ class _WorkView extends StatelessWidget {
                               ? Icons.bookmark_added
                               : Icons.bookmark_add_outlined,
                         ),
-                        label: Text(wanted ? 'Wanted' : 'Want to read'),
+                        label: Text(wanted ? words.wanted : words.wantToRead),
                         onPressed: () => _want(context, !wanted),
                       ),
                   ],
@@ -915,12 +936,12 @@ class _WorkView extends StatelessWidget {
                 if (library.unwritten(work) case final why?) ...[
                   const SizedBox(height: 12),
                   Text(
-                    'Where you stopped is not kept yet: ${libraryTrouble(why)}',
+                    words.notKept(words.why(why)),
                     style: text.bodySmall?.copyWith(color: wab.hintColor),
                   ),
                   TextButton(
                     onPressed: library.leave,
-                    child: const Text('Try again'),
+                    child: Text(words.tryAgain),
                   ),
                 ],
               ],
@@ -944,7 +965,9 @@ class _WorkView extends StatelessWidget {
                 if (work.multiVolume) ...[
                   const SizedBox(height: 28),
                   SectionHeader(
-                    title: work.series != null ? 'Chapters' : 'Volumes',
+                    title: work.series != null
+                        ? words.chaptersHere
+                        : words.volumesHere,
                     count: work.volumes.length,
                   ),
                   const SizedBox(height: 8),
@@ -953,16 +976,16 @@ class _WorkView extends StatelessWidget {
                       title: Text(v.label),
                       subtitle: Text(
                         v.readable
-                            ? '${v.pages} pages'
+                            ? words.pages(v.pages)
                             : v.pages < 1
-                            ? 'No pages'
+                            ? words.noPages
                             : v.format == Format.epub
-                            ? 'EPUB: not read here yet'
-                            : 'Not read here yet',
+                            ? words.epub
+                            : words.otherForm,
                       ),
                       trailing: here?.volume == n
                           ? Text(
-                              'p. ${here!.page}',
+                              words.page(here!.page),
                               style: TextStyle(color: wab.accentColor),
                             )
                           : null,

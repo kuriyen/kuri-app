@@ -14,6 +14,7 @@ import 'package:wabisabi/tokens/spacing.dart';
 
 import 'library.dart';
 import 'library_client.dart';
+import 'strings.dart';
 
 /// The works of the home's library: a series is a work, and each of its
 /// chapters is a volume of the reader. Its shelves are the library's own:
@@ -78,7 +79,7 @@ class HomeLibrary extends LibrarySource {
       if (!some.more) break;
     }
     return [
-      const LibraryShelf(ShelfKind.wanted, 'Want to read'),
+      const LibraryShelf(ShelfKind.wanted, ''),
       for (final c in collections)
         LibraryShelf(ShelfKind.collection, c.title, id: c.id, count: c.count),
       for (final l in lists)
@@ -353,13 +354,6 @@ class FetchedPage extends StatefulWidget {
   /// past the longest a first page has been seen to take.
   static const long = Duration(seconds: 60);
 
-  static const slowNote =
-      'Fetching this volume from the home\'s library. The first page of a '
-      'large scan can take a while.';
-  static const longNote =
-      'Still fetching after a minute. You can go back and try again in a '
-      'while.';
-
   @override
   State<FetchedPage> createState() => _FetchedPageState();
 }
@@ -418,14 +412,14 @@ class _FetchedPageState extends State<FetchedPage> {
           fit: BoxFit.contain,
           gaplessPlayback: true,
           errorBuilder: (context, _, _) =>
-              const _PageNote('This page\'s image cannot be shown here.'),
+              _PageNote(LibraryStrings.of(context).notAnImage),
         );
       }
       // An image fetched again is the same page's, the reader keeping a
       // place for each page: the one shown stays, and no wait is said. A
       // page asked again after it failed is waited for again, wheel and all.
       if (got.hasError && got.connectionState == ConnectionState.done) {
-        return _PageNote(libraryTrouble(got.error!));
+        return _PageNote(LibraryStrings.of(context).why(got.error!));
       }
       return AspectRatio(
         aspectRatio: 0.68,
@@ -448,6 +442,7 @@ class _FetchedPageState extends State<FetchedPage> {
 
   Widget _waitNote(BuildContext context) {
     final wab = WabTheme.of(context);
+    final words = LibraryStrings.of(context);
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
@@ -455,10 +450,7 @@ class _FetchedPageState extends State<FetchedPage> {
         child: Semantics(
           liveRegion: true,
           child: Text(
-            [
-              FetchedPage.slowNote,
-              if (_wait == _Wait.long) FetchedPage.longNote,
-            ].join(' '),
+            [words.slow, if (_wait == _Wait.long) words.long].join(' '),
             key: const ValueKey('page wait'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
