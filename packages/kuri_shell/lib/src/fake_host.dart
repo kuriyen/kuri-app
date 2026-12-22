@@ -38,6 +38,9 @@ final class FakeHost implements Host {
   int count = 0;
   final Map<String, String> store = {};
   final List<(String name, String type, List<int> bytes)> saved = [];
+
+  /// Whether the person says where a file is to go, or changes their mind.
+  bool saves = true;
   final List<Uri> links = [];
 
   /// Lets go of [files] over the app.
@@ -104,8 +107,10 @@ final class FakeHost implements Host {
   Future<bool> saveFile(
     String name,
     String type,
-    Stream<List<int>> bytes,
-  ) async {
+    Stream<List<int>> bytes, {
+    int? length,
+  }) async {
+    if (!saves) return false;
     saved.add((name, type, [await for (final b in bytes) ...b]));
     return true;
   }

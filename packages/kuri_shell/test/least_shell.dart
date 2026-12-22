@@ -263,7 +263,12 @@ final class _AppHost implements Host {
   @override
   Stream<List<PickedFile>> get dropped => const Stream.empty();
   @override
-  Future<bool> saveFile(String n, String t, Stream<List<int>> bytes) async {
+  Future<bool> saveFile(
+    String n,
+    String t,
+    Stream<List<int>> bytes, {
+    int? length,
+  }) async {
     await bytes.drain<void>();
     return true;
   }

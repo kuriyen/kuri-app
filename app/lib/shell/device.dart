@@ -34,7 +34,13 @@ abstract interface class Device {
   Stream<List<PickedFile>> get dropped;
   set takes(bool Function()? ask);
 
-  Future<bool> saveFile(String name, String type, Stream<List<int>> bytes);
+  /// As [Host.saveFile].
+  Future<bool> saveFile(
+    String name,
+    String type,
+    Stream<List<int>> bytes, {
+    int? length,
+  });
   void openLink(Uri link);
   Future<Fetched> fetch(Uri url, Map<String, String> headers);
 }
@@ -79,8 +85,9 @@ class MemoryDevice implements Device {
   Future<bool> saveFile(
     String name,
     String type,
-    Stream<List<int>> bytes,
-  ) async {
+    Stream<List<int>> bytes, {
+    int? length,
+  }) async {
     saved[name] = [await for (final part in bytes) ...part];
     return true;
   }

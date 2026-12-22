@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'backend.dart';
+
 /// The shell around one app: where it is, the other apps, the window, and
 /// the device. Each app has one of its own, which knows whose it is.
 abstract interface class Host {
@@ -69,7 +71,18 @@ abstract interface class Host {
   Stream<List<PickedFile>> get dropped;
 
   /// Hands the person a file. False when they change their mind.
-  Future<bool> saveFile(String name, String type, Stream<List<int>> bytes);
+  ///
+  /// With [length], how long it is, a large one can go straight to where the
+  /// person wants it, rather than be held whole until it is all there: they
+  /// are asked at once, so call this from what they pressed, and let [bytes]
+  /// begin when it is listened to. One that is too large for this device
+  /// fails with a [BackendError] `too_large` before that.
+  Future<bool> saveFile(
+    String name,
+    String type,
+    Stream<List<int>> bytes, {
+    int? length,
+  });
 
   /// Opens a page outside, which cannot reach back.
   void openLink(Uri link);

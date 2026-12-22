@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/foundation.dart';
@@ -135,16 +136,44 @@ class _Browser implements Device {
     });
   }
 
+  /// From this many bytes on, a file goes straight to the disk where the
+  /// browser can do that. Less, and it lands with the other downloads,
+  /// without the person being asked where to.
+  static const _large = 64 << 20;
+
+  /// The most a browser that cannot is given to hold.
+  static const _held = 2 << 30;
+
   @override
   Future<bool> saveFile(
     String name,
     String type,
-    Stream<List<int>> bytes,
-  ) async {
-    final parts = <web.BlobPart>[
-      await for (final part in bytes) Uint8List.fromList(part).toJS,
-    ];
-    final blob = web.Blob(parts.toJS, web.BlobPropertyBag(type: type));
+    Stream<List<int>> bytes, {
+    int? length,
+  }) async {
+    if (length != null && length >= _large) {
+      if (globalContext.has('showSaveFilePicker')) {
+        return _saveStraight(name, bytes);
+      }
+      if (length > _held) throw const BackendError('too_large');
+    }
+    // The browser may put a blob on the disk, and bytes of the page's it may
+    // not: so they are handed over as they come.
+    final parts = <web.BlobPart>[];
+    var fresh = <web.BlobPart>[];
+    var held = 0;
+    await for (final part in bytes) {
+      fresh.add(Uint8List.fromList(part).toJS);
+      held += part.length;
+      if (held < 16 << 20) continue;
+      parts.add(web.Blob(fresh.toJS));
+      fresh = [];
+      held = 0;
+    }
+    final blob = web.Blob(
+      [...parts, ...fresh].toJS,
+      web.BlobPropertyBag(type: type),
+    );
     final url = web.URL.createObjectURL(blob);
     final link = web.HTMLAnchorElement()
       ..href = url
@@ -157,6 +186,34 @@ class _Browser implements Device {
     // Read once the download starts, which on a phone the person may have to
     // allow first.
     Timer(const Duration(minutes: 1), () => web.URL.revokeObjectURL(url));
+    return true;
+  }
+
+  /// Nothing is there under its name before all of it is.
+  static Future<bool> _saveStraight(
+    String name,
+    Stream<List<int>> bytes,
+  ) async {
+    final web.FileSystemFileHandle file;
+    try {
+      file = await _showSaveFilePicker(
+        {'suggestedName': name}.jsify()! as JSObject,
+      ).toDart;
+    } catch (e) {
+      // Told by its name: what JavaScript throws has no type to catch here.
+      if ('$e'.startsWith('AbortError')) return false;
+      rethrow;
+    }
+    final to = await file.createWritable().toDart;
+    try {
+      await for (final part in bytes) {
+        await to.write(Uint8List.fromList(part).toJS).toDart;
+      }
+      await to.close().toDart;
+    } catch (_) {
+      await to.abort().toDart.catchError((_) => null);
+      rethrow;
+    }
     return true;
   }
 
@@ -184,12 +241,24 @@ class _Browser implements Device {
   }
 }
 
+/// Not in every browser, so not in package:web.
+@JS('showSaveFilePicker')
+external JSPromise<web.FileSystemFileHandle> _showSaveFilePicker(
+  JSObject options,
+);
+
+extension on JSString {
+  external JSString normalize(String form);
+}
+
 List<PickedFile> _files(web.FileList? files) => [
   for (var i = 0; i < (files?.length ?? 0); i++) _file(files!.item(i)!),
 ];
 
 PickedFile _file(web.File f) => PickedFile(
-  name: f.name,
+  // A Mac may give the letters and their accents apart, which looks the same
+  // and is another name.
+  name: f.name.toJS.normalize('NFC').toDart,
   type: f.type,
   length: f.size,
   open: () => _read(f.stream()),

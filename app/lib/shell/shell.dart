@@ -524,8 +524,12 @@ final class _AppHost implements Host {
   void drop(List<PickedFile> files) => _drops.add(files);
 
   @override
-  Future<bool> saveFile(String name, String type, Stream<List<int>> bytes) =>
-      _shell._device.saveFile(name, type, bytes);
+  Future<bool> saveFile(
+    String name,
+    String type,
+    Stream<List<int>> bytes, {
+    int? length,
+  }) => _shell._device.saveFile(name, type, bytes, length: length);
   @override
   void openLink(Uri link) => _shell._device.openLink(link);
 
