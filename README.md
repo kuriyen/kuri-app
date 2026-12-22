@@ -9,7 +9,8 @@ and its history here is that front end's.
 
 - `app/`: the app, in Flutter ([its README](app/README.md)).
 - `packages/`: what pages share. `kuri_home` pairs a browser, keeps its
-  connection and speaks to the home's services; `wabisabi` is the theme.
+  connection and speaks to the home's services; `wabisabi` is the theme;
+  `tinker_view` is the conversation with the home's assistant.
 - `crates/kuri-pub-ffi`: the one native library it loads, which is
   [Kuri Link](https://github.com/kuriyen/kuri-link)'s bindings: how it
   reaches the home.
