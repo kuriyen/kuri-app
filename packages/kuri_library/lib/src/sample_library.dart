@@ -1,115 +1,99 @@
 // A library made up for the prototype, shown where the home's library cannot
-// be reached, and read by the tests: works kept as the depot's proposal
-// keeps them (docs/media-front.md), a manifest per volume and a list for a
-// work in many, read by `Work.fromManifests`; and pages drawn here, not
+// be reached, and read by the tests: its works, and pages drawn here, not
 // scanned. The titles are of classical works; every other fact about them
 // (volumes, pages, the direction of a scan) is invented for the sample.
 
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:kuri_home/manifest.dart';
 import 'package:wabisabi/theme/wab_colors.dart';
 
 import 'library.dart';
 
-const _noDigest = Digest('sha256', '');
-
-Manifest _manifest(
-  String name,
-  Map<String, String> meta, {
-  List<Dep> deps = const [],
-}) => Manifest(
-  kind: bookKind,
-  name: name,
-  version: '1',
-  digest: _noDigest,
-  files: const [],
-  deps: deps,
-  meta: meta,
-);
-
-/// A work in `count` volumes of `pages` pages, kept as a list naming them,
-/// or as one volume when `count` is 1.
-(Manifest?, List<Manifest>) _work(
-  String title,
-  Map<String, String> meta, {
+/// A work in `count` volumes of `pages` pages.
+Work _work(
+  String title, {
+  String author = '',
+  String edition = '',
+  required List<String> collection,
+  required Direction direction,
+  required List<String> langs,
+  Scan scan = Scan.leaf,
+  int pairFrom = 2,
   int count = 1,
   int pages = 24,
-  List<String>? labels,
 }) {
   const numbers = '一二三四五六七八九十';
-  String label(int n) => labels?[n] ?? '第${n < 10 ? numbers[n] : '${n + 1}'}冊';
-  if (count == 1) {
-    return (
-      null,
-      [
-        _manifest(title, {
-          'book.title': title,
-          'book.pages': '$pages',
-          ...meta,
-        }),
-      ],
-    );
-  }
-  final volumes = [
-    for (var n = 0; n < count; n++)
-      _manifest('$title ${label(n)}', {
-        'book.volume': label(n),
-        'book.pages': '$pages',
-      }),
-  ];
-  return (
-    _manifest(
-      title,
-      {'book.title': title, ...meta},
-      deps: [for (final v in volumes) Dep(bookKind, v.name, v.version)],
-    ),
-    volumes,
+  return Work(
+    key: title,
+    title: title,
+    author: author,
+    edition: edition,
+    collection: collection,
+    direction: direction,
+    langs: langs,
+    scan: scan,
+    pairFrom: pairFrom,
+    volumes: [
+      for (var n = 0; n < count; n++)
+        Volume(label: count == 1 ? '1' : '第${numbers[n]}冊', pages: pages),
+    ],
   );
 }
 
 final _works = [
-  _work('三國志', {
-    'book.author': '陳壽 撰　裴松之 注',
-    'book.edition': '刻本',
-    'book.collection': '史部/正史',
-    'book.direction': 'rtl',
-    'book.lang': 'lzh',
-  }, count: 6),
-  _work('史記', {
-    'book.author': '司馬遷 撰',
-    'book.edition': '刻本',
-    'book.collection': '史部/正史',
-    'book.direction': 'rtl',
-    'book.pair': '1',
-    'book.lang': 'lzh',
-  }, count: 4),
-  _work('书目答问', {
-    'book.author': '張之洞 撰',
-    'book.collection': '史部/目錄',
-    'book.direction': 'rtl',
-    'book.lang': 'lzh',
-  }, count: 2),
-  _work('詩經', {
-    'book.edition': '抄本',
-    'book.collection': '經部',
-    'book.direction': 'rtl',
-    'book.scan': 'opening',
-    'book.lang': 'lzh',
-  }, pages: 16),
-  _work('天工開物', {
-    'book.author': '宋應星 撰',
-    'book.collection': '子部/圖譜',
-    'book.direction': 'rtl',
-    'book.lang': 'lzh',
-  }, count: 3),
-  _work('三合便覽', {
-    'book.edition': '刻本',
-    'book.collection': '滿蒙文',
-    'book.direction': 'ltr',
-    'book.lang': 'mnc,mn-Mong,lzh',
-  }, count: 2),
+  _work(
+    '三國志',
+    author: '陳壽 撰　裴松之 注',
+    edition: '刻本',
+    collection: const ['史部', '正史'],
+    direction: Direction.rtl,
+    langs: const ['lzh'],
+    count: 6,
+  ),
+  _work(
+    '史記',
+    author: '司馬遷 撰',
+    edition: '刻本',
+    collection: const ['史部', '正史'],
+    direction: Direction.rtl,
+    pairFrom: 1,
+    langs: const ['lzh'],
+    count: 4,
+  ),
+  _work(
+    '书目答问',
+    author: '張之洞 撰',
+    collection: const ['史部', '目錄'],
+    direction: Direction.rtl,
+    langs: const ['lzh'],
+    count: 2,
+  ),
+  _work(
+    '詩經',
+    edition: '抄本',
+    collection: const ['經部'],
+    direction: Direction.rtl,
+    scan: Scan.opening,
+    langs: const ['lzh'],
+    pages: 16,
+  ),
+  _work(
+    '天工開物',
+    author: '宋應星 撰',
+    collection: const ['子部', '圖譜'],
+    direction: Direction.rtl,
+    langs: const ['lzh'],
+    count: 3,
+  ),
+  _work(
+    '三合便覽',
+    edition: '刻本',
+    collection: const ['滿蒙文'],
+    direction: Direction.ltr,
+    langs: const ['mnc', 'mn-Mong', 'lzh'],
+    count: 2,
+  ),
 ];
 
 /// The prototype's library: the works above, their pages drawn by
@@ -119,13 +103,7 @@ class SampleLibrary extends LibrarySource {
   Future<({List<Work> works, bool more})> catalogue({
     int page = 1,
     LibraryShelf? on,
-  }) async => (
-    works: [
-      if (page == 1)
-        for (final (list, volumes) in _works) Work.fromManifests(list, volumes),
-    ],
-    more: false,
-  );
+  }) async => (works: [if (page == 1) ..._works], more: false);
 
   @override
   Widget page(Work work, Volume volume, int page, {bool thumb = false}) =>

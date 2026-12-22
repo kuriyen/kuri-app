@@ -1,12 +1,10 @@
-// A LinkClient that answers as the bridge of app `pub-library` would, from
-// a few series held here, and keeps what it was asked.
+// A backend that answers as the service `pub-library` would, from a few
+// series held here, and keeps what it was asked.
 
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:cbor/cbor.dart';
-import 'package:kuri_home/testing.dart' show Asked, FakeStream;
-import 'package:kuri_link/kuri_link.dart';
+import 'package:kuri_shell/kuri_shell.dart';
 
 /// A PNG of one transparent pixel: a page whose bytes decode.
 final onePixel = Uint8List.fromList([
@@ -18,9 +16,15 @@ final onePixel = Uint8List.fromList([
   0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
 ]);
 
-/// The fault a bridge sends: kuri-pub's `code: detail`.
-LinkError fault(String code, [String detail = 'said by the test']) =>
-    LinkError(fault: FaultCode.app, message: '$code: $detail');
+/// A refusal, as the shell tells one.
+BackendError fault(String code, [String detail = 'said by the test']) =>
+    BackendError(code, message: detail);
+
+class Asked {
+  const Asked(this.method, this.args);
+  final String method;
+  final Object? args;
+}
 
 Map<String, Object> chapter(
   int id,
@@ -29,7 +33,7 @@ Map<String, Object> chapter(
   String format = 'images',
 }) => {'id': id, 'title': title, 'pages': pages, 'format': format};
 
-class FakeLibrary implements LinkClient {
+class FakeLibrary implements Backend {
   FakeLibrary({
     this.libraries = const [
       {'id': 1, 'name': 'Comics'},
@@ -267,43 +271,72 @@ class FakeLibrary implements LinkClient {
         final first = (vs.first['chapters'] as List).first as Map;
         return _chapter(continueAt[s] ?? first['id'] as int);
     }
-    throw LinkError(fault: FaultCode.methodNotFound, message: method);
+    throw fault('no_such_method', method);
+  }
+
+  Map<Object?, Object?> _ask(String contract, String method, Object? args) {
+    if (contract != 'pub-library/1') throw fault('undeclared', contract);
+    checkValue(args);
+    asked.add(Asked(method, args));
+    return args! as Map;
   }
 
   @override
-  Future<Uint8List> call({
-    required String method,
-    required List<int> argsCbor,
-  }) async {
-    final args = cbor.decode(argsCbor).toObject() as Map;
-    asked.add(Asked(method, args));
+  Future<Object?> call(String contract, String method, [Object? said]) async {
+    final args = _ask(contract, method, said);
     final early = answerEarly.contains(method) ? _answer(method, args) : null;
     await holds[method]?.future;
     final fails = this.fails[method];
     if (fails != null) throw fails;
     final answer = early ?? _answer(method, args);
-    return Uint8List.fromList(cbor.encode(CborValue(answer)));
+    checkValue(answer);
+    return answer;
   }
 
+  /// What a page is answered with, where it is not [onePixel].
+  Download? file;
+
   @override
-  Future<LinkStream> open({
-    required String method,
-    required List<int> argsCbor,
-  }) async {
-    final args = cbor.decode(argsCbor).toObject() as Map;
-    asked.add(Asked(method, args));
+  Future<Download> download(
+    String contract,
+    String method, [
+    Object? said,
+  ]) async {
+    final args = _ask(contract, method, said);
     await holdPages?.future;
     final fails = this.fails[method];
     if (fails != null) throw fails;
-    if (method != 'page') {
-      throw LinkError(fault: FaultCode.methodNotFound, message: method);
-    }
-    final c = _chapter(args['chapter'] as int);
-    if ((args['page'] as int) >= (c['pages'] as int)) throw fault('bad_range');
-    return FakeStream(onePixel, chunk: 16);
+    if (method != 'page') throw fault('no_such_method', method);
+    if (file case final file?) return file;
+    final c = _chapter(args['chapter']! as int);
+    if ((args['page']! as int) >= (c['pages'] as int)) throw fault('bad_range');
+    return FakeFile([onePixel.sublist(0, 16), onePixel.sublist(16)]);
   }
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('${invocation.memberName}');
+}
+
+/// A file that comes in [parts], then breaks if [breaks].
+class FakeFile implements Download {
+  FakeFile(this.parts, {this.length, this.breaks});
+
+  final List<List<int>> parts;
+  final Object? breaks;
+
+  @override
+  final int? length;
+
+  @override
+  String get type => '';
+
+  @override
+  Stream<List<int>> get bytes async* {
+    yield* Stream.fromIterable(parts);
+    if (breaks case final breaks?) throw breaks;
+  }
+
+  @override
+  void cancel() {}
 }

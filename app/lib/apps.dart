@@ -1,36 +1,24 @@
 // The apps of the home: the list the shell is given. Adding one is adding an
-// entry here. The three so far are drawn in this program and speak to the
-// home through its [Front]; each becomes a package of its own, which is
-// given all it needs by the shell.
+// entry here. An app is a package that is given all it needs by the shell;
+// two are still drawn in this program and speak to the home through its
+// [Front].
 
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
 
 import 'browse.dart';
 import 'front.dart';
-import 'library.dart';
-import 'library_view.dart';
 import 'patch.dart';
 import 'shelf.dart';
 
-/// [library] is the library's model; with none, there is no such app.
+/// [packages] are the apps that come as packages, listed first.
 List<Entry> homeApps(
   Front front, {
-  required Library Function()? library,
+  required List<Entry> packages,
   required Shelf Function() shelf,
   required PatchHooks hooks,
 }) => [
-  if (library != null)
-    KuriApp(
-      id: 'library',
-      names: const {'en': 'Library'},
-      icon: Icons.auto_stories_outlined,
-      contracts: const {'pub-library/1'},
-      start: (_) => _Page(() {
-        final model = library();
-        return (_) => LibraryTab(library: model);
-      }),
-    ),
+  ...packages,
   KuriApp(
     id: 'patch',
     names: const {'en': 'Patch'},

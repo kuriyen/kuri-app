@@ -8,7 +8,7 @@ import 'package:wabisabi/tokens/spacing.dart';
 
 import 'library.dart';
 import 'library_client.dart' show Format, ListItem, libraryTrouble;
-import 'parts.dart';
+import 'package:wabisabi/parts.dart';
 import 'reader.dart';
 
 /// At this width and wider the collections stand in a column of their own.

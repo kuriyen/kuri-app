@@ -5,9 +5,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kuri_pub_app/library.dart';
-import 'package:kuri_pub_app/reader.dart';
-import 'package:kuri_pub_app/sample_library.dart';
+import 'package:kuri_library/src/library.dart';
+import 'package:kuri_library/src/reader.dart';
+import 'package:kuri_library/src/sample_library.dart';
 import 'package:wabisabi/theme/wab_theme.dart';
 
 /// A screen wide enough for two pages, and a phone's.

@@ -1,53 +1,32 @@
 // The library, apart from how it is drawn: works of one or more volumes (冊),
-// from the home's library (lib/home_library.dart) or the sample; collections;
+// from the home's library (home_library.dart) or the sample; collections;
 // search that does not care which form of a character was typed; and where
 // each device or person is in each work.
 
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:kuri_home/home_app.dart' show DepotFault;
-import 'package:kuri_home/manifest.dart';
+import 'package:kuri_shell/kuri_shell.dart' show BackendError;
 
 import 'library_client.dart' show Format, ListItem, libraryTrouble, maxQuery;
 
-/// The kind a volume of a book is kept under, and a multi-volume work's
-/// list (docs/media-front.md).
-const bookKind = 'book';
-
 /// The order pages are turned in. A work in vertical Chinese is read right
 /// to left: the next page is on the left.
-enum Direction {
-  ltr,
-  rtl;
-
-  static Direction parse(String? s) => s == 'rtl' ? rtl : ltr;
-}
+enum Direction { ltr, rtl }
 
 /// What one image of a scan holds: one page (half a folio), or a whole
 /// opening, two facing pages already. An opening is never paired again.
-enum Scan {
-  leaf,
-  opening;
+enum Scan { leaf, opening }
 
-  static Scan parse(String? s) => s == 'opening' ? opening : leaf;
-}
-
-/// One volume: a version of kind `book` whose pages the reader shows.
+/// One volume, whose pages the reader shows.
 class Volume {
   const Volume({
-    required this.name,
-    required this.version,
     required this.label,
     required this.pages,
     this.cover = 1,
     this.chapter,
     this.format = Format.images,
   });
-
-  /// The depot's name and version of it; empty in the home's library.
-  final String name;
-  final String version;
 
   /// The home's library's id for it: there a volume of the reader is a
   /// chapter.
@@ -83,8 +62,7 @@ class Work {
     this.series,
   });
 
-  /// The depot name it is known by: a list's for a work in many volumes,
-  /// the volume's own for a work in one.
+  /// What it is known by.
   final String key;
   final String title;
   final List<Volume> volumes;
@@ -123,42 +101,6 @@ class Work {
     langs: langs,
     series: series,
   );
-
-  /// A work from what the depot keeps: `volumes`, each a version of kind
-  /// `book` with files, and for a work in many volumes `list`, the version
-  /// with no files whose deps name them in order. A key the list gives
-  /// overrides the volume's; the first volume speaks for the work otherwise.
-  static Work fromManifests(Manifest? list, List<Manifest> volumes) {
-    final first = volumes.first.meta;
-    String? say(String key) => list?.meta[key] ?? first[key];
-    return Work(
-      key: list?.name ?? volumes.first.name,
-      title: say('book.title') ?? list?.name ?? volumes.first.name,
-      author: say('book.author') ?? '',
-      edition: say('book.edition') ?? '',
-      collection: [
-        for (final s in (say('book.collection') ?? '').split('/'))
-          if (s.trim().isNotEmpty) s.trim(),
-      ],
-      direction: Direction.parse(say('book.direction')),
-      scan: Scan.parse(say('book.scan')),
-      pairFrom: say('book.pair') == '1' ? 1 : 2,
-      langs: [
-        for (final s in (say('book.lang') ?? '').split(','))
-          if (s.trim().isNotEmpty) s.trim(),
-      ],
-      volumes: [
-        for (final (n, v) in volumes.indexed)
-          Volume(
-            name: v.name,
-            version: v.version,
-            label: v.meta['book.volume'] ?? '${n + 1}',
-            pages: int.tryParse(v.meta['book.pages'] ?? '') ?? 0,
-            cover: int.tryParse(v.meta['book.cover'] ?? '') ?? 1,
-          ),
-      ],
-    );
-  }
 }
 
 /// Where one device was in a work: which volume (from 0), which page (from
@@ -526,7 +468,10 @@ class Library extends ChangeNotifier {
     final work = await open(_known[from.key] ?? from);
     final volume = work.volumes.indexWhere((v) => v.chapter == item.chapter);
     if (volume < 0) {
-      throw const DepotFault('not_found', 'the chapter is not in its series');
+      throw const BackendError(
+        'not_found',
+        message: 'the chapter is not in its series',
+      );
     }
     var page = 1;
     try {

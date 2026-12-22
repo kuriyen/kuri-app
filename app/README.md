@@ -103,11 +103,9 @@ files over 512 MiB are delivered to the share instead (`lib/download.dart`).
 reader for them: shelves, collections, reading lists, search, a work's
 volumes or chapters, pages turned in the work's direction, two at a time on
 a wide screen, and where the person is in each. Where the page's pairing
-includes app `pub-library`, it reads the home's library through that bridge
-([docs/library.md](https://github.com/kuriyen/kuri-pub/blob/main/docs/library.md)), and where the person is is kept
-per person there. Elsewhere it shows a sample made up in the page
-(`lib/sample_library.dart`), with positions kept in memory, and says why.
-[docs/media-front.md](https://github.com/kuriyen/kuri-pub/blob/main/docs/media-front.md) is its design.
+includes app `pub-library`, it reads the home's library; elsewhere it shows a
+sample, and says why. It is a package,
+[`kuri_library`](../packages/kuri_library/README.md).
 
 ## Build
 
@@ -143,18 +141,20 @@ headers are needed.
 
 `harness.mjs` starts on loopback an `iroh-relay` that asks a
 `kuri-link-gateway` whom to carry, a depot behind the gateway with a share,
-and a publisher on the home network that publishes two mods, a second version
-and a list (`cargo run --example publish`). It serves the page under that
+the home's library before a Kavita made up in `kavita.mjs`, and a publisher on
+the home network that publishes two mods, a second version and a list
+(`cargo run --example publish`). It serves the page under that
 policy and drives headless Chrome over the DevTools protocol through the
 page's hooks (`window.kuriPub`, the steps a person takes): a damaged ticket is
-reported, pair by a browser ticket, browse by kind, deliver a version in a
+reported, pair by a browser ticket, open a book and turn its page (the page
+comes, and the Kavita is told), browse by kind, deliver a version in a
 tree and a list flat, deliver again (nothing written), reload (reconnects
 without a ticket). It then reads the share and checks every file. Any page
 error, a policy violation included, fails the run. An app named in Chinese
 checks that fallback fonts come from the page's own origin.
 
 ```sh
-cargo build -p kuri-pub-depot --bins --examples
+cargo build -p kuri-pub-depot -p kuri-pub-library --bins --examples
 CHROME=/path/to/chrome-headless-shell \
 KURI_LINK_BIN=/path/to/kuri-link/target/debug \
 IROH_RELAY=$(command -v iroh-relay) \
@@ -162,7 +162,7 @@ IROH_RELAY=$(command -v iroh-relay) \
 ```
 
 `KURI_LINK_BIN` holds `kuri-link-gateway`. Node 22 or later. `SHOT=file.png`
-saves what the page shows after the second delivery.
+saves what the page shows after the second delivery, `SHOT_BOOK` the book.
 
 ## Fonts
 

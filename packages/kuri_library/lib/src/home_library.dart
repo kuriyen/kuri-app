@@ -116,8 +116,6 @@ class HomeLibrary extends LibrarySource {
       for (final v in volumes)
         for (final c in v.chapters)
           Volume(
-            name: '',
-            version: '',
             label: chapterLabel(v.name, c.title, n++),
             pages: c.pages,
             chapter: c.id,
@@ -213,6 +211,22 @@ class PersonProgress extends ProgressStore {
   /// never overtaken by an earlier one, and [flush] waits for them all.
   Future<void> _writes = Future.value();
 
+  var _stopped = false;
+
+  /// Whether every place given is written.
+  bool get written => _pending == null && _unwritten.isEmpty;
+
+  /// Writes no more: somebody else may be here now, and what is left was not
+  /// where they are.
+  void stop() {
+    _stopped = true;
+    _timer?.cancel();
+    _timer = null;
+    _pending = null;
+    _given.clear();
+    _unwritten.clear();
+  }
+
   @override
   Object? unwrittenIn(Work work) {
     for (final v in work.volumes) {
@@ -257,7 +271,7 @@ class PersonProgress extends ProgressStore {
 
   @override
   Future<void> save(Work work, Position at, {bool through = false}) async {
-    if (at.volume < 0 || at.volume >= work.volumes.length) return;
+    if (_stopped || at.volume < 0 || at.volume >= work.volumes.length) return;
     // A chapter not read here is not said to be read.
     final volume = work.volumes[at.volume];
     final chapter = volume.chapter;

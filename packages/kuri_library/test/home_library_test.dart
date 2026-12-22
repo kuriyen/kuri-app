@@ -1,5 +1,5 @@
-// The home's library on the library tab and in the reader, against a bridge
-// of app `pub-library` made up in the test: the shelf a page at a time, a
+// The home's library on the library tab and in the reader, against a service
+// `pub-library` made up in the test: the shelf a page at a time, a
 // series opened where the person goes on, pages fetched and fetched ahead,
 // where the person is written once the pages rest, chapters that are not
 // images, and every refusal told in words.
@@ -9,13 +9,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kuri_link/kuri_link.dart';
-import 'package:kuri_pub_app/home_library.dart';
-import 'package:kuri_pub_app/library.dart';
-import 'package:kuri_pub_app/library_client.dart';
-import 'package:kuri_pub_app/library_view.dart';
-import 'package:kuri_pub_app/reader.dart';
-import 'package:kuri_pub_app/sample_library.dart';
+import 'package:kuri_library/src/home_library.dart';
+import 'package:kuri_library/src/library.dart';
+import 'package:kuri_library/src/library_client.dart';
+import 'package:kuri_library/src/library_view.dart';
+import 'package:kuri_library/src/reader.dart';
+import 'package:kuri_library/src/sample_library.dart';
 import 'package:wabisabi/theme/wab_theme.dart';
 
 import 'fake_library.dart';
@@ -1065,10 +1064,7 @@ void main() {
       tester,
     ) async {
       final bridge = FakeLibrary()
-        ..fails['series'] = const LinkError(
-          fault: FaultCode.denied,
-          message: 'not paired for pub-library',
-        );
+        ..fails['series'] = fault('denied', 'not paired for pub-library');
       await shelf(tester, homeOn(bridge));
       expect(
         find.text('This page\'s pairing does not include the library.'),

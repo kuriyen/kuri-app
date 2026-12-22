@@ -1,15 +1,13 @@
-// pub's library as the front end sees it: the calls and the stream of app
-// `pub-library` (docs/library.md), spoken in CBOR over Kuri Link. Every
-// answer is the caller's person's: what they may read, and where they are.
+// The home's library as the service `pub-library` tells it (kuri-pub's
+// docs/library.md). Every answer is the caller's person's: what they may
+// read, and where they are.
 
 import 'dart:typed_data';
 
-import 'package:kuri_home/home_app.dart';
-import 'package:kuri_home/manifest.dart';
-import 'package:kuri_link/kuri_link.dart';
+import 'package:kuri_shell/kuri_shell.dart';
 
-/// Kuri Link's name for the library's application (`kuri_pub::library::APP`).
-const libraryApp = 'pub-library';
+/// The contract of the library's service.
+const libraryContract = 'pub-library/1';
 
 /// The longest text `search` takes, in characters.
 const maxQuery = 200;
@@ -87,9 +85,9 @@ class Chapter {
   static Chapter of(Object? v) {
     final m = v as Map;
     return Chapter(
-      id: cborInt(m['id']),
+      id: m['id'] as int,
       title: m['title'] as String,
-      pages: cborInt(m['pages']),
+      pages: m['pages'] as int,
       format: Format.parse(m['format']),
     );
   }
@@ -167,26 +165,24 @@ class Progress {
   String toString() => 'chapter $chapter, page $page';
 }
 
-/// The library, opened through Kuri Link as app [libraryApp].
+/// The library's service, over the backend the shell gives.
 ///
-/// Its refusals are kuri-pub's [DepotFault]s: `no_person` for a device
-/// paired for no one, `not_found` for a book that is not there or not the
-/// person's, `bad_range` for a page past a chapter's end.
+/// Its refusals are [BackendError]s: `no_person` for a device paired for no
+/// one, `not_found` for a book that is not there or not the person's,
+/// `bad_range` for a page past a chapter's end.
 class LibraryClient {
-  LibraryClient(LinkClient client) : _app = HomeApp(client);
+  LibraryClient(this._backend);
 
-  /// A client that reaches the library at its first request, and again at
-  /// the next if reaching it failed.
-  LibraryClient.reaching(Future<LinkClient> Function() reach)
-    : _app = HomeApp.reaching(reach);
+  final Backend _backend;
 
-  final HomeApp _app;
+  Future<Object?> _call(String method, Map<String, Object?> args) =>
+      _backend.call(libraryContract, method, args);
 
   Future<List<ShelfLibrary>> libraries() async {
-    final r = await _app.call('libraries', {}) as List;
+    final r = await _call('libraries', {}) as List;
     return [
       for (final l in r.cast<Map>())
-        ShelfLibrary(cborInt(l['id']), l['name'] as String),
+        ShelfLibrary(l['id'] as int, l['name'] as String),
     ];
   }
 
@@ -199,11 +195,11 @@ class LibraryClient {
     int? page,
     int? perPage,
   }) async => _seriesPage(
-    await _app.call('series', {
-      'library': library,
-      'collection': collection,
-      'page': page,
-      'per_page': perPage,
+    await _call('series', {
+      'library': ?library,
+      'collection': ?collection,
+      'page': ?page,
+      'per_page': ?perPage,
     }),
   );
 
@@ -212,11 +208,11 @@ class LibraryClient {
     return SeriesPage([
       for (final s in (r['items'] as List).cast<Map>())
         Series(
-          id: cborInt(s['id']),
+          id: s['id'] as int,
           name: s['name'] as String,
-          library: cborInt(s['library']),
+          library: s['library'] as int,
           // A series found by a search says nothing of its pages.
-          pages: s['pages'] == null ? 0 : cborInt(s['pages']),
+          pages: s['pages'] == null ? 0 : s['pages'] as int,
           format: Format.parse(s['format']),
         ),
     ], r['more'] as bool);
@@ -225,32 +221,32 @@ class LibraryClient {
   /// The series whose names hold `query`: at most [maxQuery] characters,
   /// and not only spaces.
   Future<List<Series>> search(String query) async {
-    final r = await _app.call('search', {'query': query}) as List;
+    final r = await _call('search', {'query': query}) as List;
     return _seriesPage({'items': r, 'more': false}).items;
   }
 
   /// Page `page` (from 1) of the series the person wants to read.
   Future<SeriesPage> wantToRead({int? page, int? perPage}) async => _seriesPage(
-    await _app.call('want_to_read', {'page': page, 'per_page': perPage}),
+    await _call('want_to_read', {'page': ?page, 'per_page': ?perPage}),
   );
 
   /// Puts `series` on what the person wants to read, or takes it off.
   Future<void> want(int series, bool want) =>
-      _app.call('want', {'series': series, 'want': want});
+      _call('want', {'series': series, 'want': want});
 
   /// Whether `series` is on what the person wants to read.
   Future<bool> wanted(int series) async =>
-      await _app.call('wanted', {'series': series}) as bool;
+      await _call('wanted', {'series': series}) as bool;
 
   /// The collections the person may see.
   Future<List<SeriesCollection>> collections() async {
-    final r = await _app.call('collections', {}) as List;
+    final r = await _call('collections', {}) as List;
     return [
       for (final c in r.cast<Map>())
         SeriesCollection(
-          cborInt(c['id']),
+          c['id'] as int,
           c['title'] as String,
-          cborInt(c['count']),
+          c['count'] as int,
         ),
     ];
   }
@@ -258,96 +254,80 @@ class LibraryClient {
   /// Page `page` (from 1) of the person's reading lists.
   Future<ReadingListPage> readingLists({int? page, int? perPage}) async {
     final r =
-        await _app.call('reading_lists', {'page': page, 'per_page': perPage})
+        await _call('reading_lists', {'page': ?page, 'per_page': ?perPage})
             as Map;
     return ReadingListPage([
       for (final l in (r['items'] as List).cast<Map>())
-        ReadingList(
-          cborInt(l['id']),
-          l['title'] as String,
-          cborInt(l['count']),
-        ),
+        ReadingList(l['id'] as int, l['title'] as String, l['count'] as int),
     ], r['more'] as bool);
   }
 
   /// A reading list's chapters, in its order.
   Future<List<ListItem>> readingList(int list) async {
-    final r = await _app.call('reading_list', {'list': list}) as List;
+    final r = await _call('reading_list', {'list': list}) as List;
     return [
       for (final i in r.cast<Map>())
         ListItem(
-          chapter: cborInt(i['chapter']),
-          series: cborInt(i['series']),
+          chapter: i['chapter'] as int,
+          series: i['series'] as int,
           seriesName: i['series_name'] as String,
           title: i['title'] as String,
-          pages: cborInt(i['pages']),
+          pages: i['pages'] as int,
           format: Format.parse(i['format']),
         ),
     ];
   }
 
   Future<List<SeriesVolume>> volumes(int series) async {
-    final r = await _app.call('volumes', {'series': series}) as List;
+    final r = await _call('volumes', {'series': series}) as List;
     return [
       for (final v in r.cast<Map>())
-        SeriesVolume(cborInt(v['id']), v['name'] as String, [
+        SeriesVolume(v['id'] as int, v['name'] as String, [
           for (final c in v['chapters'] as List) Chapter.of(c),
         ]),
     ];
   }
 
   Future<Progress> progress(int chapter) async {
-    final r = await _app.call('progress', {'chapter': chapter}) as Map;
-    return Progress(cborInt(r['chapter']), cborInt(r['page']));
+    final r = await _call('progress', {'chapter': chapter}) as Map;
+    return Progress(r['chapter'] as int, r['page'] as int);
   }
 
   Future<void> setProgress(Progress at) =>
-      _app.call('set_progress', {'chapter': at.chapter, 'page': at.page});
+      _call('set_progress', {'chapter': at.chapter, 'page': at.page});
 
   /// The chapter of `series` the person reads next.
   Future<Chapter> continueAt(int series) async =>
-      Chapter.of(await _app.call('continue', {'series': series}));
+      Chapter.of(await _call('continue', {'series': series}));
 
   /// Page `page` (from 0) of `chapter`: the image's bytes, a JPEG, PNG,
   /// WebP or GIF as its first bytes say.
   Future<Uint8List> page(int chapter, int page) async {
-    final s = await _app.open('page', {'chapter': chapter, 'page': page});
+    final file = await _backend.download(libraryContract, 'page', {
+      'chapter': chapter,
+      'page': page,
+    });
     final image = BytesBuilder(copy: false);
-    try {
-      // Nothing goes the other way: this side is done at once. The page
-      // comes whether or not the end of this side reaches the bridge.
-      try {
-        await s.finish();
-      } catch (_) {}
-      while (true) {
-        final part = await s.read(max: 1 << 18);
-        if (part.isEmpty) break;
-        image.add(part);
-      }
-    } finally {
-      // Freed at once, not when the garbage collector finalizes the handle.
-      s.dispose();
+    await file.bytes.forEach(image.add);
+    // A refusal comes before the file: one with nothing in it broke.
+    if (image.isEmpty || image.length != (file.length ?? image.length)) {
+      throw BackendError(
+        'bad_answer',
+        message: 'page $page of $chapter came as ${image.length} bytes',
+      );
     }
-    // A refusal is a fault on the open: a stream with nothing on it broke.
-    if (image.isEmpty) throw StateError('page $page of $chapter came empty');
     return image.takeBytes();
   }
 }
 
 /// What to tell a person when the library refused or failed them, in words
 /// rather than the wire's code.
-String libraryTrouble(Object e) {
-  if (e is DepotFault) {
-    switch (e.code) {
-      case 'no_person':
-        return 'This device isn\'t paired for a person yet. Ask whoever '
-            'keeps the home to pair it for you.';
-      case 'not_found':
-        return 'Not found, or not yours to read.';
-    }
-  }
-  if (e is LinkError && e.fault == FaultCode.denied) {
-    return 'This page\'s pairing does not include the library.';
-  }
-  return 'The library can\'t be reached right now.';
-}
+String libraryTrouble(Object e) => switch (e) {
+  BackendError(code: 'no_person') =>
+    'This device isn\'t paired for a person yet. Ask whoever keeps the home '
+        'to pair it for you.',
+  BackendError(code: 'not_found') => 'Not found, or not yours to read.',
+  BackendError(code: 'denied') =>
+    'This page\'s pairing does not include the library.',
+  _ => 'The library can\'t be reached right now.',
+};

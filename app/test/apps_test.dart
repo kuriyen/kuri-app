@@ -1,6 +1,7 @@
 // The list the shell is given, and what may be in it.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_library/kuri_library.dart';
 import 'package:kuri_pub_app/apps.dart';
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/patch.dart';
@@ -15,7 +16,7 @@ const _services = {'pub', 'pub-library'};
 void main() {
   final apps = homeApps(
     Front(),
-    library: () => throw StateError('not shown'),
+    packages: const [libraryApp],
     shelf: () => throw StateError('not shown'),
     hooks: PatchHooks(openLink: (_) {}, pickArchive: () async => null),
   );

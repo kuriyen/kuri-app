@@ -207,6 +207,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  kuri_library:
+    dependency: "direct main"
+    description:
+      path: "../packages/kuri_library"
+      relative: true
+    source: path
+    version: "0.1.0"
   kuri_link:
     dependency: "direct main"
     description:

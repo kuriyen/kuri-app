@@ -33,7 +33,8 @@ What an app has to keep to:
   one: it may come from a program that others have changed.
 - **The end of a stream is no proof that all of it came.** Count a file's
   bytes, and take a thing as done only when an event says so.
-- **It never sees the transport**: no `kuri_link`, no `kuri_home`, no HTTP.
+- **It never sees the transport**: no `kuri_link`, no `kuri_home`, no HTTP,
+  and nothing of the browser's. `tools/check-apps.sh` checks that.
 
 `package:kuri_shell/testing.dart` has a `FakeWho`, a `FakeBackend` and a
 `FakeHost` for an app's own tests.

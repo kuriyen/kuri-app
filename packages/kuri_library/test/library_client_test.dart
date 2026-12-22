@@ -1,15 +1,10 @@
-// The front end's client of app `pub-library` (lib/library_client.dart):
-// each call asks with the arguments the contract names
-// (kuri-pub's crates/kuri-pub/src/library.rs), each reply reads as the bridge meant,
-// and each refusal is told to a person in words.
-
-import 'dart:typed_data';
+// The client of the service `pub-library`: each call asks with the arguments
+// the contract names (kuri-pub's crates/kuri-pub/src/library.rs), each reply
+// reads as the service meant, and each refusal is told to a person in words.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kuri_home/depot.dart';
-import 'package:kuri_home/testing.dart';
-import 'package:kuri_link/kuri_link.dart';
-import 'package:kuri_pub_app/library_client.dart';
+import 'package:kuri_library/src/library_client.dart';
+import 'package:kuri_shell/kuri_shell.dart';
 
 import 'fake_library.dart';
 
@@ -85,7 +80,7 @@ void main() {
     expect(await library.wanted(10), isFalse);
     await expectLater(
       library.wanted(99),
-      throwsA(isA<DepotFault>().having((f) => f.code, 'code', 'not_found')),
+      throwsA(isA<BackendError>().having((f) => f.code, 'code', 'not_found')),
     );
   });
 
@@ -158,69 +153,61 @@ void main() {
   test('a refusal is the bridge\'s code, on the open as on a call', () async {
     await expectLater(
       library.page(1000, 3),
-      throwsA(isA<DepotFault>().having((f) => f.code, 'code', 'bad_range')),
+      throwsA(isA<BackendError>().having((f) => f.code, 'code', 'bad_range')),
     );
     bridge.fails['volumes'] = fault('no_person', 'no one');
     await expectLater(
       library.volumes(10),
-      throwsA(isA<DepotFault>().having((f) => f.detail, 'detail', 'no one')),
+      throwsA(
+        isA<BackendError>().having((f) => f.message, 'message', 'no one'),
+      ),
     );
   });
 
-  test('a page whose stream ends with nothing is not a page', () async {
-    final stream = FakeStream(Uint8List(0));
-    final empty = FakeClient({}, streams: {'page': stream});
-    await expectLater(LibraryClient(empty).page(1, 0), throwsStateError);
-    expect(stream.disposed, 1, reason: 'the stream is closed');
-  });
+  test(
+    'a page with nothing in it, or less than it said, is not a page',
+    () async {
+      for (final file in [
+        FakeFile([]),
+        FakeFile([onePixel.sublist(0, 16)], length: onePixel.length),
+      ]) {
+        bridge.file = file;
+        await expectLater(
+          library.page(1000, 0),
+          throwsA(
+            isA<BackendError>().having((e) => e.code, 'code', 'bad_answer'),
+          ),
+        );
+      }
+      bridge.file = FakeFile([onePixel], length: onePixel.length);
+      expect(await library.page(1000, 0), onePixel);
+    },
+  );
 
-  test('a page\'s stream is closed once read to its end', () async {
-    final stream = FakeStream(onePixel, chunk: 16);
-    final client = FakeClient({}, streams: {'page': stream});
-    expect(await LibraryClient(client).page(1, 0), onePixel);
-    expect(stream.disposed, 1);
-  });
-
-  test('a page\'s stream that breaks is closed too', () async {
-    final stream = FakeStream(onePixel, chunk: 16, breaksAfter: 16);
-    final client = FakeClient({}, streams: {'page': stream});
-    await expectLater(
-      LibraryClient(client).page(1, 0),
-      throwsA(isA<LinkError>()),
-    );
-    expect(stream.disposed, 1);
-  });
-
-  test('a library not reached is reached again at the next request', () async {
-    var tries = 0;
-    final late = LibraryClient.reaching(() async {
-      if (++tries == 1) throw const LinkError(message: 'no way through');
-      return bridge;
-    });
-    await expectLater(late.libraries(), throwsA(isA<LinkError>()));
-    expect(await late.libraries(), hasLength(2));
-    await late.volumes(10);
-    expect(tries, 2, reason: 'reached once it was');
+  test('a page cut short is not a page', () async {
+    const cut = BackendError('unreachable', offline: true);
+    bridge.file = FakeFile([onePixel.sublist(0, 16)], breaks: cut);
+    await expectLater(library.page(1000, 0), throwsA(cut));
   });
 
   test('each refusal is told in words', () {
     expect(
-      libraryTrouble(DepotFault.parse('no_person: device abc')),
+      libraryTrouble(fault('no_person', 'device abc')),
       startsWith('This device isn\'t paired for a person yet.'),
     );
     expect(
-      libraryTrouble(DepotFault.parse('not_found: chapter 9')),
+      libraryTrouble(fault('not_found', 'chapter 9')),
       'Not found, or not yours to read.',
     );
     for (final other in [
-      DepotFault.parse('storage: kavita said 500'),
-      const LinkError(message: 'no way through'),
+      fault('storage', 'kavita said 500'),
+      const BackendError('unreachable', offline: true),
       StateError('broken'),
     ]) {
       expect(libraryTrouble(other), 'The library can\'t be reached right now.');
     }
     expect(
-      libraryTrouble(const LinkError(fault: FaultCode.denied, message: 'no')),
+      libraryTrouble(fault('denied', 'no')),
       'This page\'s pairing does not include the library.',
     );
   });

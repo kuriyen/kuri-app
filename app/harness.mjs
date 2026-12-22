@@ -4,7 +4,9 @@
 // two mods and a list, the page served on loopback with a strict
 // Content-Security-Policy, and headless Chrome driven over the DevTools
 // protocol. The page pairs with a browser ticket after the '#', browses by
-// kind, selects, and delivers; the harness then reads the share.
+// kind, selects, and delivers; the harness then reads the share. Beside the
+// depot is the home's library, before a Kavita made up here (kavita.mjs): a
+// book is opened as a person would, and its pages turned.
 //
 //   CHROME=/path/to/chrome KURI_LINK_BIN=/path/to/kuri-link/target/debug \
 //     IROH_RELAY=/path/to/iroh-relay node app/harness.mjs
@@ -18,6 +20,8 @@ import { createServer as createTcp, connect as tcpConnect } from "node:net";
 import { tmpdir } from "node:os";
 import { join, extname, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { kavita } from "./kavita.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const www = join(here, "build", "web");
@@ -35,7 +39,7 @@ function need(name) {
   return v;
 }
 
-for (const f of [join(www, "pkg", "kuri_pub_ffi.js"), join(linkBin, "kuri-link-gateway"), join(bin, "kuri-pub-depot"), join(bin, "examples", "publish")]) {
+for (const f of [join(www, "pkg", "kuri_pub_ffi.js"), join(linkBin, "kuri-link-gateway"), join(bin, "kuri-pub-depot"), join(bin, "kuri-pub-library"), join(bin, "examples", "publish")]) {
   if (!existsSync(f)) {
     console.error(`missing ${f}; see app/README.md`);
     process.exit(2);
@@ -145,6 +149,16 @@ async function main() {
     "kuri-pub-depot");
   await until("pub to be served", async () => / pub served /.test(await gatewayCmd("status")));
 
+  // The library, for one person, before a Kavita that knows them.
+  const books = await kavita("the-key-of-ana");
+  const libraryDir = join(dir, "library");
+  mkdirSync(libraryDir, { mode: 0o700 });
+  writeFileSync(join(libraryDir, "persons"), "ana the-key-of-ana\n", { mode: 0o600 });
+  writeFileSync(join(libraryDir, "gateway.ticket"), ticketOf(await gatewayCmd("pair", "back-end")), { mode: 0o600 });
+  writeFileSync(join(dir, "library.toml"), `kavita = "http://127.0.0.1:${books.port}"\nstate = "${libraryDir}"\n`);
+  start(join(bin, "kuri-pub-library"), [join(dir, "library.toml")], "kuri-pub-library");
+  await until("pub-library to be served", async () => / pub-library served /.test(await gatewayCmd("status")));
+
   // A publisher on the home network: two mods, a second version, and a list.
   const publish = join(bin, "examples", "publish");
   const key = join(dir, "publisher.key");
@@ -208,7 +222,7 @@ async function main() {
   });
   await new Promise((ok) => page.listen(pagePort, "127.0.0.1", ok));
 
-  const ticket = ticketOf(await gatewayCmd("pair", "browser", "--app", "pub", "--app", "pub-library"));
+  const ticket = ticketOf(await gatewayCmd("pair", "browser", "--person", "ana", "--app", "pub", "--app", "pub-library"));
   const url = `http://127.0.0.1:${pagePort}/index.html#${ticket}`;
 
   const profile = join(dir, "chrome");
@@ -265,6 +279,40 @@ async function main() {
   check(!href.includes("KURI-LINK"), `the ticket is still in the address: ${href}`);
   check(href.endsWith("#/library/"), `the address does not say where the person is: ${href}`);
   check(!requested.some((r) => r.includes("KURI-LINK")), "the ticket reached the page's server");
+
+  // Read a book as a person would, by what the page says is where: its
+  // pages come from the library, and where the person is goes to it.
+  const nodes = () => evaluate(`(() => {
+    document.querySelector("flt-semantics-placeholder")?.click();
+    return [...document.querySelectorAll("flt-semantics, flt-semantics *")].map((e) => {
+      const r = e.getBoundingClientRect();
+      return { text: e.getAttribute("aria-label") ?? (e.children.length ? "" : e.textContent), x: r.x + r.width / 2, y: r.y + r.height / 2, area: r.width * r.height };
+    });
+  })()`);
+  const press = async (text) => {
+    const at = await until(`"${text}" on the page`, async () =>
+      (await nodes()).filter((n) => n.text?.includes(text)).sort((a, b) => a.area - b.area)[0], 15000,
+    ).catch(async (e) => {
+      throw new Error(`${e.message}, which says: ${(await nodes()).map((n) => n.text).filter(Boolean).join(" | ")}`);
+    });
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
+    }
+  };
+  await press("樣書");
+  await press("Go on");
+  await until("the book's first pages", async () => books.images.includes(0) && books.images.includes(1));
+  for (const type of ["keyDown", "keyUp"]) {
+    await send("Input.dispatchKeyEvent", { type, key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  }
+  await until("where the person is", async () => books.progress.at(-1) > 0);
+  result.book = { pages_fetched: books.images, now_at: books.progress.at(-1) };
+  // SHOT_BOOK=file.png: the reader.
+  if (process.env.SHOT_BOOK) {
+    await sleep(500);
+    const shot = await send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(process.env.SHOT_BOOK, Buffer.from(shot.result.data, "base64"));
+  }
 
   // Browse as a person would: kinds, then a kind's names, then versions.
   result.kinds = await evaluate("window.kuriPub.showKinds()");
