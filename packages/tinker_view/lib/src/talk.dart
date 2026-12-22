@@ -236,14 +236,19 @@ class Talk extends ChangeNotifier {
 
   Future<void> _say(Outgoing words) async {
     try {
-      final message = await _source.say(words.text).timeout(_patience);
+      // Before there is a conversation there is nobody to say it to.
+      final log = words.log ?? (throw TinkerFault.unreachable);
+      final message = await _source
+          .say(words.text, log: log)
+          .timeout(_patience);
       conversation.taken(words, message);
     } on Object catch (error) {
       // `storage`: the assistant's program did not answer as it should, and
       // may have them.
       final refused = error is TinkerFault && error.name != 'storage';
       conversation.lost(words, refused ? error : null);
-      if (!refused) again();
+      // Not the conversation they were written in, or perhaps taken.
+      if (!refused || _isOver(error)) again();
     }
     _changed();
   }

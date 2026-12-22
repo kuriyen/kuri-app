@@ -8,9 +8,9 @@ abstract interface class TinkerSource {
   /// is a link that broke.
   Stream<Map<String, Object?>> follow({String? log, int? since});
 
-  /// `call say`, and the `message` of its reply. Any error but a
-  /// [TinkerFault] leaves open whether the words were taken.
-  Future<String> say(String text);
+  /// `call say` in the conversation [log], and the `message` of its reply.
+  /// Any error but a [TinkerFault] leaves open whether the words were taken.
+  Future<String> say(String text, {required String log});
 
   /// `call answer`: whether the assistant may do what [question] of [log]
   /// asks.

@@ -52,7 +52,7 @@ void main() {
     final tinker = over(client);
     await tinker.follow(log: log, since: 42).drain<void>();
     final words = 'Make the buttons bigger\nand the text too';
-    expect(await tinker.say(words), 'm4');
+    expect(await tinker.say(words, log: log), 'm4');
     await tinker.answer(log: log, question: 'q3', allow: false);
     await tinker.stop(log: log, turn: 't1');
     expect(client.asked.map((a) => a.method), [
@@ -184,7 +184,7 @@ void main() {
       final tinker = over(
         FakeClient({'say': by, 'answer': by}, streams: {'follow': by}),
       );
-      await expectLater(tinker.say('x'), throwsA(as));
+      await expectLater(tinker.say('x', log: 'a'), throwsA(as));
       await expectLater(tinker.follow().toList(), throwsA(as));
       await expectLater(
         tinker.answer(log: log, question: 'q', allow: true),
@@ -222,11 +222,11 @@ void main() {
       return FakeClient({'say': golden('said_started')});
     });
     await expectLater(
-      tinker.say('x'),
+      tinker.say('x', log: 'a'),
       throwsA(equals(TinkerFault.unreachable)),
     );
-    expect(await tinker.say('x'), 'm1');
-    expect(await tinker.say('x'), 'm1');
+    expect(await tinker.say('x', log: 'a'), 'm1');
+    expect(await tinker.say('x', log: 'a'), 'm1');
     expect(tries, 2, reason: 'once reached, it stays so');
   });
 }

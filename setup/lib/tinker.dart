@@ -112,8 +112,8 @@ class HomeTinker implements TinkerSource {
   }
 
   @override
-  Future<String> say(String text) async {
-    final r = await _told(_app.call('say', {'text': text}));
+  Future<String> say(String text, {required String log}) async {
+    final r = await _told(_app.call('say', {'log': log, 'text': text}));
     return (r as Map)['message'] as String;
   }
 

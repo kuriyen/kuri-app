@@ -211,11 +211,16 @@ enum Sending {
 
 /// The person's words that the conversation does not show yet.
 class Outgoing {
-  /// [text], on its way.
-  Outgoing(this.text);
+  /// [text], on its way to the conversation [log].
+  Outgoing(this.text, this.log);
 
   /// The words.
   final String text;
+
+  /// The conversation that was on the screen when the person said them; null
+  /// where there was none yet. They are for no other: this device may have
+  /// become someone else's since.
+  final String? log;
 
   /// How far they are.
   Sending sending = Sending.now;
@@ -506,7 +511,7 @@ class Conversation {
 
   /// The person said [text], and it is on its way.
   Outgoing saying(String text) {
-    final words = Outgoing(text);
+    final words = Outgoing(text, _log);
     _outgoing.add(words);
     return words;
   }

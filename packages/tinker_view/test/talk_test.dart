@@ -98,6 +98,7 @@ void main() {
 
   on('words go one after another, and only when there are any', (tester) async {
     source.now.welcome('a');
+    await settle(tester);
     expect(talk.say(' \n'), false);
     expect(talk.say('one'), true);
     expect(talk.say('two'), true);
@@ -120,10 +121,49 @@ void main() {
     source.reply('m2');
   });
 
+  on('words are for the conversation they were written in', (tester) async {
+    // None yet: nobody to say it to.
+    talk.say('early');
+    await settle(tester);
+    expect(source.calls, isEmpty);
+    expect(c.outgoing.single.fault, TinkerFault.unreachable);
+    talk.takeBack(c.outgoing.single);
+
+    source.now.welcome('a');
+    await settle(tester);
+    talk
+      ..say('one')
+      ..say('two');
+    await settle(tester);
+    // The device is someone else's now, and another conversation comes in
+    // while the second waits for the first.
+    source.now.items.close().ignore();
+    await settle(tester);
+    await settle(tester, const Duration(seconds: 1));
+    source.now.welcome('b');
+    await settle(tester);
+    source.reply('m1');
+    await settle(tester);
+    expect(source.logs, ['a', 'a']);
+    final opened = source.follows.length;
+    source.reply(const TinkerFault('not_found'));
+    await settle(tester);
+    expect(c.outgoing.last.sending, Sending.failed);
+    expect(source.follows, hasLength(opened + 1), reason: 'it looks at once');
+    // Said again, with that one on the screen, it is for that one.
+    source.now.welcome('b');
+    await settle(tester);
+    talk.sayAgain(c.outgoing.last);
+    await settle(tester);
+    expect(source.logs.last, 'b');
+    source.reply('m2');
+  });
+
   on('words that may have arrived are looked for, and not said again', (
     tester,
   ) async {
     source.now.welcome('a');
+    await settle(tester);
     talk.say('one');
     await settle(tester);
     source.reply(const TinkerFault('storage'));

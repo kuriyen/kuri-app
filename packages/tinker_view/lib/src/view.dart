@@ -470,6 +470,7 @@ String _whyNotSent(TinkerFault fault) => switch (fault.name) {
   'unreachable' => 'Not sent: there is no connection.',
   'busy' => 'Not sent: too many messages wait already.',
   'no_conversation' => 'Not sent: Tinker does not run now.',
+  'not_found' => 'Not sent: this is another conversation by now.',
   _ => 'Not sent: ${_reason(fault)}',
 };
 

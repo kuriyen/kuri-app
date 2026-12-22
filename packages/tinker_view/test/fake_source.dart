@@ -84,7 +84,13 @@ class FakeSource implements TinkerSource {
   }
 
   @override
-  Future<String> say(String text) async => '${await _call('say $text')}';
+  Future<String> say(String text, {required String log}) async {
+    logs.add(log);
+    return '${await _call('say $text')}';
+  }
+
+  /// Which conversation each `say` was for.
+  final logs = <String>[];
 
   @override
   Future<void> answer({
