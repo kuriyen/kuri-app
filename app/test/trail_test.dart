@@ -142,6 +142,8 @@ void main() {
       (at: 'depot/', over: 0),
       (at: 'chat/c/7', over: 0),
     ]);
+    expect(history.now, history.stops.last, reason: 'gone back once');
+    expect(trail.at, _at('chat', 'c/7'));
   });
 
   testWidgets('a dialog that gives way to the next, at once', (tester) async {
