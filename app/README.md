@@ -55,7 +55,7 @@ web.
 
 ## The shell
 
-Once paired, the page is a shell (`lib/shell/`) around the home's apps, each a
+Once paired, the page is a shell (`packages/kuri_frame`) around the home's apps, each a
 tab: Library, Chat, Patch, Depot, then Settings. The list is `lib/apps.dart`, and
 adding an app is adding an entry to it. What the shell and an app owe each
 other is [kuri_shell's](../packages/kuri_shell/README.md) to say; an app never

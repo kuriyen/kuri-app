@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kuri_pub_app/shell/trail.dart';
+import 'package:kuri_frame/kuri_frame.dart';
 
 Spot _at(String app, [String place = '']) => (app: app, place: place);
 

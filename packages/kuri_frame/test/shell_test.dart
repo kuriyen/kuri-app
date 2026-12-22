@@ -3,8 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kuri_pub_app/shell/device.dart';
-import 'package:kuri_pub_app/shell/shell.dart';
+import 'package:kuri_frame/kuri_frame.dart';
 import 'package:kuri_shell/kuri_shell.dart';
 import 'package:kuri_shell/testing.dart';
 

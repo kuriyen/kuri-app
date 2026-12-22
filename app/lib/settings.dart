@@ -1,7 +1,8 @@
-// The shell's own settings: who is here, how it looks, and the way to ask for
+// This page's own part of the settings: who is here, how it looks, and the way to ask for
 // a change to it.
 
 import 'package:flutter/material.dart';
+import 'package:kuri_frame/kuri_frame.dart' show ShellWords;
 
 import 'words.dart';
 
@@ -28,11 +29,11 @@ class HomeSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final words = ShellWords.of(context);
+    final words = HomeWords.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(words.settings, style: text.headlineSmall),
+        Text(ShellWords.of(context).settings, style: text.headlineSmall),
         if (here.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(words.pairedFor(here), style: text.bodyMedium),

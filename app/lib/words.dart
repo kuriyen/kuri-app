@@ -1,10 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-/// The shell's own words, in English and Chinese.
-final class ShellWords {
-  const ShellWords._({
-    required this.open,
-    required this.settings,
+/// The words of this page's own settings, in English and Chinese.
+final class HomeWords {
+  const HomeWords._({
     required this.pairedFor,
     required this.appearance,
     required this.system,
@@ -14,11 +12,9 @@ final class ShellWords {
     required this.askForAChange,
   });
 
-  static ShellWords of(BuildContext context) =>
+  static HomeWords of(BuildContext context) =>
       Localizations.localeOf(context).languageCode == 'zh' ? zh : en;
 
-  final String open;
-  final String settings;
   final String Function(String who) pairedFor;
   final String appearance;
   final String system;
@@ -27,9 +23,7 @@ final class ShellWords {
   final String thisApp;
   final String askForAChange;
 
-  static final en = ShellWords._(
-    open: 'Open',
-    settings: 'Settings',
+  static final en = HomeWords._(
     pairedFor: (who) => 'Paired for $who',
     appearance: 'Appearance',
     system: 'System',
@@ -39,9 +33,7 @@ final class ShellWords {
     askForAChange: 'Ask for a change',
   );
 
-  static final zh = ShellWords._(
-    open: '打开',
-    settings: '设置',
+  static final zh = HomeWords._(
     pairedFor: (who) => '为 $who 配对',
     appearance: '外观',
     system: '跟随系统',

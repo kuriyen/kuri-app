@@ -7,27 +7,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:kuri_chat/kuri_chat.dart';
 import 'package:kuri_drive/kuri_drive.dart';
+import 'package:kuri_frame/kuri_frame.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/page.dart';
 import 'package:kuri_home/paired_page.dart';
 import 'package:kuri_library/kuri_library.dart';
 import 'package:kuri_link/kuri_link.dart' show KuriLinkLib;
-import 'package:kuri_shell/kuri_shell.dart';
 import 'package:kuri_look/kai.dart';
+import 'package:kuri_shell/kuri_shell.dart';
 
 import 'apps.dart';
 import 'front.dart';
 import 'nexus.dart';
 import 'patch.dart';
 import 'platform/export.dart';
+import 'settings.dart';
 import 'shelf.dart';
-import 'shell/device.dart';
-import 'shell/device_plain.dart'
-    if (dart.library.js_interop) 'shell/device_web.dart';
-import 'shell/settings.dart';
-import 'shell/shell.dart';
-import 'shell/trail.dart';
-import 'shell/words.dart';
+import 'words.dart';
 
 Future<void> main() async {
   final ticket = takeTicket();
@@ -148,7 +144,7 @@ class _KuriPubState extends State<KuriPub> {
                 if (_askForAChange case final ask?)
                   Builder(
                     builder: (context) => IconButton(
-                      tooltip: ShellWords.of(context).askForAChange,
+                      tooltip: HomeWords.of(context).askForAChange,
                       icon: const Icon(Icons.edit_note),
                       onPressed: ask,
                     ),

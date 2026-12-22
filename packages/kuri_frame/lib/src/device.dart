@@ -1,4 +1,4 @@
-// What the shell needs of the device it runs on. `platform_web.dart` has the
+// What the shell needs of the device it runs on. `device_web.dart` has the
 // browser's.
 
 import 'dart:async';

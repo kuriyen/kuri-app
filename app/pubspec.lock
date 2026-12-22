@@ -235,6 +235,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  kuri_frame:
+    dependency: "direct main"
+    description:
+      path: "../packages/kuri_frame"
+      relative: true
+    source: path
+    version: "0.1.0"
   kuri_home:
     dependency: "direct main"
     description:

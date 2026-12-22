@@ -33,6 +33,9 @@ dependencies:
   # The library.
   kuri_library:
     path: ../packages/kuri_library
+  # The shell the apps are tabs of.
+  kuri_frame:
+    path: ../packages/kuri_frame
   # What the apps and the shell around them ask of each other.
   kuri_shell:
     path: ../packages/kuri_shell

@@ -2,8 +2,8 @@
 # An app reaches its service, the network and the browser through its shell
 # alone (packages/kuri_shell/README.md): that is what lets one package run in
 # more than one shell. So each package here that is an app, which is each that
-# takes kuri_shell but the shell's own kuri_home, may neither depend on a
-# transport, itself or through another package, nor import one.
+# takes kuri_shell but the shell's own kuri_home and kuri_frame, may neither
+# depend on a transport, itself or through another package, nor import one.
 #
 #   tools/check-apps.sh
 #
@@ -11,13 +11,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-packages='kuri_link|kuri_home|http|web'
+packages='kuri_link|kuri_home|kuri_frame|http|web'
 libraries='dart:(io|html|js|js_util|js_interop|js_interop_unsafe|ui_web|ffi)'
 wrong=0
 apps=0
 for package in packages/*/; do
   package=${package%/}
-  [ "$package" != packages/kuri_home ] || continue
+  case $package in packages/kuri_home | packages/kuri_frame) continue ;; esac
   grep -qE '^  kuri_shell:' "$package/pubspec.yaml" || continue
   apps=$((apps + 1))
   if found=$(grep -E "^  ($packages):" "$package/pubspec.lock"); then

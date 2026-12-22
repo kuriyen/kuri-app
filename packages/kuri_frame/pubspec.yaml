@@ -1,0 +1,22 @@
+name: kuri_frame
+description: "The shell itself: apps as tabs of one page, each at an address of its own."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  kuri_look:
+    path: ../kuri_look
+  # What this shell and the apps in it ask of each other.
+  kuri_shell:
+    path: ../kuri_shell
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
