@@ -7,7 +7,7 @@ import 'package:kuri_link/kuri_link.dart' show ExternalLibrary;
 String? takeTicket() => null;
 
 Future<ExternalLibrary> loadLibrary() =>
-    throw UnsupportedError('kuri-pub\'s pages build for the web only, so far');
+    throw UnsupportedError('these pages build for the web only, so far');
 
 /// Opens `url` in a new tab, which cannot reach back into this page.
 void openLink(Uri url) {}

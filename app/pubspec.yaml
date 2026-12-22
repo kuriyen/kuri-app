@@ -1,5 +1,5 @@
 name: kuri_pub_app
-description: "kuri-pub's front end: browse the home's depot by kind and deliver versions to its share."
+description: "The home's page: its library, chat, mods and depot in one shell."
 publish_to: 'none'
 version: 0.1.0
 

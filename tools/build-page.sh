@@ -18,8 +18,8 @@
 # wasm-bindgen (the CLI) must be the same version as the wasm-bindgen crate in
 # Cargo.lock: cargo install wasm-bindgen-cli --version <that version>.
 #
-# With PUB_OFFLINE set, Dart packages come only from the pub cache, as in the
-# builder's sandbox (tools/build-sandbox.sh); cargo reads CARGO_NET_OFFLINE
+# With PUB_OFFLINE set, Dart packages come only from the pub cache, as where a
+# home builds its own copy with no way out; cargo reads CARGO_NET_OFFLINE
 # itself. The fonts then come only from FONT_CACHE.
 set -euo pipefail
 [ $# -ge 1 ] || { echo "usage: $0 PAGE [ARGS for cargo...]" >&2; exit 2; }

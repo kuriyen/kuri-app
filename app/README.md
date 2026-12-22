@@ -1,12 +1,12 @@
-# kuri-pub's front end
+# The home's page
 
-The front end of kuri-pub's first milestone, a Flutter app: from Chrome, browse
-the home's depot by kind, open a version, select versions or a list, and
-deliver them to the depot's share, where a PC's mod manager reads them. It
-builds for the web first; the same code is meant for the other platforms
-Flutter builds for, each loading `crates/kuri-pub-ffi` as its native library.
+A Flutter app that shows the home's apps in one page: its library, its chat,
+its mods, and its depot, from which versions or a list are delivered to the
+share where a PC's mod manager reads them. It builds for the web first; the
+same code is meant for the other platforms Flutter builds for, each loading
+`crates/kuri-pub-ffi` as its native library.
 
-A page cannot send UDP, so it reaches the depot only through the home's relay.
+A page cannot send UDP, so it reaches the home only through its relay.
 It pairs with a **browser ticket** from the home's gateway (one with a
 temporary key the relay carries while the ticket is live), then binds its node
 to the relay. Pair first, then connect: a relay that carries only paired keys
@@ -56,7 +56,7 @@ web.
 ## The shell
 
 Once paired, the page is a shell (`lib/shell/`) around the home's apps, each a
-tab: Library, Patch, Depot, then Settings. The list is `lib/apps.dart`, and
+tab: Library, Chat, Patch, Depot, then Settings. The list is `lib/apps.dart`, and
 adding an app is adding an entry to it. What the shell and an app owe each
 other is [kuri_shell's](../packages/kuri_shell/README.md) to say; an app never
 names the shell it runs in.
