@@ -8,10 +8,12 @@
 // depot is the home's library, before a Kavita made up here (kavita.mjs): a
 // book is opened as a person would, and its pages turned.
 //
-//   CHROME=/path/to/chrome KURI_LINK_BIN=/path/to/kuri-link/target/debug \
+//   BIN=/path/to/kuri-pub/target/debug CHROME=/path/to/chrome \
+//     KURI_LINK_BIN=/path/to/kuri-link/target/debug \
 //     IROH_RELAY=/path/to/iroh-relay node app/harness.mjs
 //
-// KURI_LINK_BIN names the directory holding kuri-link-gateway.
+// BIN names the directory holding kuri-pub's programs, and KURI_LINK_BIN the
+// one holding kuri-link-gateway, each as just built.
 
 import { spawn, execFile } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from "node:fs";
@@ -25,7 +27,7 @@ import { kavita } from "./kavita.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const www = join(here, "build", "web");
-const bin = process.env.BIN ?? join(here, "..", "target", "debug");
+const bin = need("BIN");
 const linkBin = need("KURI_LINK_BIN");
 const chrome = need("CHROME");
 const relayBin = need("IROH_RELAY");

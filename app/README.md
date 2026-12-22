@@ -184,15 +184,20 @@ error, a policy violation included, fails the run. An app named in Chinese
 checks that fallback fonts come from the page's own origin.
 
 ```sh
-cargo build -p kuri-pub-depot -p kuri-pub-library --bins --examples
+(cd /path/to/kuri-pub && cargo build -p kuri-pub-depot -p kuri-pub-library --bins --examples)
+BIN=/path/to/kuri-pub/target/debug \
 CHROME=/path/to/chrome-headless-shell \
 KURI_LINK_BIN=/path/to/kuri-link/target/debug \
 IROH_RELAY=$(command -v iroh-relay) \
   node app/harness.mjs
 ```
 
-`KURI_LINK_BIN` holds `kuri-link-gateway`. Node 22 or later. `SHOT=file.png`
-saves what the page shows after the second delivery, `SHOT_BOOK` the book.
+`BIN` holds the depot, the library and the publisher of
+[kuri-pub](https://github.com/kuriyen/kuri-pub), and `KURI_LINK_BIN` holds
+`kuri-link-gateway`. Build them just before: programs left there from another
+state of their sources can fail a page that has nothing wrong. Node 22 or
+later. `SHOT=file.png` saves what the page shows after the second delivery,
+`SHOT_BOOK` the book.
 
 ## Fonts
 
