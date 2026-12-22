@@ -17,7 +17,11 @@ it, and an app's page only leads here.
   more than was asked for. Choosing a version is refused if someone chose
   another meanwhile, and can be taken back.
 - **Look at it** opens a candidate in a tab of its own, through the home's
-  previewer: a link that works once.
+  previewer: a link that works once. The candidate needs the home to show
+  anything, so the link also carries a ticket that pairs its tab, from the
+  home's setup service (`look_ticket` of `pub-setup`). In a home without that
+  service it opens all the same, and shows the home only if the browser was
+  paired there before.
 - **The conversation** with the home's assistant is `packages/tinker_view`;
   here is only how it reaches the home (`lib/tinker.dart`).
 - **Mods**, beside the apps, is `packages/pub_shelf`

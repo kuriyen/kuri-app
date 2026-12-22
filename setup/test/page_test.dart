@@ -15,6 +15,7 @@ import 'package:kuri_pub_setup/setup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tinker_view/tinker_view.dart';
 
+import 'fake_tab.dart';
 import 'home.dart';
 import 'page.dart';
 
@@ -25,13 +26,18 @@ void main() {
   );
 
   testWidgets('a change is looked at, kept, and taken back', (tester) async {
-    final page = TestPage(tester, home());
+    final page = TestPage(
+      tester,
+      home(),
+      setupService: FakeClient({'look_ticket': ticketFor('preview.example')}),
+    );
     await page.show();
     expect(find.text('Make the buttons bigger'), findsOneWidget);
     expect(find.text('asked by ana'), findsOneWidget);
 
     await page.press(button('Look at it'));
     expect(page.tabs.single.at!.host, 'preview.example');
+    expect(page.tabs.single.at!.fragment, endsWith('.kuri1abc'));
     expect(page.previewer.asked.single.args, {
       'kind': 'app',
       'name': 'kuri-pub',

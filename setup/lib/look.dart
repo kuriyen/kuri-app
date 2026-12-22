@@ -1,5 +1,9 @@
 // Looking at a candidate before it is kept: a link from the home's previewer
-// (docs/preview.md), opened in a tab of its own.
+// (docs/preview.md), opened in a tab of its own. The candidate needs a home
+// to show anything, so the link carries a ticket for that tab to pair with,
+// which the home's setup service gives.
+
+import 'dart:async';
 
 import 'package:kuri_home/depot.dart' show cborInt;
 import 'package:kuri_home/home_app.dart';
@@ -10,6 +14,9 @@ import 'platform/export.dart';
 /// Kuri Link's name for the previewer (`kuri_pub::preview::APP`).
 const previewApp = 'pub-preview';
 
+/// The setup service's name (`kuri_pub_setup::contract::APP`).
+const setupApp = 'pub-setup';
+
 /// A link that shows one candidate, once, within [lasts].
 class Look {
   const Look(this.url, this.lasts);
@@ -18,14 +25,18 @@ class Look {
 }
 
 class Previewer {
-  Previewer(LinkClient client) : _app = HomeApp(client);
-
-  /// Reaches the previewer at the first request, and again at the next if
-  /// that failed.
-  Previewer.reaching(Future<LinkClient> Function() reach)
-    : _app = HomeApp.reaching(reach);
+  /// Reaches the home's previewer and its setup service at the first request
+  /// of each, and again at the next if that failed.
+  Previewer(Future<LinkClient> Function(String app) reach)
+    : _app = HomeApp.reaching(() => reach(previewApp)),
+      _setup = HomeApp.reaching(() => reach(setupApp));
 
   final HomeApp _app;
+  final HomeApp _setup;
+
+  /// How long a link waits for its ticket. The link itself is good for a
+  /// minute or two, and shows the candidate without one as well.
+  static const ticketPatience = Duration(seconds: 10);
 
   /// Asks for a link to `version`: `not_found` where it is no candidate
   /// this person may see, such as one that was kept meanwhile.
@@ -45,6 +56,38 @@ class Previewer {
     return Look(url, Duration(seconds: cborInt(r['secs'])));
   }
 
+  /// A ticket for the preview page to pair with, and the page it is for;
+  /// null where the home gives none, and then the candidate has only the
+  /// pairing that this browser may keep from the last time.
+  ///
+  /// It is asked for every time: the preview page keeps its key and pairs
+  /// with it again, so the home lists one device however often a person
+  /// looks, and one that somebody unpaired is back.
+  Future<({Uri page, String ticket})?> _ticket() async {
+    try {
+      final r = await _setup.call('look_ticket').timeout(ticketPatience) as Map;
+      return (
+        page: Uri.parse(r['link'] as String),
+        ticket: r['ticket'] as String,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// [look]'s link with the ticket on it, as the previewer's opening page
+  /// takes the two: `#SECRET.TICKET`. It goes on no link to another place
+  /// than the one it is for.
+  Future<Look> _lookPaired(String kind, String name, String version) async {
+    final asked = _ticket(); // both at once: the tab is open and empty
+    final link = await look(kind, name, version);
+    final given = await asked;
+    if (given == null || given.page.origin != link.url.origin) return link;
+    final secret = link.url.fragment;
+    final ticket = Uri.encodeComponent(given.ticket);
+    return Look(link.url.replace(fragment: '$secret.$ticket'), link.lasts);
+  }
+
   /// Shows `version` in `tab`, which the page opened at the person's click:
   /// a browser lets a page open one only then, and the link takes a moment
   /// to come. Without a link the tab goes away again. Where the browser
@@ -57,7 +100,7 @@ class Previewer {
   }) async {
     final Look link;
     try {
-      link = await look(kind, name, version);
+      link = await _lookPaired(kind, name, version);
     } catch (_) {
       tab?.close();
       rethrow;

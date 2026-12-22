@@ -23,12 +23,12 @@ class Setup extends PairedPage {
   final Fetch fetch;
   final Future<NexusKey> Function() openKeys;
 
-  /// The person's assistant, and the previewer that shows a candidate.
+  /// The person's assistant, and the way to look at a candidate.
   late final tinker = HomeTinker(
     () => connection.reach(tinkerApp),
     onEnded: () => unawaited(refresh()),
   );
-  late final previewer = Previewer.reaching(() => connection.reach(previewApp));
+  late final previewer = Previewer(connection.reach);
 
   /// The depot's mods, patches and lists: whatever is no app.
   late final shelf = Shelf(

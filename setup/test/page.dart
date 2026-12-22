@@ -26,6 +26,7 @@ class TestPage {
     this.home, {
     String? asked,
     FakeClient? previewer,
+    this.setupService,
     Fetch? nexus,
   }) : setup = Setup(
          asked: asked,
@@ -37,6 +38,9 @@ class TestPage {
   final Home home;
   final Setup setup;
   final FakeClient previewer;
+
+  /// The home's setup service; null where the home runs none.
+  final FakeClient? setupService;
 
   /// The tabs the page opened, unless the browser opens none.
   final tabs = <FakeTab>[];
@@ -71,7 +75,11 @@ class TestPage {
       () => setup.enter(
         Connection(
           Depot(home.depot),
-          (app) async => app == 'pub-preview' ? previewer : throw gone,
+          (app) async => switch (app) {
+            'pub-preview' => previewer,
+            'pub-setup' => setupService ?? (throw gone),
+            _ => throw gone,
+          },
         ),
       ),
     );
