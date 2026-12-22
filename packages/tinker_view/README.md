@@ -41,6 +41,8 @@ What it takes care of:
   queue and the questions leave the screen; the other side dropped them.
 - **What the assistant wrote is only text.** Nothing in it can be pressed,
   and a link shows its address.
+- **A button that leads elsewhere says where.** The site stands above it, as
+  the address will be opened and not as it is written.
 
 ```sh
 flutter test

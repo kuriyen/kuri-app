@@ -119,6 +119,7 @@ void main() {
     final there = find.widgetWithText(FilledButton, 'Open the accounts’ app');
     const address = 'https://account.example/q/7';
     await open(tester, says: {..._waits, 'open': address});
+    expect(find.textContaining('opens account.example.'), findsOneWidget);
     await tester.tap(there);
     expect(opened, [Uri.parse(address)]);
     expect(source.calls, isEmpty, reason: 'to open it answers nothing');
@@ -135,6 +136,24 @@ void main() {
       await open(tester, says: {..._waits, 'open': says}, opens: opens);
       expect(waiting, findsOneWidget);
       expect(there, findsNothing, reason: says);
+      expect(find.textContaining('The button'), findsNothing, reason: says);
+    }
+  });
+
+  testWidgets('the site is the one it opens, whatever the address looks like', (
+    tester,
+  ) async {
+    for (final (address, site) in [
+      ('https://account.example@other.example/q', 'other.example'),
+      (
+        'https://account.example.other.example/',
+        'account.example.other.example',
+      ),
+      ('https://other.example:8443/account.example', 'other.example:8443'),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, says: {..._waits, 'open': address});
+      expect(find.textContaining(' opens $site.'), findsOneWidget);
     }
   });
 

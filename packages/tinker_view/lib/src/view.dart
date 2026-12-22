@@ -226,7 +226,8 @@ class _TinkerViewState extends State<TinkerView> {
           : 'Answer in $place.',
       text:
           'Say yes there, and Tinker is here. '
-          'The question lapses at ${_when(until)}.',
+          'The question lapses at ${_when(until)}.'
+          '${open == null || widget.onOpen == null ? '' : ' The button opens ${_site(open)}.'}',
       actions: [
         OutlinedButton(
           onPressed: _talk.linkingSent ? null : _talk.stopLinking,
@@ -253,6 +254,11 @@ class _TinkerViewState extends State<TinkerView> {
       ],
     ),
   };
+
+  /// Where [address] leads, as its person sees it before they go: the site
+  /// itself, and none of what an address can put before or after it.
+  static String _site(Uri address) =>
+      address.hasPort ? '${address.host}:${address.port}' : address.host;
 
   /// How things stand, and what can be done about it. It is always there, so
   /// that the conversation does not move when a turn begins or ends.
