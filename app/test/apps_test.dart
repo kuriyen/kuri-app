@@ -1,5 +1,7 @@
 // The list the shell is given, and what may be in it.
 
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_chat/kuri_chat.dart';
 import 'package:kuri_drive/kuri_drive.dart';
@@ -8,6 +10,7 @@ import 'package:kuri_pub_app/apps.dart';
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/patch.dart';
 import 'package:kuri_shell/kuri_shell.dart';
+import 'package:wabisabi/kai.dart';
 
 /// The services an app of this page may call. A change to the page is code
 /// that the home's assistant may have written, so none is here that acts for
@@ -26,6 +29,25 @@ void main() {
   test('no app calls a service that is not this page\'s to call', () {
     for (final app in apps.whereType<KuriApp>()) {
       expect(app.services.difference(_services), isEmpty, reason: app.id);
+    }
+  });
+
+  test('what is written on gold can be read, light and dark', () {
+    double contrast(Color a, Color b) {
+      final [low, high] = [a.computeLuminance(), b.computeLuminance()]..sort();
+      return (high + 0.05) / (low + 0.05);
+    }
+
+    for (final MapEntry(key: name, value: theme) in {
+      'light': wabLight,
+      'dark': wabDark,
+    }.entries) {
+      final colors = theme.colorScheme;
+      expect(
+        contrast(colors.primary, colors.onPrimary),
+        greaterThanOrEqualTo(4.5),
+        reason: name,
+      );
     }
   });
 

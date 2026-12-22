@@ -34,6 +34,8 @@ ThemeData _allWab(ThemeData t, WabColors wab, {required Color onInverse}) {
   final chosen = over(wab.accentColor, 0.22);
   return t.copyWith(
     colorScheme: t.colorScheme.copyWith(
+      // The accent is a light gold in both: only dark letters are read on it.
+      onPrimary: WabColors.dark().surfaceColor,
       primaryContainer: chosen,
       onPrimaryContainer: wab.textColor,
       secondaryContainer: chosen,
