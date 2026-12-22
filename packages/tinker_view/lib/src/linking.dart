@@ -13,10 +13,19 @@ sealed class Linking {
       _ => '',
     };
     return switch (state['state']) {
-      'asked' => Waits(switch (state['until']) {
-        final int until => until,
-        _ => 0,
-      }, text('in')),
+      'asked' => Waits(
+        switch (state['until']) {
+          final int until => until,
+          _ => 0,
+        },
+        text('in'),
+        // Another scheme does something else than show a page.
+        switch (Uri.tryParse(text('open'))) {
+          final open? when open.isScheme('https') && open.host.isNotEmpty =>
+            open,
+          _ => null,
+        },
+      ),
       'linked' => const Agreed(),
       'ended' => Offered(ended: text('how'), why: text('why')),
       _ => const Offered(),
@@ -54,14 +63,17 @@ class Offered extends Linking {
 
 /// The question waits for them, in another app.
 class Waits extends Linking {
-  /// In the app called [place], until [until].
-  const Waits(this.until, this.place);
+  /// In the app called [place], at [open], until [until].
+  const Waits(this.until, this.place, [this.open]);
 
   /// When it lapses, in milliseconds since 1970-01-01 UTC.
   final int until;
 
   /// What the app is called.
   final String place;
+
+  /// Where that app shows it, if it can be opened from here.
+  final Uri? open;
 }
 
 /// They agreed.

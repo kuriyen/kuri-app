@@ -31,10 +31,13 @@ const _code = TextStyle(
 /// where there is a [Material], such as in a [Scaffold].
 class TinkerView extends StatefulWidget {
   /// Shows the conversation that [source] reaches.
-  const TinkerView({super.key, required this.source});
+  const TinkerView({super.key, required this.source, this.onOpen});
 
   /// Where the conversation comes from.
   final TinkerSource source;
+
+  /// Opens a page of another app. Without it, no way there is shown.
+  final void Function(Uri address)? onOpen;
 
   @override
   State<TinkerView> createState() => _TinkerViewState();
@@ -217,17 +220,24 @@ class _TinkerViewState extends State<TinkerView> {
   /// It is in place of the field: there is no one to speak to yet.
   Widget? _link() => switch (_c.notLinked ? _talk.linking : const Unknown()) {
     Unknown() || NotOffered() || Agreed() => null,
-    Waits(:final until, :final place) => _Card(
+    Waits(:final until, :final place, :final open) => _Card(
       title: place.isEmpty
           ? 'Answer in the app of your account.'
           : 'Answer in $place.',
       text:
           'Say yes there, and Tinker is here. '
           'The question lapses at ${_when(until)}.',
-      action: OutlinedButton(
-        onPressed: _talk.linkingSent ? null : _talk.stopLinking,
-        child: const Text('Cancel'),
-      ),
+      actions: [
+        OutlinedButton(
+          onPressed: _talk.linkingSent ? null : _talk.stopLinking,
+          child: const Text('Cancel'),
+        ),
+        if ((open, widget.onOpen) case (final address?, final onOpen?))
+          FilledButton(
+            onPressed: () => onOpen(address),
+            child: Text(place.isEmpty ? 'Open' : 'Open $place'),
+          ),
+      ],
     ),
     final Offered last => _Card(
       title: 'Connect your Tinker',
@@ -235,10 +245,12 @@ class _TinkerViewState extends State<TinkerView> {
       text:
           'Tinker works with your own account. You are asked in the app of '
           'that account whether it may work here.',
-      action: FilledButton(
-        onPressed: _talk.linkingSent ? null : _talk.link,
-        child: const Text('Connect Tinker'),
-      ),
+      actions: [
+        FilledButton(
+          onPressed: _talk.linkingSent ? null : _talk.link,
+          child: const Text('Connect Tinker'),
+        ),
+      ],
     ),
   };
 
@@ -501,14 +513,14 @@ class _Card extends StatelessWidget {
   const _Card({
     required this.title,
     required this.text,
-    required this.action,
+    required this.actions,
     this.warning,
   });
 
   final String title;
   final String? warning;
   final String text;
-  final Widget action;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -527,7 +539,12 @@ class _Card extends StatelessWidget {
               if (warning case final warning?)
                 Text(warning, style: context.warning),
               Text(text),
-              Align(alignment: AlignmentDirectional.centerEnd, child: action),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: actions,
+              ),
             ],
           ),
         ),

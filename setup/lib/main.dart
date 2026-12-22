@@ -259,7 +259,7 @@ class _SetupPageState extends State<SetupPage>
         newTab: widget.newTab,
         goTo: widget.goTo,
       ),
-      conversation: TinkerView(source: setup.tinker),
+      conversation: TinkerView(source: setup.tinker, onOpen: widget.goTo),
     );
   }
 }

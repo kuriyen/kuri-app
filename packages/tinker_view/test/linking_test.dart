@@ -30,13 +30,22 @@ Map<String, Object?> _ended(String how, [String why = 'so']) => {
 void main() {
   late FakeSource source;
 
-  Future<void> open(WidgetTester tester, {Object says = _none}) async {
+  final opened = <Uri>[];
+
+  Future<void> open(
+    WidgetTester tester, {
+    Object says = _none,
+    bool opens = true,
+  }) async {
+    opened.clear();
     source = FakeSource()
       ..refuseFollow = _notLinked
       ..linkingSays = says;
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: TinkerView(source: source)),
+        home: Scaffold(
+          body: TinkerView(source: source, onOpen: opens ? opened.add : null),
+        ),
       ),
     );
     addTearDown(() => tester.pumpWidget(const SizedBox()));
@@ -102,6 +111,31 @@ void main() {
     await open(tester, says: _waits);
     expect(waiting, findsOneWidget);
     expect(source.calls, isEmpty, reason: 'it asks nobody again');
+  });
+
+  testWidgets('a button opens the question where it is answered', (
+    tester,
+  ) async {
+    final there = find.widgetWithText(FilledButton, 'Open the accounts’ app');
+    const address = 'https://account.example/q/7';
+    await open(tester, says: {..._waits, 'open': address});
+    await tester.tap(there);
+    expect(opened, [Uri.parse(address)]);
+    expect(source.calls, isEmpty, reason: 'to open it answers nothing');
+    expect(cancel, findsOneWidget);
+
+    for (final (says, opens) in [
+      ('', true),
+      ('javascript:alert(1)', true),
+      ('http://account.example/q/7', true),
+      ('https:///q/7', true),
+      (address, false),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, says: {..._waits, 'open': says}, opens: opens);
+      expect(waiting, findsOneWidget);
+      expect(there, findsNothing, reason: says);
+    }
   });
 
   testWidgets('they take it back', (tester) async {
