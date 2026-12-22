@@ -389,6 +389,25 @@ async function main() {
     writeFileSync(process.env.SHOT_CJK, Buffer.from(shot.result.data, "base64"));
   }
 
+  // A page turned, and the tab closed before the pages have rested: where the
+  // person is still goes to the library, and nobody is asked whether to close.
+  await send("Page.navigate", { url: `http://127.0.0.1:${pagePort}/index.html?closing#/library/` });
+  await until("the page to be closed", () => evaluate("window.kuriPub !== undefined && location.search === '?closing'"));
+  await evaluate("window.kuriPub.ready.then(() => true)");
+  await press("樣書");
+  await press("Go on");
+  await sleep(1500);
+  const told = books.progress.length;
+  for (const type of ["keyDown", "keyUp"]) {
+    await send("Input.dispatchKeyEvent", { type, key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  }
+  await sleep(500);
+  check(books.progress.length === told, "the page was written before the pages rested");
+  t = performance.now();
+  send("Page.close"); // which the page may not live to answer
+  await until("the last place, from a page that was closed", async () => books.progress.length > told, 10000);
+  result.told_as_it_closed = { after_ms: performance.now() - t, at: books.progress.at(-1) };
+
   result.page_errors = problems;
   check(problems.length === 0, `page errors: ${problems.join("; ")}`);
   ws.close();

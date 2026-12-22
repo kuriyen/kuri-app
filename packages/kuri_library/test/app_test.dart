@@ -11,12 +11,16 @@ import 'package:wabisabi/theme/wab_theme.dart';
 
 import 'fake_library.dart';
 
-Future<Running> run(WidgetTester tester, FakeLibrary home) async {
+Future<Running> run(
+  WidgetTester tester,
+  FakeLibrary home, [
+  FakeHost? host,
+]) async {
   tester.view.physicalSize = const Size(400, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final app = libraryApp.start(
-    Shell(who: FakeWho(), backend: home, host: FakeHost()),
+    Shell(who: FakeWho(), backend: home, host: host ?? FakeHost()),
   );
   expect(home.asked, isEmpty, reason: 'nothing is read before it is shown');
   await tester.pumpWidget(
@@ -68,6 +72,34 @@ void main() {
     expect(home.of('set_progress'), isEmpty, reason: 'the pages still turn');
     expect(await app.settle(), isTrue);
     expect(home.of('set_progress').single.args, {'chapter': 1000, 'page': 1});
+    app.stop();
+  });
+
+  testWidgets('writes where the person is as they look elsewhere', (
+    tester,
+  ) async {
+    final home = FakeLibrary();
+    final host = FakeHost();
+    final app = await run(tester, home, host);
+    await turn(tester);
+    // The pages are only resting: nobody is asked whether to close.
+    expect(app.loses, isFalse);
+    host.seen.value = false;
+    await tester.pump();
+    expect(home.of('set_progress').single.args, {'chapter': 1000, 'page': 1});
+
+    host.seen.value = true;
+    home.fails['set_progress'] = fault('storage');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump(const Duration(milliseconds: 400));
+    host.seen.value = false;
+    await tester.pump();
+    expect(app.loses, isTrue);
+    home.fails.clear();
+    host.seen.value = true;
+    host.seen.value = false;
+    await tester.pump();
+    expect(app.loses, isFalse);
     app.stop();
   });
 

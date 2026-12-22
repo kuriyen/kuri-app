@@ -214,7 +214,10 @@ class PersonProgress extends ProgressStore {
   var _stopped = false;
 
   /// Whether every place given is written.
-  bool get written => _pending == null && _unwritten.isEmpty;
+  bool get written => _pending == null && !failed;
+
+  /// Whether the home did not take one of them.
+  bool get failed => _unwritten.isNotEmpty;
 
   /// Writes no more: somebody else may be here now, and what is left was not
   /// where they are.

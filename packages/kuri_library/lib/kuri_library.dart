@@ -2,6 +2,9 @@
 /// listed in.
 library;
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
 
@@ -20,9 +23,14 @@ const libraryApp = KuriApp(
 );
 
 class _Books extends Running {
-  _Books(Shell shell) : _client = LibraryClient(shell.backend);
+  _Books(Shell shell)
+    : _client = LibraryClient(shell.backend),
+      _seen = shell.host.seen {
+    _seen.addListener(_leaves);
+  }
 
   final LibraryClient _client;
+  final ValueListenable<bool> _seen;
   late final _places = PersonProgress(_client);
 
   /// The home's library, as the person here reads it; the sample where it
@@ -37,7 +45,17 @@ class _Books extends Running {
   Widget page(BuildContext context) => LibraryTab(library: _library);
 
   /// Where the person is, is written a few seconds after they stop turning
-  /// pages: now, then.
+  /// pages, and at once where they look elsewhere: a page that is closed goes
+  /// out of sight first.
+  void _leaves() {
+    if (!_seen.value) unawaited(_places.flush());
+  }
+
+  /// A place that the home did not take. One that is only waiting for the
+  /// pages to rest is not asked about.
+  @override
+  bool get loses => _places.failed;
+
   @override
   Future<bool> settle() async {
     await _places.flush();
@@ -45,5 +63,8 @@ class _Books extends Running {
   }
 
   @override
-  void stop() => _places.stop();
+  void stop() {
+    _seen.removeListener(_leaves);
+    _places.stop();
+  }
 }
