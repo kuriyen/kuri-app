@@ -12,6 +12,7 @@ import 'package:kuri_home/format.dart';
 import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError;
 
 import 'nexus.dart';
+import 'owner_depot.dart';
 
 /// Kinds that hold a list's archive for a mod manager, by the game they are
 /// for: `bg3mm` holds BG3 Mod Manager's import of a `mod.bg3` list, under the
@@ -206,9 +207,10 @@ String nextVersion(String v) {
 }
 
 class Shelf extends ChangeNotifier {
-  Shelf(this.depot, {required this.fetch, required this.openKeys});
+  Shelf(Depot depot, {required this.fetch, required this.openKeys})
+    : depot = OwnerDepot(depot.client);
 
-  final Depot depot;
+  final OwnerDepot depot;
   final Fetch fetch;
 
   /// Where the person's key is kept; opened once, when first needed.

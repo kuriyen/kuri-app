@@ -42,7 +42,7 @@ packages:
     source: hosted
     version: "2.1.1"
   cbor:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: cbor
       sha256: "5439fbf755377fa1492cffc124c3f92e4911ff883daecbbda0549612a6cd5ee5"

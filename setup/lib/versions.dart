@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:kuri_home/depot.dart';
+import 'package:pub_shelf/owner_depot.dart';
 
 import 'words.dart';
 
@@ -54,9 +55,10 @@ class Moved {
 }
 
 class Versions extends ChangeNotifier {
-  Versions(this.depot, this.kind, this.name);
+  Versions(Depot depot, this.kind, this.name)
+    : depot = OwnerDepot(depot.client);
 
-  final Depot depot;
+  final OwnerDepot depot;
   final String kind;
   final String name;
 

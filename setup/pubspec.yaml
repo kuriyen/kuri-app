@@ -21,6 +21,9 @@ dependencies:
   # depot's client.
   kuri_home:
     path: ../packages/kuri_home
+  # What an owner does with the depot.
+  pub_shelf:
+    path: ../packages/pub_shelf
   # The conversation with the assistant, on screen.
   tinker_view:
     path: ../packages/tinker_view

@@ -1,5 +1,7 @@
 // The depot as the pages see it: the calls of app `pub` that they need
-// (docs/contract.md, section 3), spoken in CBOR over Kuri Link.
+// (docs/contract.md, section 3), spoken in CBOR over Kuri Link. What brings
+// something into the depot, or moves a channel, is an owner's to do and not
+// here: package:pub_shelf/owner_depot.dart.
 
 import 'dart:typed_data';
 
@@ -232,28 +234,6 @@ class Depot {
     }
   }
 
-  /// Moves `channel` to `version`, only if it is still at `expect` (0 for
-  /// a channel that does not exist yet): `channel_moved` otherwise. Returns
-  /// where it was and its new position.
-  Future<({String? previous, int seq})> setChannel(
-    String kind,
-    String name,
-    String channel,
-    String version, {
-    required int expect,
-  }) async {
-    final r =
-        await _app.call('set_channel', {
-              'kind': kind,
-              'name': name,
-              'channel': channel,
-              'version': version,
-              'expect': expect,
-            })
-            as Map;
-    return (previous: r['previous'] as String?, seq: cborInt(r['seq']));
-  }
-
   /// Which of `digests` the depot holds, in their order (at most 1024).
   Future<List<bool>> has(List<Digest> digests) async {
     final r =
@@ -264,58 +244,6 @@ class Depot {
     return r.cast<bool>();
   }
 
-  /// Uploads one blob, `bytes`, whose digest is `digest`: whether the depot
-  /// stored it now (false: it held it already). The depot checks the size
-  /// and the digest, and keeps nothing of a blob that fails them.
-  Future<bool> put(Digest digest, Uint8List bytes) async {
-    final s = await _app.open('put', {
-      'digest': digest.toWire(),
-      'size': bytes.length,
-    });
-    try {
-      return await _put(s, bytes);
-    } finally {
-      s.dispose();
-    }
-  }
-
-  static Future<bool> _put(LinkStream s, Uint8List bytes) async {
-    Object? writeFailed;
-    try {
-      const chunk = 256 << 10;
-      for (var at = 0; at < bytes.length; at += chunk) {
-        final end = at + chunk < bytes.length ? at + chunk : bytes.length;
-        await s.write(data: Uint8List.sublistView(bytes, at, end));
-      }
-      await s.finish();
-    } catch (e) {
-      // A blob the depot already holds is answered at once and the rest
-      // is not read: its answer, not the failed write, is the outcome.
-      writeFailed = e;
-    }
-    final reply = BytesBuilder(copy: false);
-    while (true) {
-      final Uint8List part;
-      try {
-        part = await s.read(max: 1 << 16);
-      } catch (_) {
-        if (writeFailed != null) throw writeFailed;
-        rethrow;
-      }
-      if (part.isEmpty) break;
-      reply.add(part);
-    }
-    if (reply.isEmpty) {
-      throw writeFailed ?? const DepotFault('storage', 'no answer to put');
-    }
-    final r = cbor.decode(reply.takeBytes()).toObject() as Map;
-    final error = r['error'];
-    if (error is Map) {
-      throw DepotFault(error['code'] as String, error['detail'] as String);
-    }
-    return r['stored'] as bool;
-  }
-
   /// Opens `get` on the blob `digest`, from byte `offset` on: the stream
   /// carries its bytes to the end, then ends. A reply has no length, so a
   /// stream cut short ends as a whole one does: the caller compares what
@@ -324,15 +252,6 @@ class Depot {
     'get',
     {'digest': digest.toWire(), if (offset > 0) 'offset': offset},
   );
-
-  /// Publishes `manifest`, a map as the contract writes it (section 2):
-  /// its digest, and whether it is new.
-  Future<({Digest digest, bool created})> publish(
-    Map<String, Object?> manifest,
-  ) async {
-    final r = await _app.call('publish', {'manifest': manifest}) as Map;
-    return (digest: Digest.of(r['digest']), created: r['created'] as bool);
-  }
 
   /// Copies the versions `manifests` name into the depot's share, and
   /// returns once every file is in place: for gigabytes, minutes.
