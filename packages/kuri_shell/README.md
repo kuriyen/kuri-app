@@ -43,6 +43,10 @@ What an app has to keep to:
 `package:kuri_shell/testing.dart` has a `FakeWho`, a `FakeBackend` and a
 `FakeHost` for an app's own tests.
 
+An app's `example/main.dart` is the app as a program by itself, in `Alone`, the
+least shell there is: `tools/build-alone.sh PACKAGE` builds it for a browser. A
+test runs it, so that a package cannot come to need the program that lists it.
+
 ```sh
 flutter test
 ```

@@ -9,6 +9,7 @@ import 'package:kuri_shell/kuri_shell.dart';
 import 'package:kuri_shell/testing.dart';
 import 'package:wabisabi/theme/wab_theme.dart';
 
+import '../example/main.dart';
 import 'fake_library.dart';
 
 Future<Running> run(
@@ -116,5 +117,14 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump(const Duration(minutes: 1));
     expect(home.of('set_progress'), hasLength(asked));
+  });
+
+  testWidgets('it runs as a program by itself', (tester) async {
+    await tester.pumpWidget(const LibraryAlone());
+    await tester.pumpAndSettle();
+    expect(find.text('Akira'), findsWidgets);
+    // And stops with it.
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
   });
 }

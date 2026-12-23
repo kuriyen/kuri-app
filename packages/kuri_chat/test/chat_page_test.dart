@@ -13,6 +13,7 @@ import 'package:kuri_shell/kuri_shell.dart';
 import 'package:kuri_shell/testing.dart';
 import 'package:wabisabi/theme/wab_theme.dart';
 
+import '../example/main.dart';
 import 'fake_chat.dart';
 
 const offline = BackendError('unreachable', offline: true);
@@ -831,5 +832,14 @@ void main() {
     expect(host.notices.values.single.place, 'c/$direct');
     app.stop();
     await tester.pump(const Duration(minutes: 1));
+  });
+
+  testWidgets('it runs as a program by itself', (tester) async {
+    await tester.pumpWidget(const ChatAlone());
+    await tester.pumpAndSettle();
+    expect(find.text('Family'), findsWidgets);
+    // And stops with it.
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
   });
 }

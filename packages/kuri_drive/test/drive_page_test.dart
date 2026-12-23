@@ -13,6 +13,7 @@ import 'package:kuri_shell/kuri_shell.dart' hide Entry;
 import 'package:kuri_shell/testing.dart';
 import 'package:wabisabi/theme/wab_theme.dart';
 
+import '../example/main.dart';
 import 'fake_drive.dart';
 
 const offline = BackendError('unreachable', offline: true);
@@ -716,5 +717,14 @@ void main() {
       tester.getSemantics(find.text('trip')),
       isSemantics(isButton: true, hint: 'Folder', hasTapAction: true),
     );
+  });
+
+  testWidgets('it runs as a program by itself', (tester) async {
+    await tester.pumpWidget(const DriveAlone());
+    await tester.pumpAndSettle();
+    expect(find.text('list.txt'), findsWidgets);
+    // And stops with it.
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
   });
 }
