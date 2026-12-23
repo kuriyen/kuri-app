@@ -423,7 +423,10 @@ class Shelf extends ChangeNotifier {
                 return await _item(k.kind, n);
               } on DepotFault catch (e) {
                 // Which of them it is, for whoever has to put it right.
-                throw DepotFault(e.code, '${k.kind} ${n.name}: ${e.detail}');
+                throw DepotFault(
+                  e.code,
+                  '${k.kind} ${n.name}: ${e.detail.isEmpty ? e.code : e.detail}',
+                );
               }
             });
           }

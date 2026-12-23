@@ -33,6 +33,14 @@ void main() {
       'The home refused: no space left.',
     ),
     (const DepotFault('storage', ''), 'The home refused: storage.'),
+    (
+      const LinkError(fault: FaultCode.unknown, message: 'out of memory'),
+      'The home could not: out of memory.',
+    ),
+    (
+      const LinkError(fault: FaultCode.unknown, message: ''),
+      'The home could not, and did not say why.',
+    ),
   ]) {
     test('$e: "$said"', () => expect(inWords(e), said));
   }

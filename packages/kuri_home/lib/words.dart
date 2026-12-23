@@ -34,6 +34,7 @@ String inWords(Object e) => switch (e) {
     'It is not there any more: ${_ended(detail)}',
   DepotFault(:final code, detail: '') => 'The home refused: $code.',
   DepotFault(:final detail) => 'The home refused: ${_ended(detail)}',
+  LinkError(message: '') => 'The home could not, and did not say why.',
   LinkError(:final message) => 'The home could not: ${_ended(message)}',
   _ => '$e',
 };
