@@ -38,6 +38,14 @@ void main() {
     });
   });
 
+  test('a refusal is logged with all that tells it from others', () {
+    expect('${const BackendError('denied')}', 'BackendError(denied)');
+    expect(
+      '${const BackendError('bad', reason: 'too_long', message: '101 letters')}',
+      'BackendError(bad (too_long): 101 letters)',
+    );
+  });
+
   group('streams', () {
     test('open says ready first, then the events', () async {
       final b = FakeBackend();

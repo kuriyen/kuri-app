@@ -70,10 +70,12 @@ final class Event {
   bool get isHeartbeat => kind == 'heartbeat';
 }
 
-/// The one shape every refusal has (`{"code", "message", "request_id"}`).
+/// The one shape every refusal has (`{"code", "message", "request_id"}`), and
+/// a `reason` where the service tells several of one code apart.
 final class BackendError implements Exception {
   const BackendError(
     this.code, {
+    this.reason,
     this.message,
     this.requestId,
     this.retryAfter,
@@ -83,6 +85,10 @@ final class BackendError implements Exception {
   /// The contract's code: `not_found`, `rate_limited`, `resume_expired`,
   /// `bad_answer` (the answer broke the rules above), …
   final String code;
+
+  /// Which of the refusals of [code] it is, for an app to know it by and say
+  /// in its own words. Null where the service does not say.
+  final String? reason;
   final String? message;
   final String? requestId;
 
@@ -95,7 +101,8 @@ final class BackendError implements Exception {
 
   @override
   String toString() =>
-      'BackendError($code${message == null ? '' : ': $message'})';
+      'BackendError($code${reason == null ? '' : ' ($reason)'}'
+      '${message == null ? '' : ': $message'})';
 }
 
 /// A file on its way up.
