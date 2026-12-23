@@ -540,6 +540,7 @@ void main() {
     needs(('library', 'no folder is a library yet'));
     await page.services();
     expect(find.textContaining('nothing in it yet'), findsOne);
+    expect(find.text('no folder is a library yet'), findsNothing);
     // It was made on another page.
     needs(null);
     await tester.pump(const Duration(seconds: 90));

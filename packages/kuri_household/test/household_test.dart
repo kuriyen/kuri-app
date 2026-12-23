@@ -247,6 +247,18 @@ void main() {
     expect(household.now, isNull);
   });
 
+  test(
+    'a need that is not told as one is no service that lacks nothing',
+    () async {
+      final home = family()
+        ..services.add({...service('disk'), 'needs': 'library'});
+      final household = Household(home);
+      await household.read();
+      expect(household.trouble!.code, 'bad_answer');
+      expect(household.now, isNull);
+    },
+  );
+
   test('a change is read back after it, not from an answer before', () async {
     final home = family();
     final household = Household(home);
