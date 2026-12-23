@@ -1,0 +1,33 @@
+name: kuri_household
+description: "Who lives in a home, what each may use, and which services it runs: the owners' pages."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.2
+
+# An app reaches its service and everything else through the shell alone:
+# nothing here opens a connection (tools/check-apps.sh).
+dependencies:
+  flutter:
+    sdk: flutter
+  kuri_shell:
+    path: ../kuri_shell
+  # The theme and the fonts.
+  kuri_look:
+    path: ../kuri_look
+  # Works out a QR code's squares, for a ticket a phone scans.
+  qr: ^4.0.1
+  wabisabi:
+    git:
+      url: https://github.com/bayanasar/wabisabi.git
+      ref: e03f0c932cf281f30fce4520e9ebc14096ab8631
+
+dev_dependencies:
+  # Reads the contract's samples, which the service wrote.
+  cbor: ^6.5.0
+  flutter_localizations:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

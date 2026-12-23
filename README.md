@@ -9,7 +9,8 @@ and its history here is that front end's.
 
 - `app/`: the app, in Flutter ([its README](app/README.md)).
 - `setup/`: the page where an owner asks for changes to an app, decides which
-  version the home uses, and tends its mods ([its README](setup/README.md)).
+  version the home uses, tends its mods, and says who lives in the home and
+  what it runs ([its README](setup/README.md)).
 - `packages/`: what pages share. `kuri_shell` is what an app and the shell
   around it ask of each other ([its README](packages/kuri_shell/README.md)),
   so that one app runs in more than one shell; `kuri_library`
@@ -20,8 +21,11 @@ and its history here is that front end's.
   pairs a browser, keeps its connection and speaks to the home's services;
   `kuri_look` is how they look, which is the widget kit
   [wabisabi](https://github.com/bayanasar/wabisabi)'s theme
-  ([its README](packages/kuri_look/README.md)); `tinker_view` is the conversation with the home's
-  assistant; `pub_shelf` is the home's mods and lists, as an owner tends them.
+  ([its README](packages/kuri_look/README.md)); `kuri_household` is who lives
+  in the home and what it runs, as an owner tends them
+  ([its README](packages/kuri_household/README.md)); `tinker_view` is the
+  conversation with the home's assistant; `pub_shelf` is the home's mods and
+  lists, as an owner tends them.
 - `crates/kuri-pub-ffi`: the one native library it loads, which is
   [Kuri Link](https://github.com/kuriyen/kuri-link)'s bindings: how it
   reaches the home.
