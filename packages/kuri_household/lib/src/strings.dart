@@ -52,6 +52,8 @@ final class HouseholdStrings {
     required this.agentsFirst,
     required this.minorSure,
     required this.minorWhy,
+    required this.grownSure,
+    required this.grownWhy,
     required this.yes,
     required this.isOwner,
     required this.isOwnerWhy,
@@ -186,6 +188,8 @@ final class HouseholdStrings {
   final String agentsFirst;
   final String Function(String who) minorSure;
   final String minorWhy;
+  final String Function(String who) grownSure;
+  final String grownWhy;
   final String yes;
   final String isOwner;
   final String isOwnerWhy;
@@ -371,6 +375,9 @@ final class HouseholdStrings {
         'They have agents of their own, and someone under age has none. Remove those first.',
     minorSure: (who) => 'Say that $who is under age?',
     minorWhy: 'The programs that act for them are unpaired.',
+    grownSure: (who) => 'Say that $who is an adult?',
+    grownWhy:
+        'They no longer see only what is fit for someone under age, and programs can act for them.',
     yes: 'Yes',
     isOwner: 'Owner of the home',
     isOwnerWhy: 'Uses everything the home runs, and decides here as you do.',
@@ -432,7 +439,7 @@ final class HouseholdStrings {
     giveTicket: 'Give this to the program.',
     copyLink: 'Copy the link',
     copyTicket: 'Copy the ticket',
-    copied: 'Copied.',
+    copied: 'Copied. It stays in the clipboard until something else is copied.',
     notCopied: 'The browser did not let this be copied.',
     codeFor: 'The code to scan',
     waitsForDevice: 'Waiting for the device…',
@@ -576,6 +583,8 @@ final class HouseholdStrings {
     agentsFirst: '这个人有自己的助手，而未成年人不能有。请先移除助手。',
     minorSure: (who) => '把$who设为未成年？',
     minorWhy: '替这个人做事的程序都会解除配对。',
+    grownSure: (who) => '把$who设为成年人？',
+    grownWhy: '不再只看得到适合未成年人的东西，也可以有程序替这个人做事。',
     yes: '是',
     isOwner: '家里的主人',
     isOwnerWhy: '能用家里运行的一切，也能像你一样在这里做决定。',
@@ -616,10 +625,10 @@ final class HouseholdStrings {
       Role.app: '在手机或电脑上，扫一个码。',
       Role.page: '在浏览器里，打开一个链接。',
       Role.setup: '在另一个浏览器里打开这一页，用一个链接。',
-      Role.agent: '像助理那样替这个人做事，给它一张票。',
+      Role.agent: '像助手那样替这个人做事，给它一张票。',
     },
     program: '程序的名字',
-    programWhy: '例如助理是 tinker。',
+    programWhy: '例如助手是 tinker。',
     address: '用哪个地址',
     noAddress: '这个家没有这一页的地址。',
     makeTicket: '生成',
@@ -630,7 +639,7 @@ final class HouseholdStrings {
     giveTicket: '把它交给那个程序。',
     copyLink: '复制链接',
     copyTicket: '复制这张票',
-    copied: '已复制。',
+    copied: '已复制。在复制别的内容之前，它会一直留在剪贴板里。',
     notCopied: '浏览器不让复制。',
     codeFor: '要扫的码',
     waitsForDevice: '正在等那台设备…',
@@ -665,7 +674,7 @@ final class HouseholdStrings {
       'library': '书库',
       'drive': '文件',
       'chat': '聊天',
-      'tinker': '助理',
+      'tinker': '助手',
       'builder': '构建',
       'previewer': '预览',
     },
@@ -675,7 +684,7 @@ final class HouseholdStrings {
       'drive': '家里的文件夹，在哪里都能打开。',
       'chat': '家里的人互相说话。',
       'tinker': '按主人说的做改动。',
-      'builder': '替助理把改过的应用构建出来。',
+      'builder': '替助手把改过的应用构建出来。',
       'previewer': '保留改动之前，先看看样子。',
     },
     runs: '运行中',

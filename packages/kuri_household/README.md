@@ -31,7 +31,9 @@ Some rules of the pages:
   looked at.
 - **A ticket is shown once** and kept nowhere: whoever has it can use it. The
   page names it to nobody, a screen reader included, and forgets it when it is
-  left. What the household lists is a ticket's name, which pairs nothing.
+  left. One that was copied stays in the clipboard until something else is
+  copied, and the page says so. What the household lists is a ticket's name,
+  which pairs nothing.
 - **Someone new is under age** until an owner says otherwise. No program acts
   for someone under age, and no switch here lets one.
 - **A role, or something waited for, that a newer home has** is shown as one

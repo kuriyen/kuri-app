@@ -79,15 +79,10 @@ class _PersonViewState extends State<PersonView> with Doing {
 
   Future<void> _minor(HouseholdStrings words, bool minor) async {
     final name = _person.name;
-    if (minor &&
-        !await _sure(
-          words.minorSure(_person.called),
-          words.minorWhy,
-          words.yes,
-        )) {
-      return;
-    }
-    if (!mounted) return;
+    final (title, text) = minor
+        ? (words.minorSure(_person.called), words.minorWhy)
+        : (words.grownSure(_person.called), words.grownWhy);
+    if (!await _sure(title, text, words.yes) || !mounted) return;
     await _do(
       _Part.standing,
       () => household.setMinor(name, minor),

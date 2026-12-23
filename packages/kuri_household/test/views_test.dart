@@ -199,8 +199,15 @@ void main() {
 
     await page.press('cy');
     expect(page.free('Owner of the home'), isFalse);
-    // Nothing is taken from them by it: it asks nothing.
+    // It opens things to them, so it asks as well.
+    final before = page.home.changes.length;
     await page.press(page.toggle('Under age'));
+    expect(find.text('Say that cy is an adult?'), findsOne);
+    await page.press('Cancel');
+    expect(page.home.changes, hasLength(before));
+    expect(page.on('Under age'), isTrue);
+    await page.press(page.toggle('Under age'));
+    await page.press(page.answer('Yes'));
     expect(
       page.home.changes.last,
       ('set_minor', {'person': 'cy', 'minor': false}).matches,
