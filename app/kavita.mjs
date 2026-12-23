@@ -52,6 +52,8 @@ export async function kavita(key) {
     }
     switch (what) {
       case "Server/server-info-slim": return json({ kavitaVersion: "0.9.1.4", installId: "x" });
+      // Whose key it is: a user the home made themself, whom the library leaves as they are.
+      case "Account": return json({ username: "ana", email: "ana@example.com" });
       case "Library/libraries": return json([{ id: 1, name: "Scans", type: 2 }]);
       case "Series/all-v2": return json([series]);
       case "Series/3": return json(series);
