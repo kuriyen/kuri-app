@@ -4,10 +4,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:kuri_look/parts.dart' show Bar, askSure, small;
 import 'package:kuri_shell/kuri_shell.dart';
 import 'package:wabisabi/theme/wab_colors.dart';
 
-import 'parts.dart' show Bar, small;
 import 'rules.dart';
 import 'rules_strings.dart';
 
@@ -174,7 +174,7 @@ class _RuleFormState extends State<RuleForm> {
   Future<void> _stop() async {
     final words = RulesStrings.of(context);
     final was = _was!;
-    final sure = await _ask(
+    final sure = await askSure(
       context,
       title: words.stopSure(was.name),
       text: words.stopWhy,
@@ -247,7 +247,7 @@ class _RuleFormState extends State<RuleForm> {
     if (_busy) return;
     final words = RulesStrings.of(context);
     if (_changed &&
-        !await _ask(
+        !await askSure(
           context,
           title: words.leave,
           text: words.leaveWhy,
@@ -495,29 +495,3 @@ class Closed extends StatelessWidget {
     style: TextStyle(color: Theme.of(context).colorScheme.error),
   );
 }
-
-Future<bool> _ask(
-  BuildContext context, {
-  required String title,
-  required String text,
-  required String no,
-  required String yes,
-}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(text),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(no),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(yes),
-          ),
-        ],
-      ),
-    ) ??
-    false;

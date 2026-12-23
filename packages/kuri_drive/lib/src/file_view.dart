@@ -7,7 +7,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:kuri_look/parts.dart' show Empty;
+import 'package:kuri_look/parts.dart' show Bar, Empty, small;
 import 'package:wabisabi/theme/wab_colors.dart';
 import 'package:wabisabi/theme/wab_theme.dart' show kWabHansMonoFallback;
 

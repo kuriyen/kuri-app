@@ -4,10 +4,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:kuri_look/parts.dart' show Empty;
+import 'package:kuri_look/parts.dart' show Bar, Empty, NotRead, small;
 import 'package:wabisabi/theme/wab_colors.dart';
 
-import 'parts.dart' show Bar, NotRead, small;
 import 'rules.dart';
 import 'rules_strings.dart';
 

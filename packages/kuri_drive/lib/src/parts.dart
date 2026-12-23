@@ -1,8 +1,8 @@
 // What more than one of the drive's pages is drawn with.
 
 import 'package:flutter/material.dart';
+import 'package:kuri_look/parts.dart' show NotRead;
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:wabisabi/theme/wab_colors.dart';
 
 import 'api.dart';
 import 'files.dart';
@@ -72,47 +72,6 @@ class Teller {
   }
 }
 
-/// The top of a pane: what it shows, and what can be done there.
-class Bar extends StatelessWidget {
-  const Bar({
-    super.key,
-    required this.title,
-    this.back,
-    this.backTo,
-    this.actions = const [],
-  });
-
-  final Widget title;
-  final VoidCallback? back;
-
-  /// Where [back] leads, said to whoever does not see it.
-  final String? backTo;
-  final List<Widget> actions;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 56),
-    padding: EdgeInsets.fromLTRB(back == null ? 20 : 4, 6, 8, 6),
-    decoration: BoxDecoration(
-      border: Border(
-        bottom: BorderSide(color: WabColors.of(context).lineColor),
-      ),
-    ),
-    child: Row(
-      children: [
-        if (back != null)
-          IconButton(
-            tooltip: backTo ?? DriveStrings.of(context).back,
-            icon: const Icon(Icons.arrow_back),
-            onPressed: back,
-          ),
-        Expanded(child: title),
-        ...actions,
-      ],
-    ),
-  );
-}
-
 /// Why something could not be read, and a way to try again.
 class Trouble extends StatelessWidget {
   const Trouble({super.key, required this.why, required this.again});
@@ -126,36 +85,3 @@ class Trouble extends StatelessWidget {
     return NotRead(words.why(why), tryAgain: words.tryAgain, again: again);
   }
 }
-
-/// [text] where something would be shown, and a way to try again.
-class NotRead extends StatelessWidget {
-  const NotRead(
-    this.text, {
-    super.key,
-    required this.tryAgain,
-    required this.again,
-  });
-
-  final String text;
-  final String tryAgain;
-  final VoidCallback again;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(text, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          TextButton(onPressed: again, child: Text(tryAgain)),
-        ],
-      ),
-    ),
-  );
-}
-
-/// Small letters under or beside something.
-TextStyle small(BuildContext context) =>
-    TextStyle(fontSize: 13, color: WabColors.of(context).mutedColor);

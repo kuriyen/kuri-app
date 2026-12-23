@@ -6,10 +6,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
-import 'package:kuri_look/parts.dart' show Empty;
+import 'package:kuri_look/parts.dart' show Empty, NotRead, small;
 
 import 'folder_pick.dart';
-import 'parts.dart' show NotRead, iconOfPlace, small;
+import 'parts.dart' show iconOfPlace;
 import 'rule_form.dart';
 import 'rules.dart';
 import 'rules_strings.dart';

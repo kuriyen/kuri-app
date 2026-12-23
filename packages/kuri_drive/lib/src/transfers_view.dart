@@ -2,10 +2,10 @@
 // it.
 
 import 'package:flutter/material.dart';
+import 'package:kuri_look/parts.dart' show small;
 import 'package:wabisabi/theme/wab_colors.dart';
 
 import 'files.dart';
-import 'parts.dart';
 import 'strings.dart';
 import 'transfers.dart';
 
