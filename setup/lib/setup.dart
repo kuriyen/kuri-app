@@ -4,6 +4,8 @@
 import 'dart:async';
 
 import 'package:kuri_home/backend.dart';
+import 'package:kuri_home/home.dart' show Connection;
+import 'package:kuri_home/home_app.dart' show DepotFault;
 import 'package:kuri_home/paired_page.dart';
 import 'package:pub_shelf/browser.dart';
 import 'package:pub_shelf/nexus.dart';
@@ -16,7 +18,9 @@ import 'words.dart';
 
 class Setup extends PairedPage {
   /// `asked` is what the page was opened for, as `kind/name`.
-  Setup({this.asked, this.fetch = fetchText, this.openKeys = NexusKey.open});
+  Setup({this.asked, this.fetch = fetchText, this.openKeys = NexusKey.open}) {
+    connectWith = Connection.toEach;
+  }
 
   final String? asked;
 
@@ -68,8 +72,21 @@ class Setup extends PairedPage {
   @override
   bool get movesByLink => false;
 
+  /// The depot is one of the home's services, and a home that is being set up
+  /// may not have it yet: where the home itself answers, the page goes on.
   @override
-  Future<void> connected() => refresh();
+  Future<void> connected() async {
+    await refresh();
+    if (_unread case final why? when !_answered(why)) {
+      await connection.close?.call();
+      throw why;
+    }
+  }
+
+  static bool _answered(Object why) => why is DepotFault || homeAnswered(why);
+
+  /// What kept the apps from being read the last time.
+  Object? _unread;
 
   Future<void>? _refreshing;
 
@@ -108,8 +125,9 @@ class Setup extends PairedPage {
             apps.firstOrNull;
       }
       notAnOwner = false;
-      trouble = null;
+      _unread = trouble = null;
     } catch (e) {
+      _unread = e;
       notAnOwner = isRefusal(e);
       trouble = inWords(e);
     }

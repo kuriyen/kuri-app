@@ -2,6 +2,7 @@
 
 import 'dart:async' show TimeoutException;
 
+import 'package:kuri_home/backend.dart' show homeAnswered;
 import 'package:kuri_home/home_app.dart' show DepotFault;
 import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError;
 
@@ -16,7 +17,8 @@ bool isRefusal(Object e) => switch (e) {
 /// Whether nothing answered: the way to the home is broken, and may be
 /// there again in a moment.
 bool isAway(Object e) =>
-    e is TimeoutException || e is LinkError && e.fault == null;
+    e is TimeoutException ||
+    e is LinkError && e.fault == null && !homeAnswered(e);
 
 const ownersOnly = 'Only an owner of this home can do this.';
 
@@ -24,7 +26,8 @@ const ownersOnly = 'Only an owner of this home can do this.';
 String inWords(Object e) => switch (e) {
   _ when isRefusal(e) => ownersOnly,
   _ when isAway(e) => 'The home does not answer. Is it on, and online?',
-  LinkError(fault: FaultCode.unavailable) =>
+  // It does not run, or the home has none.
+  LinkError(fault: FaultCode.unavailable || null) =>
     'This part of the home does not run now.',
   DepotFault(code: 'not_found') => 'It is not there any more.',
   DepotFault(:final code, :final detail) => detail.isEmpty ? code : detail,

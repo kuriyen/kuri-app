@@ -2,11 +2,14 @@
 // keeping it, and what it says when it cannot.
 
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:cbor/cbor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/home.dart';
+import 'package:kuri_home/home_app.dart';
 import 'package:kuri_home/paired_page.dart';
 import 'package:kuri_home/testing.dart';
 import 'package:kuri_link/kuri_link.dart';
@@ -347,6 +350,66 @@ void main() {
     await page.press(button('Try again'));
     expect(find.text('Make the buttons bigger'), findsOneWidget);
     await page.close();
+  });
+
+  group('a home without its depot', () {
+    /// The page, opened as a browser that is paired opens it, on a home that
+    /// says `why` of its depot.
+    Future<Setup> opened(WidgetTester tester, Object why) async {
+      SharedPreferences.setMockInitialValues({
+        'kuri-pub.key': base64.encode(List.filled(32, 7)),
+        'kuri-pub.home': jsonEncode({
+          'id': 'aa' * 32,
+          'addrs': <String>[],
+          'relays': ['https://relay.example/'],
+        }),
+      });
+      final setup = Setup();
+      expect(setup.connectWith, Connection.toEach);
+      setup.connectWith = (_, _) async => Connection(
+        Depot.on(HomeApp.reaching(() async => throw why)),
+        (app) async => app == 'pub-drive'
+            ? FakeClient({
+                'all_places': Uint8List.fromList(
+                  cbor.encode(CborValue(const <Object>[])),
+                ),
+              })
+            : throw why,
+      );
+      await tester.pumpWidget(SetupPage(setup: setup));
+      await tester.runAsync(() => setup.open(null).catchError((_) {}));
+      await tester.pump();
+      return setup;
+    }
+
+    testWidgets('has its folders all the same', (tester) async {
+      final setup = await opened(
+        tester,
+        const LinkError(
+          message:
+              'could not connect: it answered, but does not serve that app',
+        ),
+      );
+      expect(setup.phase, Phase.ready);
+      expect(find.text('This part of the home does not run now.'), findsOne);
+      await tester.tap(find.text('Folders'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.text('No folder is shared yet'), findsOne);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 20));
+    });
+
+    testWidgets('is not one that does not answer', (tester) async {
+      final setup = await opened(tester, const LinkError(message: 'no route'));
+      expect(setup.phase, Phase.failed);
+      expect(find.text('This page is not connected'), findsOne);
+      expect(find.textContaining('does not answer'), findsOne);
+      expect(find.text('Folders'), findsNothing);
+    });
   });
 
   testWidgets('a browser not paired is told how it would be', (tester) async {
