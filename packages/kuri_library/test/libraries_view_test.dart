@@ -359,6 +359,32 @@ void main() {
     expect(find.text('More'), findsNothing);
   });
 
+  testWidgets('one that is not rated leaves the others as they are', (
+    tester,
+  ) async {
+    final hold = Completer<void>();
+    final home = FakeOwners()
+      ..library('Comics')
+      ..unrated(2)
+      ..holds['rate'] = hold.future;
+    final page = await open(tester, home);
+    await page.tap(rate);
+    await page.press(page.choice('Rating').first);
+    await page.press(find.text('Teen').last);
+    // The other's menu is open when the first is refused.
+    await page.press(page.choice('Rating').last);
+    expect(find.text('Early Childhood').hitTestable(), findsOneWidget);
+    home.refuses['rate'] = const BackendError('storage');
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(saying('could not be reached'), findsOneWidget);
+    expect(find.text('Early Childhood').hitTestable(), findsOneWidget);
+    home.refuses.clear();
+    await tester.tap(find.text('Everyone').last);
+    await tester.pumpAndSettle();
+    expect(home.rated, {2: 3});
+  });
+
   testWidgets('a list that could not be read again says so, and misses none', (
     tester,
   ) async {

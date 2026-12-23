@@ -30,8 +30,9 @@ class _UnratedViewState extends State<UnratedView> {
   final _rating = <int>{};
   final _wrong = <int, String>{};
 
-  /// Counts the ratings that did not work: what was chosen is asked anew.
-  int _tries = 0;
+  /// Counts the ratings of each that did not work: what was chosen is asked
+  /// anew, of that one alone.
+  final _tries = <int, int>{};
 
   @override
   void initState() {
@@ -94,7 +95,7 @@ class _UnratedViewState extends State<UnratedView> {
             if (b.id != book.id) b,
         ];
       } else {
-        _tries++;
+        _tries.update(book.id, (n) => n + 1, ifAbsent: () => 1);
         _wrong[book.id] = words.why(why);
       }
     });
@@ -214,7 +215,7 @@ class _UnratedViewState extends State<UnratedView> {
             container: true,
             label: book.name,
             child: DropdownButtonFormField<AgeRating>(
-              key: ValueKey(_tries),
+              key: ValueKey(_tries[book.id]),
               isExpanded: true,
               decoration: InputDecoration(labelText: words.rating),
               items: [
