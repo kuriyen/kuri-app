@@ -58,12 +58,12 @@ And of the owners':
   nobody knows.
 - **What cannot be changed later is said before**: which folder it is, and
   whether each person has their own in it.
-- Persons are typed by name, for the drive has no list of the household; the
-  page says what a wrong name does.
+- Persons are chosen from the household where whoever shows the page knows it
+  (`persons`), for the drive has no list of it. Else they are typed by name,
+  and the page says what a wrong name does.
 
-Not here yet: choosing several files at once, sending a folder, going on with a
-file that was cut on its way up, which the contract has no way for, and
-choosing a person from the household rather than typing their name.
+Not here yet: choosing several files at once, sending a folder, and going on with
+a file that was cut on its way up, which the contract has no way for.
 
 `test/fake_drive.dart` and `test/fake_rules.dart` are a home's drive made up
 for the tests, with the service's rules that the pages lean on. `test/golden/`

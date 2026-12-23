@@ -60,6 +60,9 @@ final class RulesStrings {
     required this.onlyRead,
     required this.persons,
     required this.personsWhy,
+    required this.choosePerson,
+    required this.nobodyLeft,
+    required this.notHere,
     required this.addPerson,
     required this.takeOut,
     required this.share,
@@ -135,6 +138,9 @@ final class RulesStrings {
   final String onlyRead;
   final String persons;
   final String personsWhy;
+  final String choosePerson;
+  final String nobodyLeft;
+  final String Function(String person) notHere;
   final String addPerson;
   final String Function(String person) takeOut;
   final String share;
@@ -154,8 +160,11 @@ final class RulesStrings {
   final Map<String, String> troubles;
   final String notOwner;
 
-  /// `Adults, bo, cy`.
-  String whom(Allowed who) => [groups[who.group]!, ...who.persons].join(and);
+  /// `Adults, Bo, cy`: persons as they are [called], where that is known.
+  String whom(Allowed who, [Map<String, String>? called]) => [
+    groups[who.group]!,
+    for (final person in who.persons) called?[person] ?? person,
+  ].join(and);
 
   String kindOf(String kind) => kinds[kind] ?? kinds['other']!;
 
@@ -256,6 +265,9 @@ final class RulesStrings {
     personsWhy:
         'The name they were paired with, letter for letter. A name that '
         'nobody has lets nobody in.',
+    choosePerson: 'Choose',
+    nobodyLeft: 'Everyone in the home is named already.',
+    notHere: (person) => '$person (not in the home)',
     addPerson: 'Add',
     takeOut: (person) => 'Take out $person',
     share: 'Share it',
@@ -371,6 +383,9 @@ final class RulesStrings {
     onlyRead: '没有人：它所在的磁盘不能写入。',
     persons: '还有这个人',
     personsWhy: '配对时用的名字，一个字母都不能差。写了没人用的名字，不会放进任何人。',
+    choosePerson: '选择',
+    nobodyLeft: '家里的人都已经点名了。',
+    notHere: (person) => '$person（不在家里）',
     addPerson: '添加',
     takeOut: (person) => '去掉$person',
     share: '共享',

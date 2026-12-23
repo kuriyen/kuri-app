@@ -40,10 +40,14 @@ final class _Changing extends _At {
 }
 
 class RulesView extends StatefulWidget {
-  const RulesView({super.key, required this.backend});
+  const RulesView({super.key, required this.backend, this.persons});
 
   /// The way to the home's drive.
   final Backend backend;
+
+  /// Who lives in the home, by name, and what each is called. Null where that
+  /// is not known: a person is typed by name then.
+  final Map<String, String>? persons;
 
   @override
   State<RulesView> createState() => _RulesViewState();
@@ -105,6 +109,7 @@ class _RulesViewState extends State<RulesView> {
         ),
         _Adding(:final root, :final dir) => RuleForm.add(
           rules: _rules,
+          persons: widget.persons,
           root: root,
           dir: dir,
           onBack: () => _go(_Picking((root, dir))),
@@ -112,6 +117,7 @@ class _RulesViewState extends State<RulesView> {
         ),
         _Changing(:final rule) => RuleForm.change(
           rules: _rules,
+          persons: widget.persons,
           was: rule,
           onBack: () => _go(const _List()),
           onDone: _done,
@@ -207,7 +213,7 @@ class _RulesViewState extends State<RulesView> {
   }
 
   Widget _tile(BuildContext context, RulesStrings words, Rule rule) {
-    final look = words.whom(rule.look);
+    final look = words.whom(rule.look, widget.persons);
     return ListTile(
       key: ValueKey(rule.id),
       contentPadding: const EdgeInsets.fromLTRB(20, 4, 16, 4),
@@ -220,7 +226,7 @@ class _RulesViewState extends State<RulesView> {
           Text(rule.folder, style: small(context)),
           if (rule.each) Text(words.eachOwn),
           Text(rule.each ? words.eachHas(look) : words.looks(look)),
-          Text(words.changes(words.whom(rule.change))),
+          Text(words.changes(words.whom(rule.change, widget.persons))),
           if (rule.closed case final why?) Closed(why),
         ],
       ),

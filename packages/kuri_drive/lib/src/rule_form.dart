@@ -16,6 +16,7 @@ class RuleForm extends StatefulWidget {
   const RuleForm.add({
     super.key,
     required this.rules,
+    this.persons,
     required String this.root,
     required String this.dir,
     required this.onBack,
@@ -26,6 +27,7 @@ class RuleForm extends StatefulWidget {
   const RuleForm.change({
     super.key,
     required this.rules,
+    this.persons,
     required Rule this.was,
     required this.onBack,
     required this.onDone,
@@ -33,6 +35,10 @@ class RuleForm extends StatefulWidget {
        dir = null;
 
   final Rules rules;
+
+  /// Who lives in the home, by name, and what each is called; null where that
+  /// is not known.
+  final Map<String, String>? persons;
   final String? root;
   final String? dir;
   final Rule? was;
@@ -106,6 +112,16 @@ class _RuleFormState extends State<RuleForm> {
   }
 
   bool get _isEach => _was?.each ?? _each;
+
+  @override
+  void didUpdateWidget(RuleForm old) {
+    super.didUpdateWidget(old);
+    // What was typed is not seen any more, and is not to be saved unseen.
+    if (old.persons == null && widget.persons != null) {
+      _look.typed.clear();
+      _change.typed.clear();
+    }
+  }
 
   @override
   void dispose() {
@@ -404,6 +420,56 @@ class _RuleFormState extends State<RuleForm> {
     );
   }
 
+  /// What [person] is called. One who is not in the home may be so for having
+  /// been typed, or for having left.
+  String _whose(RulesStrings words, String person) => switch (widget.persons) {
+    null => person,
+    final persons => persons[person] ?? words.notHere(person),
+  };
+
+  /// One more of those who live in the home.
+  Widget _pick(
+    RulesStrings words,
+    _Choice choice,
+    Map<String, String> persons,
+  ) {
+    final named = choice.allowed.persons;
+    final left = [
+      for (final person in persons.keys)
+        if (!named.contains(person)) person,
+    ];
+    return DropdownButtonFormField<String>(
+      // One that was chosen is among the others, and it asks again.
+      key: ValueKey((choice, named.length)),
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: words.persons,
+        helperText: left.isEmpty ? words.nobodyLeft : null,
+      ),
+      hint: Text(words.choosePerson),
+      items: [
+        for (final person in left)
+          DropdownMenuItem(
+            value: person,
+            child: Text(
+              persons[person] == person
+                  ? person
+                  : '${persons[person]} ($person)',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: _busy || left.isEmpty
+          ? null
+          : (person) => setState(() {
+              choice.allowed = Allowed(choice.allowed.group, [
+                ...named,
+                person!,
+              ]);
+            }),
+    );
+  }
+
   Widget _who(
     RulesStrings words,
     _Choice choice, {
@@ -443,10 +509,12 @@ class _RuleFormState extends State<RuleForm> {
             children: [
               for (final person in allowed.persons)
                 InputChip(
-                  label: Text(person),
+                  label: Text(_whose(words, person)),
                   backgroundColor: WabColors.of(context).surfaceColor,
                   side: BorderSide(color: WabColors.of(context).lineColor),
-                  deleteButtonTooltipMessage: words.takeOut(person),
+                  deleteButtonTooltipMessage: words.takeOut(
+                    _whose(words, person),
+                  ),
                   onDeleted: _busy || !choice.takesPersons
                       ? null
                       : () => setState(() {
@@ -461,23 +529,26 @@ class _RuleFormState extends State<RuleForm> {
         ],
         if (choice.takesPersons) ...[
           const SizedBox(height: 10),
-          TextField(
-            controller: choice.typed,
-            enabled: !_busy,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: InputDecoration(
-              labelText: words.persons,
-              helperText: words.personsWhy,
-              helperMaxLines: 3,
-              suffixIcon: TextButton(
-                onPressed: _busy ? null : add,
-                child: Text(words.addPerson),
+          if (widget.persons case final persons?)
+            _pick(words, choice, persons)
+          else
+            TextField(
+              controller: choice.typed,
+              enabled: !_busy,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                labelText: words.persons,
+                helperText: words.personsWhy,
+                helperMaxLines: 3,
+                suffixIcon: TextButton(
+                  onPressed: _busy ? null : add,
+                  child: Text(words.addPerson),
+                ),
               ),
+              // The keyboard stays, for the next.
+              onEditingComplete: add,
             ),
-            // The keyboard stays, for the next.
-            onEditingComplete: add,
-          ),
         ],
       ],
     );

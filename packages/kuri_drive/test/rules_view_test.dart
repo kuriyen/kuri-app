@@ -63,6 +63,7 @@ Future<Page> open(
   Size size = const Size(900, 1000),
   Locale locale = const Locale('en'),
   double text = 1,
+  Map<String, String>? persons,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -80,7 +81,9 @@ Future<Page> open(
         ).copyWith(textScaler: TextScaler.linear(text)),
         child: child!,
       ),
-      home: Scaffold(body: RulesView(backend: drive)),
+      home: Scaffold(
+        body: RulesView(backend: drive, persons: persons),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -225,6 +228,55 @@ void main() {
     await page.tap('/srv');
     expect(find.text('Share this folder'), findsOneWidget);
     expect(find.text('photos'), findsOneWidget);
+  });
+
+  testWidgets('a person is chosen where it is known who lives in the home', (
+    tester,
+  ) async {
+    final home = FakeRules()..share('Family');
+    final page = await open(
+      tester,
+      home: home,
+      persons: {'ana': 'Ana', 'bo': 'bo'},
+    );
+    await page.tap('Family');
+    // One field for who may look, and one for who may change.
+    expect(page.field('And this person'), findsNothing);
+    Future<void> pick(String who) async {
+      await page.tap(find.text('Choose').first);
+      await tester.tap(find.text(who).last);
+      await tester.pumpAndSettle();
+    }
+
+    await pick('Ana (ana)');
+    expect(find.widgetWithText(InputChip, 'Ana'), findsOneWidget);
+    await pick('bo');
+    expect(find.text('Everyone in the home is named already.'), findsOneWidget);
+    await page.tap('Save');
+    expect(page.sent('change_place'), {
+      'place': 'p1',
+      'tag': 't1',
+      'read': {
+        'group': 'owners',
+        'persons': ['ana', 'bo'],
+      },
+    });
+    expect(find.text('May look: Owners, Ana, bo'), findsOneWidget);
+  });
+
+  testWidgets('one who is named and left is told apart', (tester) async {
+    final home = FakeRules()..share('Family');
+    var page = await open(tester, home: home);
+    await page.tap('Family');
+    await page.type('cy', label: 'And this person');
+    await page.tap('Save');
+    await tester.pumpWidget(const SizedBox());
+    page = await open(tester, home: home, persons: {'ana': 'Ana'});
+    await page.tap('Family');
+    expect(
+      find.widgetWithText(InputChip, 'cy (not in the home)'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('who may look and change is changed, and nothing else is sent', (
