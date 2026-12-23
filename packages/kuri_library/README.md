@@ -27,3 +27,32 @@ with positions kept in memory, and says why.
 
 [docs/media-front.md](https://github.com/kuriyen/kuri-pub/blob/main/docs/media-front.md)
 is its design.
+
+`lib/owners.dart` is apart from that: `LibrariesView`, where an owner makes a
+library of a folder, says who reads each and what is kept from a minor, and
+rates the books that have no age rating. The home answers it on an owner's own
+app and on the setup page, which show it, and refuses it to the everyday page,
+which does not. Besides `pub-library/1` it calls `add_library` of
+`pub-setup/1`, for setup has the drive keep out of the folder first.
+
+- `lib/src/libraries.dart`: the owners' calls, and what they last said.
+- `lib/src/libraries_view.dart`, `library_form.dart`, `unrated_view.dart`: the
+  list, a new library, and the books that have no rating.
+- `lib/src/libraries_strings.dart`: their words.
+
+Some rules of these pages:
+
+- **What is shown is what the home says.** A choice that did not work is not
+  shown as made.
+- **A change that got no answer is looked for** before anything is said of it.
+  Where it is not there, the page says that nobody knows.
+- **A new library is on its way for a minute or two**, and goes on whatever is
+  shown meanwhile. One that was not made keeps its name and folder, to be tried
+  again: the home makes it once.
+- **A folder is chosen where whoever shows the page can show the machine's
+  folders** (`folders`), and its path is typed where they cannot.
+- **A rated book leaves the list and the rest move up**, so the next page is
+  asked for by how many are left.
+
+`test/golden/` holds what the services write and read, as their own code
+encoded it.

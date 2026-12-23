@@ -10,8 +10,16 @@ import 'page_frame.dart';
 import 'strings.dart';
 
 class ServicesView extends StatefulWidget {
-  const ServicesView({super.key, required this.household});
+  const ServicesView({
+    super.key,
+    required this.household,
+    this.next = const {},
+  });
   final Household household;
+
+  /// What an owner says of a service once the home runs it, by its name: goes
+  /// to where that is said.
+  final Map<String, VoidCallback> next;
 
   @override
   State<ServicesView> createState() => _ServicesViewState();
@@ -101,6 +109,14 @@ class _ServicesViewState extends State<ServicesView> with Doing {
           if (here && busy && !service.added) Text(words.starting),
           if (here)
             if (wrong case final wrong?) Wrong(wrong),
+          if (service.runs)
+            if ((widget.next[service.name], words.serviceNext[service.name])
+                case (final go?, final what?))
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: go,
+                child: Text(what),
+              ),
         ],
       ),
       trailing: service.added

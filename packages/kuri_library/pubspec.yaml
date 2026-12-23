@@ -22,6 +22,8 @@ dependencies:
       ref: e03f0c932cf281f30fce4520e9ebc14096ab8631
 
 dev_dependencies:
+  # Reads the contract's samples, which the service wrote.
+  cbor: ^6.5.0
   flutter_lints: ^6.0.0
   flutter_localizations:
     sdk: flutter

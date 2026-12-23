@@ -22,7 +22,8 @@ It is an app of whatever shell lists it (`driveApp`), and calls one contract,
 `lib/owners.dart` is apart from that: `RulesView`, where an owner says which
 folders are shared and with whom. The drive answers it on an owner's own app
 and on the setup page, which show it, and refuses it to the everyday page,
-which does not.
+which does not. `FolderPicker` shows the same folders to choose one for
+something else, such as a library.
 
 - `lib/src/rules.dart`: the owners' calls, and the places as they were last
   seen.

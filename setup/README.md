@@ -47,8 +47,14 @@ it, and an app's page only leads here.
   its drive shares, who may look at each, and who may change it. The drive
   takes this from an owner's own app and from this page, and refuses it to the
   everyday page. Whom a folder is shared with is chosen from the household where
-  that can be read, and typed by name where it cannot. A browser paired before the home had a drive is paired again,
-  with `--app pub-drive`.
+  that can be read, and typed by name where it cannot. A browser paired before
+  the home had a drive is paired again, with `--app pub-drive`.
+- **Library** is `packages/kuri_library`'s page for owners
+  ([its README](../packages/kuri_library/README.md)): which folders are
+  libraries, who reads each, and what is kept from a minor. A folder is chosen
+  from those the drive shows, and typed where the home runs no drive. Nothing is
+  asked before a service is added: its line under Services leads here, or to
+  Folders, once it runs.
 
 An app leads here with `?app=KIND/NAME`, the name of an app or of a mod. That
 says what to show first and nothing else: the page takes no words to say and

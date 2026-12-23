@@ -28,6 +28,7 @@ class TestPage {
     FakeClient? previewer,
     this.setupService,
     this.drive,
+    this.library,
     this.device,
     Fetch? nexus,
   }) : setup = Setup(
@@ -46,6 +47,9 @@ class TestPage {
 
   /// Its drive, likewise.
   final FakeClient? drive;
+
+  /// Its library, likewise.
+  final FakeClient? library;
 
   /// The key of the browser it is shown in.
   final String? device;
@@ -87,6 +91,7 @@ class TestPage {
             'pub-preview' => previewer,
             'pub-setup' => setupService ?? (throw gone),
             'pub-drive' => drive ?? (throw gone),
+            'pub-library' => library ?? (throw gone),
             _ => throw gone,
           },
           device: device,

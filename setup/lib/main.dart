@@ -1,8 +1,8 @@
 // The home's setup page. An owner asks here for changes to an app, looks at
 // what was made, and decides which version every device of the home uses;
 // tends the home's mods and lists; says who lives in the home, with which
-// devices, and which services it runs; and which of its folders are shared, and
-// with whom. It is a page of its own because it speaks for an owner: the
+// devices, and which services it runs; which of its folders are shared, and with
+// whom; and which are libraries, and who reads them. It is a page of its own because it speaks for an owner: the
 // page a change changes must not (docs/setup.md, "The setup page").
 
 import 'dart:async';
@@ -12,6 +12,7 @@ import 'package:kuri_drive/owners.dart';
 import 'package:kuri_home/page.dart';
 import 'package:kuri_home/paired_page.dart';
 import 'package:kuri_household/kuri_household.dart';
+import 'package:kuri_library/owners.dart';
 import 'package:kuri_link/kuri_link.dart' show KuriLinkLib;
 import 'package:pub_shelf/browser.dart';
 import 'package:pub_shelf/shelf.dart' show PickedArchive;
@@ -49,7 +50,8 @@ enum Part {
   mods('Mods'),
   people('People'),
   services('Services'),
-  folders('Folders');
+  folders('Folders'),
+  library('Library');
 
   const Part(this.label);
   final String label;
@@ -292,7 +294,17 @@ class _SetupPageState extends State<SetupPage>
       household: setup.household,
       device: setup.connection.device,
     ),
-    Part.services => ServicesView(household: setup.household),
+    Part.services => ServicesView(
+      household: setup.household,
+      next: {
+        'drive': () => _parts.index = Part.folders.index,
+        'library': () => _parts.index = Part.library.index,
+      },
+    ),
+    Part.library => ListenableBuilder(
+      listenable: setup.household,
+      builder: (context, _) => _library(),
+    ),
     Part.folders => ListenableBuilder(
       listenable: setup.household,
       builder: (context, _) => RulesView(
@@ -304,6 +316,29 @@ class _SetupPageState extends State<SetupPage>
       ),
     ),
   };
+
+  Widget _library() {
+    final now = setup.household.now;
+    if (now != null && !(now.service('library')?.added ?? false)) {
+      return Told(
+        title: 'The home has no library yet',
+        text: 'It is one of the services: add it there first.',
+        action: ('To the services', () => _parts.index = Part.services.index),
+      );
+    }
+    // The drive shows the machine's folders. Without one, a path is typed.
+    final drive = now == null || (now.service('drive')?.runs ?? false);
+    return LibrariesView(
+      backend: setup.backend,
+      folders: drive
+          ? ({required onPicked, required onBack}) => FolderPicker(
+              backend: setup.backend,
+              onPicked: onPicked,
+              onBack: onBack,
+            )
+          : null,
+    );
+  }
 
   Widget _mods() => ShelfView(
     shelf: setup.shelf,

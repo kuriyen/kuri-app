@@ -40,6 +40,10 @@ final class RulesStrings {
     required this.alreadyWhy,
     required this.holds,
     required this.badName,
+    required this.chooseWhy,
+    required this.chooseThis,
+    required this.notWhole,
+    required this.takenWhy,
     required this.more,
     required this.up,
     required this.folder,
@@ -118,6 +122,12 @@ final class RulesStrings {
   final String alreadyWhy;
   final String holds;
   final String badName;
+
+  /// Where a folder is chosen for something else than sharing it.
+  final String chooseWhy;
+  final String chooseThis;
+  final String notWhole;
+  final String takenWhy;
   final String more;
   final String Function(String folder) up;
   final String folder;
@@ -232,6 +242,14 @@ final class RulesStrings {
         'To share something inside it apart, stop sharing the whole first.',
     holds: 'Not as a whole: look inside',
     badName: 'Its name cannot be used here',
+    chooseWhy:
+        'To choose one of these, open it. Folders that are the library\'s '
+        'already are not listed.',
+    chooseThis: 'Choose this folder',
+    notWhole:
+        'This one cannot be chosen as a whole: it holds a folder that is '
+        'shared, or one that is kept apart. Another in it may be free.',
+    takenWhy: 'Stop sharing it first, under Shared folders.',
     more: 'More',
     up: (folder) => 'Up to $folder',
     folder: 'Folder',
@@ -356,6 +374,10 @@ final class RulesStrings {
     alreadyWhy: '要单独共享里面的某一个，请先不再共享整个。',
     holds: '不能整个共享，可以进去选',
     badName: '这里用不了它的名字',
+    chooseWhy: '要选里面的某一个，就点进去。已经属于书库的文件夹不列出来。',
+    chooseThis: '选这个文件夹',
+    notWhole: '这个文件夹不能整个选：里面有已经共享的，或要单独保留的文件夹。里面别的文件夹也许可以。',
+    takenWhy: '请先在「共享的文件夹」里不再共享它。',
     more: '更多',
     up: (folder) => '上一层：$folder',
     folder: '文件夹',

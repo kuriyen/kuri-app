@@ -21,7 +21,8 @@ String inWords(Object e) => switch (e) {
   // It does not run, or the home has none.
   LinkError(fault: FaultCode.unavailable || null) =>
     'This part of the home does not run now.',
-  LinkError(fault: FaultCode.denied) => 'The home does not allow this page to do that.',
+  LinkError(fault: FaultCode.denied) =>
+    'The home does not allow this page to do that.',
   LinkError(
     fault: FaultCode.methodNotFound ||
         FaultCode.badRequest ||

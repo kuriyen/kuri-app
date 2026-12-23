@@ -128,6 +128,7 @@ final class HouseholdStrings {
     required this.servicesWhy,
     required this.serviceNames,
     required this.serviceWhy,
+    required this.serviceNext,
     required this.runs,
     required this.notRunning,
     required this.notAdded,
@@ -264,6 +265,9 @@ final class HouseholdStrings {
   final String servicesWhy;
   final Map<String, String> serviceNames;
   final Map<String, String> serviceWhy;
+
+  /// What an owner says of one once it runs.
+  final Map<String, String> serviceNext;
   final String runs;
   final String notRunning;
   final String notAdded;
@@ -491,6 +495,10 @@ final class HouseholdStrings {
       'builder': 'Builds a changed app for the assistant.',
       'previewer': 'Shows a change before it is kept.',
     },
+    serviceNext: const {
+      'library': 'Say what is in it, and who reads it',
+      'drive': 'Say which folders, and for whom',
+    },
     runs: 'Runs',
     notRunning: 'Does not run',
     notAdded: 'Not in the home',
@@ -687,6 +695,7 @@ final class HouseholdStrings {
       'builder': '替助手把改过的应用构建出来。',
       'previewer': '保留改动之前，先看看样子。',
     },
+    serviceNext: const {'library': '决定里面放什么书、谁能看', 'drive': '决定共享哪些文件夹、给谁用'},
     runs: '运行中',
     notRunning: '没有运行',
     notAdded: '家里没有',

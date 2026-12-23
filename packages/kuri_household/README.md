@@ -41,8 +41,12 @@ Some rules of the pages:
 - What cannot be taken back is asked about first: removing someone, unpairing,
   taking a service back.
 
-Not here yet: what a service has to be told before it can be added, which the
-contract has no way for; and removing several devices at once.
+- **A service is added as it is.** What the machine has to say of it was said
+  when the home was installed, and what an owner says comes afterwards, by the
+  service's own methods: whoever shows the page gives the way there
+  (`ServicesView.next`).
+
+Not here yet: removing several devices at once.
 
 `test/fake_home.dart` is a home's setup made up for the tests, with the
 service's rules that the pages lean on. `test/golden/` holds what the service

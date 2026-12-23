@@ -1,4 +1,5 @@
-// Going through the folders of the home's machine, to pick one to share.
+// Going through the folders of the home's machine, to pick one: to share, or
+// for something that no shared folder may be.
 
 import 'dart:async';
 
@@ -10,11 +11,61 @@ import 'package:wabisabi/theme/wab_colors.dart';
 import 'rules.dart';
 import 'rules_strings.dart';
 
+/// The folders of the home's machine, to choose one for something else than
+/// sharing it. The drive shows them to owners alone.
+class FolderPicker extends StatefulWidget {
+  const FolderPicker({
+    super.key,
+    required this.backend,
+    required this.onPicked,
+    required this.onBack,
+  });
+
+  /// The way to the home's drive.
+  final Backend backend;
+
+  /// Is told the folder's whole path on that machine.
+  final void Function(String path) onPicked;
+  final VoidCallback onBack;
+
+  @override
+  State<FolderPicker> createState() => _FolderPickerState();
+}
+
+class _FolderPickerState extends State<FolderPicker> {
+  late final _rules = Rules(widget.backend);
+
+  @override
+  void initState() {
+    super.initState();
+    // For what the shared ones are called.
+    unawaited(_rules.read());
+  }
+
+  @override
+  void dispose() {
+    _rules.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _rules,
+    builder: (context, _) => FolderPick(
+      rules: _rules,
+      shares: false,
+      onPicked: (root, dir) => widget.onPicked(folderIn(root, dir)),
+      onBack: widget.onBack,
+    ),
+  );
+}
+
 class FolderPick extends StatefulWidget {
   const FolderPick({
     super.key,
     required this.rules,
     this.at,
+    this.shares = true,
     required this.onPicked,
     required this.onBack,
   });
@@ -23,6 +74,9 @@ class FolderPick extends StatefulWidget {
 
   /// Where the person was before, a root and a folder of it.
   final (String, String)? at;
+
+  /// Whether it is picked to be shared.
+  final bool shares;
   final void Function(String root, String dir) onPicked;
   final VoidCallback onBack;
 
@@ -213,7 +267,7 @@ class _FolderPickState extends State<FolderPick> {
       return Empty(
         icon: Icons.folder_shared_outlined,
         title: _already(words, place),
-        body: words.alreadyWhy,
+        body: widget.shares ? words.alreadyWhy : words.takenWhy,
       );
     }
     return Material(
@@ -223,7 +277,11 @@ class _FolderPickState extends State<FolderPick> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
             child: Text(
-              _folders.isEmpty ? words.noFolders : words.pickWhy,
+              _folders.isEmpty
+                  ? words.noFolders
+                  : widget.shares
+                  ? words.pickWhy
+                  : words.chooseWhy,
               style: small(context),
             ),
           ),
@@ -286,10 +344,14 @@ class _FolderPickState extends State<FolderPick> {
           spacing: 16,
           runSpacing: 8,
           children: [
-            if (!_free) Text(words.notFree, style: small(context)),
+            if (!_free)
+              Text(
+                widget.shares ? words.notFree : words.notWhole,
+                style: small(context),
+              ),
             FilledButton(
               onPressed: _free ? () => widget.onPicked(root, _dir) : null,
-              child: Text(words.shareThis),
+              child: Text(widget.shares ? words.shareThis : words.chooseThis),
             ),
           ],
         ),

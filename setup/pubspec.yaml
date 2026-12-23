@@ -27,6 +27,9 @@ dependencies:
   # Which folders the home shares, and with whom.
   kuri_drive:
     path: ../packages/kuri_drive
+  # The library's page for owners.
+  kuri_library:
+    path: ../packages/kuri_library
   # What an owner does with the depot.
   pub_shelf:
     path: ../packages/pub_shelf

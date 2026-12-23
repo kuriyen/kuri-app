@@ -122,6 +122,43 @@ void main() {
     expect(find.text('May change: Owners'), findsOneWidget);
   });
 
+  testWidgets('a folder is chosen for something else than sharing it', (
+    tester,
+  ) async {
+    final home = FakeRules()
+      ..share('Scans')
+      ..share('Family 2026', dir: 'family/2026');
+    final picked = <String>[];
+    var back = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: WabTheme.materialTheme(lightTheme: true),
+        home: Scaffold(
+          body: FolderPicker(
+            backend: home,
+            onPicked: picked.add,
+            onBack: () => back++,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final page = Page(tester, home);
+    expect(find.text('Shared as Scans'), findsOneWidget);
+    expect(find.textContaining('it holds a folder that is shared'), findsOne);
+    await page.tap('Choose this folder');
+    expect(picked, isEmpty, reason: 'it holds two that are shared');
+    await page.tap('photos');
+    await page.tap('2026');
+    await page.tap('Choose this folder');
+    expect(picked, ['/srv/photos/2026']);
+    expect(home.asked, isNot(contains('add_place')));
+    await page.tap(find.byTooltip('Up to /srv/photos'));
+    await page.tap(find.byTooltip('Up to /srv'));
+    await page.tap(find.byTooltip('Back'));
+    expect(back, 1);
+  });
+
   testWidgets('the way through the folders says which can be shared', (
     tester,
   ) async {

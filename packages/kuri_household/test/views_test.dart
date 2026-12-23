@@ -503,6 +503,28 @@ void main() {
     expect(find.textContaining('for the owners until you give'), findsOne);
   });
 
+  testWidgets('one that runs leads to what an owner says of it', (
+    tester,
+  ) async {
+    final page = Page(tester, family());
+    page.home.services.firstWhere((s) => s['service'] == 'library')['runs'] =
+        false;
+    final went = <String>[];
+    await page.show(
+      (h) => ServicesView(
+        household: h,
+        next: {
+          'drive': () => went.add('drive'),
+          'library': () => went.add('library'),
+        },
+      ),
+    );
+    // Only of one that runs, and only where there is something to say.
+    expect(find.text('Say what is in it, and who reads it'), findsNothing);
+    await page.press('Say which folders, and for whom');
+    expect(went, ['drive']);
+  });
+
   testWidgets('a service is stopped once it is sure', (tester) async {
     final page = Page(tester, family());
     await page.services();
