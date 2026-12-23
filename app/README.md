@@ -143,6 +143,11 @@ cargo install wasm-bindgen-cli --version 0.2.129   # once: the version in Cargo.
 app/build.sh
 ```
 
+It needs Flutter 3.41 or later, and the network the first time: the design kit,
+wabisabi, comes from its public repository at the commit `pubspec.yaml` names.
+A sandbox prepared before that commit was named has to be prepared again, online;
+until then the build stops and says what it lacks.
+
 `build.sh` runs `tools/build-page.sh`, which builds `kuri-pub-ffi` for
 `wasm32-unknown-unknown`, writes its glue with `wasm-bindgen --target web` into
 `web/pkg`, and runs `flutter build web --no-web-resources-cdn --csp`. Serve `app/build/web` from
@@ -218,6 +223,8 @@ fallback above, and once WenKai is in, text is laid out again in it.
 
 The fallback fonts are Google's Noto and Roboto, under the SIL Open Font License; whoever
 hosts a build in public hosts them too, and the license goes with them.
+The kit's fonts are under it as well: `tools/build-page.sh` puts their licence
+texts beside them, in `assets/packages/wabisabi/assets/fonts/`.
 
 ## Publishing
 

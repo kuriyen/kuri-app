@@ -1,6 +1,8 @@
 # How a home that changes its own copy of the app builds this tree: "The
 # recipe" in kuri-pub's docs/builder.md. Commands run at the root of the
 # tree, in a sandbox without a network.
+# The sandbox holds the packages the lock files name, wabisabi among them, which
+# comes from git: when they change it is prepared again, with the network.
 build = "bash app/build.sh"
 test = "(cd packages/kuri_home && flutter test --no-pub) && (cd packages/kuri_frame && flutter test --no-pub) && (cd packages/pub_shelf && flutter test --no-pub) && cd app && flutter test --no-pub"
 out = "app/build/web"

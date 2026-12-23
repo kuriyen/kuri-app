@@ -50,6 +50,10 @@ flutter build web --release --no-pub --no-web-resources-cdn --csp
 kit=build/web/assets/packages/wabisabi/assets/fonts
 rm "$kit"/WabZhengKai*.ttf "$kit"/WabKaiCommon*.ttf "$kit"/WabKai-Medium.ttf
 [ -s "$kit/WabKai-Regular.ttf" ] || { echo "the kit has no WabKai-Regular.ttf" >&2; exit 1; }
+# A font under the Open Font License is served with the licence beside it.
+from=$(sed -n '/"name": "wabisabi"/{n;s|.*"rootUri": "file://\([^"]*\)".*|\1|p}' \
+  "$root/packages/kuri_look/.dart_tool/package_config.json")
+cp "$from"/assets/fonts/OFL-*.txt "$kit/" || { echo "the kit's fonts have no licence text" >&2; exit 1; }
 
 # The fallback fonts this engine names, as paths under Google's /s/.
 grep -o -E '"[a-z0-9]+/v[0-9]+/[^"]+\.woff2"' build/web/main.dart.js | tr -d '"' | sort -u \
