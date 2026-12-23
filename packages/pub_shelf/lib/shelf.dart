@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
+import 'package:kuri_home/words.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/format.dart';
 import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError;
@@ -346,7 +347,7 @@ class Shelf extends ChangeNotifier {
         game = shown.isEmpty ? null : shown.first;
       }
     } catch (e) {
-      loadError = '$e';
+      loadError = inWords(e);
     } finally {
       loading = false;
       notifyListeners();

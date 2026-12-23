@@ -164,7 +164,7 @@ class _ShelfViewState extends State<ShelfView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Notice(
-                        text: 'The depot could not be read: ${shelf.loadError}',
+                        text: 'The depot could not be read. ${shelf.loadError}',
                         error: true,
                       ),
                       TextButton(

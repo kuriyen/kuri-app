@@ -346,7 +346,7 @@ void main() {
     h.depot.failOnce = {'kinds'};
     final page = TestPage(tester, h);
     await page.show();
-    expect(find.text('the disk is full'), findsOneWidget);
+    expect(find.text('The home refused: the disk is full.'), findsOneWidget);
     await page.press(button('Try again'));
     expect(find.text('Make the buttons bigger'), findsOneWidget);
     await page.close();

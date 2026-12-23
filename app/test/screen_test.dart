@@ -96,7 +96,7 @@ void main() {
     await tap(find.text('mod.bg3  3'));
     await tap(find.text('Camera'));
     expect(find.textContaining('Camera could not be read'), findsOne);
-    expect(find.textContaining('no file'), findsOne);
+    expect(find.textContaining('The home refused: no file.'), findsOne);
 
     client.replies['versions'] = golden('versions');
     client.replies['manifest'] = lost;
@@ -168,7 +168,12 @@ void main() {
       expect(closed, 0);
       expect(f.phase, Phase.ready);
       expect(f.who!.me.id, 'ana');
-      expect(find.textContaining('The depot does not answer'), findsOneWidget);
+      expect(
+        find.text(
+          'The depot does not answer. The home does not answer. Is it on, and online?',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('The depot is empty.'), findsNothing);
       kinds = golden('kinds');
       await tester.runAsync(() async {

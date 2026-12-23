@@ -1127,8 +1127,12 @@ void main() {
       ..failWhen = (method, args) =>
           method == 'manifest' && args['name'] == 'Camera';
     await _openShelf(tester, depot);
-    expect(find.textContaining('The depot could not be read'), findsOne);
-    expect(find.textContaining('mod.bg3 Camera'), findsOne);
+    expect(
+      find.textContaining(
+        'The depot could not be read. The home refused: mod.bg3 Camera: ',
+      ),
+      findsOne,
+    );
     expect(find.textContaining('is on the depot yet'), findsNothing);
     expect(find.textContaining('Nothing here is called'), findsNothing);
 

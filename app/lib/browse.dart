@@ -2,6 +2,7 @@
 // in one, and those picked to be delivered to the home's share.
 
 import 'package:flutter/material.dart';
+import 'package:kuri_home/words.dart';
 import 'package:kuri_home/depot.dart';
 import 'package:kuri_home/format.dart';
 
@@ -25,7 +26,7 @@ class Browse extends StatelessWidget {
           runSpacing: 8,
           children: [
             if (front.depotTrouble case final why?) ...[
-              Text('The depot does not answer: $why'),
+              Text('The depot does not answer. ${inWords(why)}'),
               TextButton(
                 onPressed: front.tryDepot,
                 child: const Text('Try again'),
@@ -33,7 +34,7 @@ class Browse extends StatelessWidget {
             ] else if (front.kinds.isEmpty)
               const Text('The depot is empty.'),
             if (front.unread case final unread?) ...[
-              Text('${unread.what} could not be read: ${unread.why}'),
+              Text('${unread.what} could not be read. ${inWords(unread.why)}'),
               TextButton(
                 onPressed: unread.again,
                 child: const Text('Try again'),
