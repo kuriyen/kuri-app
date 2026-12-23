@@ -39,6 +39,7 @@ final class LibrariesStrings {
     required this.otherRating,
     required this.unratedToo,
     required this.unratedTooWhy,
+    required this.rateThem,
     required this.unrated,
     required this.unratedWhy,
     required this.noneUnrated,
@@ -88,6 +89,7 @@ final class LibrariesStrings {
   final String Function(int rating) otherRating;
   final String unratedToo;
   final String unratedTooWhy;
+  final String rateThem;
   final String unrated;
   final String unratedWhy;
   final String noneUnrated;
@@ -172,6 +174,7 @@ final class LibrariesStrings {
     otherRating: (rating) => 'Rating $rating',
     unratedToo: 'Books with no rating too',
     unratedTooWhy: 'If not, a book is theirs to read once it is rated.',
+    rateThem: 'Give a rating to the books that have none',
     unrated: 'Books with no rating',
     unratedWhy:
         'A rating given here stays, whatever the book\'s file says later. Rate '
@@ -248,6 +251,7 @@ final class LibrariesStrings {
     otherRating: (rating) => '分级 $rating',
     unratedToo: '没有分级的书也能看',
     unratedTooWhy: '如果关着，一本书要先有分级，他们才看得到。',
+    rateThem: '给没有分级的书定分级',
     unrated: '没有分级的书',
     unratedWhy:
         '在这里定的分级会一直有效，不管书的文件以后怎么写。请先给所有人都能看的书定分级：有的文件写着「分级待定」，这样的书在定好之前，未成年人看得到。',

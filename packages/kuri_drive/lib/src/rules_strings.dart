@@ -372,7 +372,7 @@ final class RulesStrings {
     notFree: '这个文件夹不能整个共享：里面有已经共享的，或要单独保留的文件夹。里面别的文件夹也许可以。',
     already: (name) => name == null ? '已经共享' : '已共享为$name',
     alreadyWhy: '要单独共享里面的某一个，请先不再共享整个。',
-    holds: '不能整个共享，可以进去选',
+    holds: '整个不行，可以进去选',
     badName: '这里用不了它的名字',
     chooseWhy: '要选里面的某一个，就点进去。已经属于书库的文件夹不列出来。',
     chooseThis: '选这个文件夹',

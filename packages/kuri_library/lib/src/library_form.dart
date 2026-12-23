@@ -45,6 +45,14 @@ class _LibraryFormState extends State<LibraryForm> {
   String? _taken;
 
   @override
+  void didUpdateWidget(LibraryForm old) {
+    super.didUpdateWidget(old);
+    // They went away while one was chosen: when they are back, the person may
+    // be typing.
+    if (widget.folders == null) _choosing = false;
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     _folder.dispose();

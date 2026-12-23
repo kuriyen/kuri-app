@@ -37,13 +37,18 @@ class _LibrariesViewState extends State<LibrariesView> {
   /// What the form begins with: one that was not made, to change it.
   Making? _was;
 
-  /// What was changed last, and is on its way or did not work.
-  Object? _what;
+  /// What was changed last, and is on its way or did not work: a library by its
+  /// [Shelving.name], or one of what a minor reads.
+  ({String? library, bool? unrated})? _what;
   bool _busy = false;
   String? _wrong;
 
-  static const _limit = 'limit';
-  static const _unratedToo = 'unrated';
+  static const _limit = (library: null, unrated: false);
+  static const _unratedToo = (library: null, unrated: true);
+
+  /// Counts the changes: a list that was chosen from is drawn anew after each,
+  /// as it is and not as it was chosen.
+  int _tries = 0;
 
   @override
   void initState() {
@@ -60,7 +65,10 @@ class _LibrariesViewState extends State<LibrariesView> {
   void _go(_At to) => setState(() => _at = to);
 
   /// Does one thing at a time; what went wrong is said where it was pressed.
-  Future<void> _do(Object what, Future<void> Function() change) async {
+  Future<void> _do(
+    ({String? library, bool? unrated}) what,
+    Future<void> Function() change,
+  ) async {
     if (_busy) return;
     final words = LibrariesStrings.of(context);
     setState(() {
@@ -77,6 +85,7 @@ class _LibrariesViewState extends State<LibrariesView> {
     if (!mounted) return;
     setState(() {
       _busy = false;
+      _tries++;
       _wrong = said;
     });
   }
@@ -229,7 +238,7 @@ class _LibrariesViewState extends State<LibrariesView> {
           if (!none)
             ListTile(
               contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-              title: Text(words.unrated),
+              title: Text(words.rateThem),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _go(_At.unrated),
             ),
@@ -239,7 +248,7 @@ class _LibrariesViewState extends State<LibrariesView> {
   }
 
   /// How the change of [what] goes, under it.
-  Widget _after(Object what) => switch (_wrong) {
+  Widget _after(({String? library, bool? unrated}) what) => switch (_wrong) {
     final wrong? when what == _what => Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Wrong(wrong),
@@ -281,7 +290,7 @@ class _LibrariesViewState extends State<LibrariesView> {
         label: library.name,
         child: DropdownButtonFormField<Readers>(
           // What it shows is how it is, also after a choice that failed.
-          key: ValueKey((library.readers, _wrong, _busy)),
+          key: ValueKey((library.readers, _tries)),
           initialValue: library.readers,
           isExpanded: true,
           decoration: InputDecoration(labelText: words.reads),
@@ -303,12 +312,15 @@ class _LibrariesViewState extends State<LibrariesView> {
               : (to) {
                   if (to == null || to == library.readers) return;
                   unawaited(
-                    _do(library.name, () => _libraries.open(library.name, to)),
+                    _do((
+                      library: library.name,
+                      unrated: null,
+                    ), () => _libraries.open(library.name, to)),
                   );
                 },
         ),
       ),
-      _after(library.name),
+      _after((library: library.name, unrated: null)),
     ],
   );
 
@@ -320,7 +332,7 @@ class _LibrariesViewState extends State<LibrariesView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DropdownButtonFormField<int>(
-          key: ValueKey((now.minorRating, _wrong, _busy)),
+          key: ValueKey((now.minorRating, _tries)),
           initialValue: now.minorRating,
           isExpanded: true,
           decoration: InputDecoration(labelText: words.upTo),

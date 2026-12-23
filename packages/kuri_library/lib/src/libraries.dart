@@ -123,10 +123,11 @@ class Libraries extends ChangeNotifier {
     final turn = ++_turn;
     try {
       final rules = await _ask(libraryContract, 'rules', _rules);
-      if (turn == _turn) now = rules;
+      if (turn != _turn) return;
+      now = rules;
       trouble = null;
     } on BackendError catch (e) {
-      trouble = e;
+      if (turn == _turn) trouble = e;
     }
   }
 
@@ -146,7 +147,8 @@ class Libraries extends ChangeNotifier {
     'libraries': [
       {'name': name, 'readers': readers.name},
     ],
-  }, (now) => now.named(name)?.readers == readers);
+    // One that is gone is not spoken of once nobody is to read it.
+  }, (now) => (now.named(name)?.readers ?? Readers.nobody) == readers);
 
   Future<void> limit(int rating) =>
       _say({'minor_age_rating': rating}, (now) => now.minorRating == rating);

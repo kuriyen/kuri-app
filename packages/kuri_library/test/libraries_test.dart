@@ -118,6 +118,14 @@ void main() {
       expect(libraries.now!.named('Comics')!.readers, Readers.everyone);
     });
 
+    test('of one that is gone: it is not spoken of any more', () async {
+      home.library('Attic', gone: true);
+      await libraries.read();
+      home.loses.add('set_rules');
+      await libraries.open('Attic', Readers.nobody);
+      expect(libraries.now!.named('Attic'), isNull);
+    });
+
     test('is none where it is not', () async {
       home.refuses['set_rules'] = lost;
       await expectLater(
@@ -164,6 +172,24 @@ void main() {
     await reading;
     expect(late.now!.named('Comics')!.readers, Readers.nobody);
   });
+
+  test(
+    'nor does a reading that failed say more than a change after it',
+    () async {
+      final home = FakeOwners()..library('Comics');
+      final libraries = Libraries(home);
+      await libraries.read();
+      final hold = Completer<void>();
+      home
+        ..holds['rules'] = hold.future
+        ..refuses['rules'] = lost;
+      final reading = libraries.read();
+      await libraries.open('Comics', Readers.nobody);
+      hold.complete();
+      await reading;
+      expect(libraries.trouble, isNull);
+    },
+  );
 
   test('one library at a time', () async {
     final home = FakeOwners();

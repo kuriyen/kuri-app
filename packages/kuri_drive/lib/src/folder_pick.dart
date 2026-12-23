@@ -219,7 +219,7 @@ class _FolderPickState extends State<FolderPick> {
     final roots = _roots;
     if (_trouble case final why?) {
       return NotRead(
-        words.why(why),
+        _why(words, why),
         tryAgain: words.tryAgain,
         again: () => unawaited(_readRoots()),
       );
@@ -249,6 +249,10 @@ class _FolderPickState extends State<FolderPick> {
     );
   }
 
+  /// The drive shows them to owners alone, and says `read_only` to others.
+  String _why(RulesStrings words, BackendError e) =>
+      e.code == 'read_only' ? words.notOwner : words.why(e);
+
   String _already(RulesStrings words, String place) =>
       words.already(widget.rules.rule(place)?.name);
 
@@ -256,7 +260,7 @@ class _FolderPickState extends State<FolderPick> {
     if (!_loaded) {
       return switch (_trouble) {
         final why? => NotRead(
-          words.why(why),
+          _why(words, why),
           tryAgain: words.tryAgain,
           again: () => unawaited(_read()),
         ),
@@ -289,7 +293,7 @@ class _FolderPickState extends State<FolderPick> {
           if (_trouble case final why?)
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(words.why(why), textAlign: TextAlign.center),
+              child: Text(_why(words, why), textAlign: TextAlign.center),
             ),
           if (_next != null)
             Center(

@@ -523,6 +523,11 @@ void main() {
     expect(find.text('Say what is in it, and who reads it'), findsNothing);
     await page.press('Say which folders, and for whom');
     expect(went, ['drive']);
+    // It was removed, and has yet to stop.
+    page.home.services.firstWhere((s) => s['service'] == 'drive')['added'] =
+        false;
+    await page.press(find.byTooltip('Look again'));
+    expect(find.text('Say which folders, and for whom'), findsNothing);
   });
 
   testWidgets('a service is stopped once it is sure', (tester) async {

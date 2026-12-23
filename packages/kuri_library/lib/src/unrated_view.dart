@@ -30,11 +30,17 @@ class _UnratedViewState extends State<UnratedView> {
   final _rating = <int>{};
   final _wrong = <int, String>{};
 
+  /// Counts the ratings that did not work: what was chosen is asked anew.
+  int _tries = 0;
+
   @override
   void initState() {
     super.initState();
     unawaited(_read());
   }
+
+  /// Whether what went wrong was reading them anew: said at the top then.
+  bool _again = false;
 
   Future<void> _read({bool again = false}) async {
     // One that is being rated leaves the list, which the page to ask for goes
@@ -43,7 +49,7 @@ class _UnratedViewState extends State<UnratedView> {
     setState(() {
       _loading = true;
       _trouble = null;
-      if (again) _wrong.clear();
+      _again = again;
     });
     BackendError? why;
     try {
@@ -54,6 +60,8 @@ class _UnratedViewState extends State<UnratedView> {
       );
       _books = books;
       _more = more;
+      // What was not known of those before is known now.
+      if (again) _wrong.clear();
     } on BackendError catch (e) {
       why = e;
     }
@@ -86,6 +94,7 @@ class _UnratedViewState extends State<UnratedView> {
             if (b.id != book.id) b,
         ];
       } else {
+        _tries++;
         _wrong[book.id] = words.why(why);
       }
     });
@@ -122,6 +131,13 @@ class _UnratedViewState extends State<UnratedView> {
             ),
           ],
         ),
+        // What is below is from before. It stands still while that is scrolled.
+        if (_trouble case final why?
+            when _again && (_books?.isNotEmpty ?? false))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+            child: Wrong(words.notRead(why)),
+          ),
         Expanded(child: _body(context, words)),
       ],
     );
@@ -164,7 +180,7 @@ class _UnratedViewState extends State<UnratedView> {
     padding: const EdgeInsets.all(12),
     child: Column(
       children: [
-        if (_trouble case final why?) Wrong(words.notRead(why)),
+        if (_trouble case final why? when !_again) Wrong(words.notRead(why)),
         if (_loading)
           const CircularProgressIndicator()
         else if (_more)
@@ -198,8 +214,7 @@ class _UnratedViewState extends State<UnratedView> {
             container: true,
             label: book.name,
             child: DropdownButtonFormField<AgeRating>(
-              // One that did not work is asked for again.
-              key: ValueKey((_rating.contains(book.id), _wrong[book.id])),
+              key: ValueKey(_tries),
               isExpanded: true,
               decoration: InputDecoration(labelText: words.rating),
               items: [

@@ -82,6 +82,8 @@ Future<Page> open(
   return Page(tester, home);
 }
 
+const rate = 'Give a rating to the books that have none';
+
 Finder saying(String words) => find.textContaining(words);
 
 void main() {
@@ -245,18 +247,46 @@ void main() {
       'storage',
       message: 'the disk is full',
     );
-    await page.choose(page.choice('Who reads it', of: 'Tales'), 'Nobody');
-    expect(saying('the disk is full'), findsOneWidget);
-    // It shows how it is, not what was chosen.
-    final tales = page.choice('Who reads it', of: 'Tales');
-    expect(
-      find.descendant(of: tales, matching: find.text('Everyone')).hitTestable(),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: tales, matching: find.text('Nobody')).hitTestable(),
-      findsNothing,
-    );
+    // It shows how it is, not what was chosen, also when the same goes wrong
+    // for the second time.
+    for (final name in ['Tales', 'Comics', 'Comics']) {
+      final readers = page.choice('Who reads it', of: name);
+      await page.choose(readers, 'Nobody');
+      expect(saying('the disk is full'), findsOneWidget);
+      Finder shown(String text) =>
+          find.descendant(of: readers, matching: find.text(text)).hitTestable();
+      expect(shown('Everyone'), findsOneWidget);
+      expect(shown('Nobody'), findsNothing);
+    }
+  });
+
+  testWidgets('a library called as something else here is its own', (
+    tester,
+  ) async {
+    final home = FakeOwners()
+      ..library('limit')
+      ..library('unrated');
+    final page = await open(tester, home);
+    home.refuses['set_rules'] = const BackendError('storage');
+    for (final name in ['limit', 'unrated']) {
+      await page.choose(page.choice('Who reads it', of: name), 'Nobody');
+      expect(saying('could not be reached'), findsOneWidget);
+    }
+  });
+
+  testWidgets('the folders go away while one is chosen', (tester) async {
+    final home = FakeOwners();
+    Widget folders({required onPicked, required onBack}) =>
+        const Text('the folders');
+    final page = await open(tester, home, folders: folders);
+    await page.tap('Make a library');
+    await page.tap('Choose');
+    expect(find.text('the folders'), findsOneWidget);
+    await open(tester, home);
+    await tester.enterText(page.field('Folder'), '/srv/no');
+    await open(tester, home, folders: folders);
+    expect(find.text('the folders'), findsNothing);
+    expect(find.text('/srv/no'), findsOneWidget);
   });
 
   testWidgets('one that is gone says so until nobody is to read it', (
@@ -304,7 +334,7 @@ void main() {
       ..library('Comics', readers: 'everyone')
       ..unrated(52);
     final page = await open(tester, home);
-    await page.tap('Books with no rating');
+    await page.tap(rate);
     expect(find.text('Comics · Everyone'), findsWidgets);
     Finder rating(int id) => page.choice('Rating').hitTestable().at(id - 1);
     await page.choose(rating(1), 'Teen');
@@ -313,9 +343,12 @@ void main() {
     expect(find.text('Book 1'), findsNothing);
 
     home.refuses['rate'] = const BackendError('storage');
-    await page.choose(rating(1), 'Teen');
-    expect(saying('could not be reached'), findsOneWidget);
-    expect(find.text('Book 2'), findsOneWidget);
+    for (var k = 0; k < 2; k++) {
+      await page.choose(rating(1), 'Teen');
+      expect(saying('could not be reached'), findsOneWidget);
+      expect(find.text('Book 2'), findsOneWidget);
+      expect(find.text('Teen').hitTestable(), findsNothing);
+    }
     home.refuses.clear();
     await page.choose(rating(1), 'Everyone');
     expect(home.rated, {1: 8, 2: 3});
@@ -326,12 +359,34 @@ void main() {
     expect(find.text('More'), findsNothing);
   });
 
+  testWidgets('a list that could not be read again says so, and misses none', (
+    tester,
+  ) async {
+    final home = FakeOwners()
+      ..library('Comics')
+      ..unrated(60);
+    final page = await open(tester, home);
+    await page.tap(rate);
+    home.loses.add('rate');
+    await page.choose(page.choice('Rating').hitTestable().first, 'Teen');
+    expect(saying('look here again'), findsOneWidget);
+    home.refuses['unrated'] = lost;
+    await page.tap(find.byTooltip('Look again'));
+    expect(find.text('The library can\'t be reached right now.'), findsOne);
+    expect(saying('look here again'), findsOneWidget);
+    home.refuses.clear();
+    await tester.scrollUntilVisible(find.text('More'), 400);
+    await page.tap('More');
+    await tester.scrollUntilVisible(find.text('Book 51'), -200);
+    expect(find.text('Book 51'), findsOneWidget);
+  });
+
   testWidgets('every book is rated', (tester) async {
     final home = FakeOwners()
       ..library('Comics')
       ..unrated(1);
     final page = await open(tester, home);
-    await page.tap('Books with no rating');
+    await page.tap(rate);
     await page.choose(page.choice('Rating'), 'Teen');
     expect(find.text('Every book has a rating'), findsOneWidget);
     await page.tap(find.byTooltip('Back'));

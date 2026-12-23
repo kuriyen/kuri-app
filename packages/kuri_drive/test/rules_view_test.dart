@@ -157,6 +157,11 @@ void main() {
     await page.tap(find.byTooltip('Up to /srv'));
     await page.tap(find.byTooltip('Back'));
     expect(back, 1);
+
+    // Its refusal to whoever is no owner is not that of a disk.
+    home.trouble = const BackendError('read_only');
+    await page.tap('photos');
+    expect(find.textContaining('Only an owner'), findsOneWidget);
   });
 
   testWidgets('the way through the folders says which can be shared', (

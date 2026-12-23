@@ -109,7 +109,7 @@ class _ServicesViewState extends State<ServicesView> with Doing {
           if (here && busy && !service.added) Text(words.starting),
           if (here)
             if (wrong case final wrong?) Wrong(wrong),
-          if (service.runs)
+          if (service.added && service.runs)
             if ((widget.next[service.name], words.serviceNext[service.name])
                 case (final go?, final what?))
               TextButton(
