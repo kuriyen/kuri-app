@@ -223,12 +223,15 @@ Map<String, Object?> service(
   bool runs = true,
   bool given = true,
   String? why,
+  (String, String)? needs,
 }) => {
   'service': name,
   'added': added,
   'runs': added && runs,
   'given': given,
   'why': ?why,
+  if (needs case (final what, final detail)?)
+    'needs': {'what': what, 'detail': detail},
 };
 
 /// Ana, who is an owner and has an agent; Bo, an adult; and Cy, under age.

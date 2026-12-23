@@ -530,6 +530,39 @@ void main() {
     expect(find.text('Say which folders, and for whom'), findsNothing);
   });
 
+  testWidgets('what one needs is said, and read on until it has it', (
+    tester,
+  ) async {
+    final page = Page(tester, family());
+    void needs((String, String)? what) => page.home.services
+      ..removeWhere((s) => s['service'] == 'library')
+      ..add(service('library', needs: what));
+    needs(('library', 'no folder is a library yet'));
+    await page.services();
+    expect(find.textContaining('nothing in it yet'), findsOne);
+    // It was made on another page.
+    needs(null);
+    await tester.pump(const Duration(seconds: 90));
+    await page.settle();
+    expect(find.textContaining('nothing in it yet'), findsNothing);
+    final asked = page.home.asked.length;
+    await tester.pump(const Duration(seconds: 90));
+    await tester.pump(const Duration(seconds: 90));
+    expect(page.home.asked, hasLength(asked), reason: 'nothing is waited for');
+
+    for (final (what, text) in [
+      ('server', 'does not answer yet'),
+      ('admin', 'set up by someone else'),
+      ('disk', 'needs something before'),
+    ]) {
+      needs((what, 'more of $what'));
+      await page.press(find.byTooltip('Look again'));
+      expect(find.textContaining(text), findsOne);
+      expect(find.text('more of $what'), findsOne);
+    }
+    page.close();
+  });
+
   testWidgets('a service is stopped once it is sure', (tester) async {
     final page = Page(tester, family());
     await page.services();

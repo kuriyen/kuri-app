@@ -109,6 +109,24 @@ final class Ticket {
   final DateTime expires;
 }
 
+/// What a service that was added needs before it is of use.
+enum Lacks {
+  /// A library, or one that somebody reads.
+  library,
+
+  /// The server it is in front of, which may be starting.
+  server,
+
+  /// That server's admin, who is someone else.
+  admin,
+
+  /// What a newer home knows of.
+  other;
+
+  static Lacks _read(Object? said) =>
+      values.asNameMap()[said! as String] ?? other;
+}
+
 /// What the home runs, or could.
 final class Service {
   const Service({
@@ -117,6 +135,7 @@ final class Service {
     required this.runs,
     required this.given,
     required this.why,
+    this.needs,
   });
 
   final String name;
@@ -130,6 +149,9 @@ final class Service {
 
   /// Why one that was added does not run, in its own words.
   final String? why;
+
+  /// What an owner has to see to, and more of it in its own words.
+  final (Lacks what, String detail)? needs;
 }
 
 /// What a service has yet to do for a change to be done.
@@ -314,7 +336,9 @@ class Household extends ChangeNotifier {
     return _closely ||
         _quickLeft > 0 && trouble != null ||
         !now.settled ||
-        now.persons.any((p) => p.tickets.isNotEmpty);
+        now.persons.any((p) => p.tickets.isNotEmpty) ||
+        // Seen to on another page, or by the service itself.
+        now.services.any((s) => s.added && s.needs != null);
   }
 
   void _tell() {
@@ -463,6 +487,13 @@ Home _home(Map h) => Home(
       runs: s['runs'] as bool,
       given: s['given'] as bool,
       why: s['why'] as String?,
+      needs: switch (s['needs']) {
+        final Map needs => (
+          Lacks._read(needs['what']),
+          needs['detail'] as String,
+        ),
+        _ => null,
+      },
     ),
   ),
   pages: switch (h['pages']) {

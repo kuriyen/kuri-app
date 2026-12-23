@@ -129,6 +129,7 @@ final class HouseholdStrings {
     required this.serviceNames,
     required this.serviceWhy,
     required this.serviceNext,
+    required this.lacks,
     required this.runs,
     required this.notRunning,
     required this.notAdded,
@@ -268,6 +269,7 @@ final class HouseholdStrings {
 
   /// What an owner says of one once it runs.
   final Map<String, String> serviceNext;
+  final Map<Lacks, String> lacks;
   final String runs;
   final String notRunning;
   final String notAdded;
@@ -499,6 +501,14 @@ final class HouseholdStrings {
       'library': 'Say what is in it, and who reads it',
       'drive': 'Say which folders, and for whom',
     },
+    lacks: const {
+      Lacks.library: 'There is nothing in it yet that anyone may read.',
+      Lacks.server:
+          'Its own server does not answer yet. It is asked again by itself.',
+      Lacks.admin:
+          'Its own server was set up by someone else, and does not let it in.',
+      Lacks.other: 'It needs something before it can be used.',
+    },
     runs: 'Runs',
     notRunning: 'Does not run',
     notAdded: 'Not in the home',
@@ -534,6 +544,8 @@ final class HouseholdStrings {
       'no_person': 'This device is not paired for a person of this home.',
       'bad_name': 'The home does not take this name.',
       'not_found': 'It is not there any more.',
+      'not_apart': 'That folder is shared or a library already.',
+      'not_ready': 'The home is not ready for this yet. Nothing was changed.',
       'name_used':
           'This name is, or was, someone\'s or some program\'s. It is never '
           'given again: choose another.',
@@ -696,6 +708,12 @@ final class HouseholdStrings {
       'previewer': '保留改动之前，先看看样子。',
     },
     serviceNext: const {'library': '决定里面放什么书、谁能看', 'drive': '决定共享哪些文件夹、给谁用'},
+    lacks: const {
+      Lacks.library: '里面还没有谁能看的书。',
+      Lacks.server: '它自己的服务器还没有应答，这里会自动再问。',
+      Lacks.admin: '它自己的服务器是别人设好的，不让它进去。',
+      Lacks.other: '还缺一样东西，暂时用不了。',
+    },
     runs: '运行中',
     notRunning: '没有运行',
     notAdded: '家里没有',
@@ -724,6 +742,8 @@ final class HouseholdStrings {
       'no_person': '这台设备还没有配对给家里的某个人。',
       'bad_name': '这个名字用不了。',
       'not_found': '它已经不在了。',
+      'not_apart': '那个文件夹已经共享了，或者已经是书库。',
+      'not_ready': '家里还没准备好。什么都没有改。',
       'name_used': '这个名字现在或以前有人或程序用过，不会再给别人。请换一个。',
       'conflict': '刚刚有过改动，下面是现在的样子。',
       'no_change': '已经是这样了。',

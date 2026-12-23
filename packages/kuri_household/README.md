@@ -36,8 +36,10 @@ Some rules of the pages:
   which pairs nothing.
 - **Someone new is under age** until an owner says otherwise. No program acts
   for someone under age, and no switch here lets one.
-- **A role, or something waited for, that a newer home has** is shown as one
-  this page does not know.
+- **What a service needs before it is of use** is said on its line, and read on
+  until it has it: an owner sees to it on another page.
+- **A role, or something waited for or needed, that a newer home has** is shown
+  as one this page does not know.
 - What cannot be taken back is asked about first: removing someone, unpairing,
   taking a service back.
 

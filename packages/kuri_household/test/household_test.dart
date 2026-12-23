@@ -93,6 +93,23 @@ void main() {
     }
   });
 
+  test('what a service needs before it is of use', () async {
+    final needs = await read('household.reply.needs');
+    final (what, detail) = needs.service('library')!.needs!;
+    expect(what, Lacks.library);
+    expect(detail, contains('no library'));
+    expect(
+      [
+        for (final s in needs.services)
+          if (s.needs != null) s.name,
+      ],
+      ['library'],
+    );
+    for (final words in [HouseholdStrings.en, HouseholdStrings.zh]) {
+      expect(words.lacks.keys, unorderedEquals(Lacks.values));
+    }
+  });
+
   test('a home at its start, and one that is stuck', () async {
     final first = await read('household.reply.first');
     expect(first.persons, isEmpty);

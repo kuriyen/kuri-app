@@ -88,7 +88,11 @@ class _ServicesViewState extends State<ServicesView> with Doing {
     final here = _at == service.name;
     final (state, icon) = switch (service) {
       Service(added: false) => (words.notAdded, Icons.circle_outlined),
-      Service(runs: true) => (words.runs, Icons.check_circle_outline),
+      Service(runs: true, needs: null) => (
+        words.runs,
+        Icons.check_circle_outline,
+      ),
+      Service(runs: true) => (words.runs, Icons.info_outline),
       _ => (words.notRunning, Icons.error_outline),
     };
     return ListTile(
@@ -106,6 +110,12 @@ class _ServicesViewState extends State<ServicesView> with Doing {
           if (!service.given) Text(words.ownersOnly),
           if (service.added && !service.runs)
             if (service.why case final why?) Wrong(why),
+          if (service.added)
+            if (service.needs case (final what, final detail)?) ...[
+              Text(words.lacks[what]!),
+              // That there is no library yet says all there is to it.
+              if (what != Lacks.library) Text(detail, style: small(context)),
+            ],
           if (here && busy && !service.added) Text(words.starting),
           if (here)
             if (wrong case final wrong?) Wrong(wrong),
