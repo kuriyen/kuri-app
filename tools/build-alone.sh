@@ -22,7 +22,9 @@ tar -c --exclude=build --exclude=.dart_tool packages | tar -x -C "$copy"
 out=$PWD/packages/$package/build/alone
 cd "$copy/packages/$package"
 # The icons are the program's to bring, and here the package is the program.
-printf '\nflutter:\n  uses-material-design: true\n' >>pubspec.yaml
+grep -q '^flutter:' pubspec.yaml || printf '\nflutter:\n' >>pubspec.yaml
+grep -q 'uses-material-design:' pubspec.yaml ||
+  sed -i 's/^flutter:.*/&\n  uses-material-design: true/' pubspec.yaml
 flutter create --platforms web --project-name "$package" . >/dev/null
 flutter build web -t example/main.dart --no-web-resources-cdn
 mkdir -p "$out"

@@ -2,6 +2,7 @@
 
 import 'dart:async' show TimeoutException;
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError;
 
 import 'backend.dart' show homeAnswered;
@@ -20,7 +21,7 @@ String inWords(Object e) => switch (e) {
   // It does not run, or the home has none.
   LinkError(fault: FaultCode.unavailable || null) =>
     'This part of the home does not run now.',
-  LinkError(fault: FaultCode.denied) => 'The home does not let this page.',
+  LinkError(fault: FaultCode.denied) => 'The home does not allow this page to do that.',
   LinkError(
     fault: FaultCode.methodNotFound ||
         FaultCode.badRequest ||
@@ -36,7 +37,14 @@ String inWords(Object e) => switch (e) {
   DepotFault(:final detail) => 'The home refused: ${_ended(detail)}',
   LinkError(message: '') => 'The home could not, and did not say why.',
   LinkError(:final message) => 'The home could not: ${_ended(message)}',
-  _ => '$e',
+  _ => _strange(e),
 };
+
+/// One that nobody here thought of says nothing to a person: it goes to the
+/// browser's console as it is.
+String _strange(Object e) {
+  debugPrint('$e');
+  return 'Something went wrong in this page.';
+}
 
 String _ended(String said) => said.endsWith('.') ? said : '$said.';

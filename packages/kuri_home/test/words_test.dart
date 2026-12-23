@@ -21,7 +21,7 @@ void main() {
     ),
     (
       const LinkError(fault: FaultCode.denied, message: 'x'),
-      'The home does not let this page.',
+      'The home does not allow this page to do that.',
     ),
     (const DepotFault('not_found', ''), 'It is not there any more.'),
     (
@@ -44,6 +44,10 @@ void main() {
   ]) {
     test('$e: "$said"', () => expect(inWords(e), said));
   }
+
+  test('one nobody thought of is not shown as it is', () {
+    expect(inWords(StateError('x')), 'Something went wrong in this page.');
+  });
 
   test('an answer that cannot be read may come from a newer home', () {
     expect(inWords(const FormatException('x')), contains('may be newer'));
