@@ -21,6 +21,9 @@ dependencies:
   # depot's client.
   kuri_home:
     path: ../packages/kuri_home
+  # Who lives in the home, and which services it runs.
+  kuri_household:
+    path: ../packages/kuri_household
   # Which folders the home shares, and with whom.
   kuri_drive:
     path: ../packages/kuri_drive

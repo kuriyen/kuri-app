@@ -7,6 +7,8 @@ import 'package:kuri_home/backend.dart';
 import 'package:kuri_home/home.dart' show Connection;
 import 'package:kuri_home/home_app.dart' show DepotFault;
 import 'package:kuri_home/paired_page.dart';
+import 'package:kuri_household/kuri_household.dart' show Household;
+import 'package:kuri_link/kuri_link.dart' show FaultCode, LinkError;
 import 'package:pub_shelf/browser.dart';
 import 'package:pub_shelf/nexus.dart';
 import 'package:pub_shelf/shelf.dart';
@@ -18,7 +20,12 @@ import 'words.dart';
 
 class Setup extends PairedPage {
   /// `asked` is what the page was opened for, as `kind/name`.
-  Setup({this.asked, this.fetch = fetchText, this.openKeys = NexusKey.open}) {
+  Setup({
+    this.asked,
+    this.fetch = fetchText,
+    this.openKeys = NexusKey.open,
+    this.letIn = const Duration(seconds: 2),
+  }) {
     connectWith = Connection.toEach;
   }
 
@@ -27,6 +34,9 @@ class Setup extends PairedPage {
   /// How Nexus is asked, and where the person's key to it is kept.
   final Fetch fetch;
   final Future<NexusKey> Function() openKeys;
+
+  /// How long between two tries of a page that was paired just now.
+  final Duration letIn;
 
   /// The person's assistant, and the way to look at a candidate.
   late final tinker = HomeTinker(
@@ -37,6 +47,19 @@ class Setup extends PairedPage {
 
   /// The home's services, for a page that knows no other way to them.
   late final backend = LinkBackend((service) => connection.reach(service));
+
+  /// Who lives in the home, and what it runs.
+  late final household = Household(backend);
+
+  /// Whether the home's depot answered, if only to refuse. A home that is
+  /// being set up may not have one yet.
+  bool get hasDepot => switch (_unread) {
+    LinkError(fault: FaultCode.unavailable || null) => false,
+    _ => true,
+  };
+
+  /// Whether the apps were asked for, whatever came of it.
+  bool wasRead = false;
 
   /// The depot's mods, patches and lists: whatever is no app.
   late final shelf = Shelf(
@@ -62,6 +85,10 @@ class Setup extends PairedPage {
   /// Whether the person of this page may not set the home up.
   bool notAnOwner = false;
 
+  /// Whether the page was paired just now, and a refusal may only mean that the
+  /// home has not written it down yet.
+  bool lettingIn = false;
+
   /// Why the apps could not be read, if they could not.
   String? trouble;
 
@@ -76,7 +103,16 @@ class Setup extends PairedPage {
   /// may not have it yet: where the home itself answers, the page goes on.
   @override
   Future<void> connected() async {
+    lettingIn = justPaired;
     await refresh();
+    for (var tries = 0; lettingIn && notAnOwner && tries < 5; tries++) {
+      await Future<void>.delayed(letIn);
+      await refresh();
+    }
+    if (lettingIn) {
+      lettingIn = false;
+      notifyListeners();
+    }
     if (_unread case final why? when !_answered(why)) {
       await connection.close?.call();
       throw why;
@@ -128,14 +164,22 @@ class Setup extends PairedPage {
       _unread = trouble = null;
     } catch (e) {
       _unread = e;
-      notAnOwner = isRefusal(e);
+      notAnOwner = isRefusal(e) && !await _setsUp();
       trouble = inWords(e);
     }
+    wasRead = true;
     notifyListeners();
     await shown?.load();
     for (final app in apps) {
       if (app != shown) await app.load();
     }
+  }
+
+  /// Whether the home's setup answers this page, which it does for an owner
+  /// alone. A home may have no such service: then the depot's word stands.
+  Future<bool> _setsUp() async {
+    await household.read();
+    return household.trouble == null;
   }
 
   Versions? _known(String kind, String name) =>

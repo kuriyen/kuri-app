@@ -2,7 +2,8 @@
 
 Where an owner of the home asks for changes to an app, looks at what was
 made, decides which version every device of the home uses, and tends the
-home's mods and lists; and which of its folders are shared, and with whom.
+home's mods and lists; who lives in the home, with which devices, and which
+services it runs; and which of its folders are shared, and with whom.
 
 It is a page of its own, on an address of its own, because it speaks for an
 owner. An app's page is what a change changes: code a model wrote and an owner
@@ -35,11 +36,18 @@ it, and an app's page only leads here.
   another chosen, and the choice taken back (`lib/item_versions.dart`). All of
   it takes an owner's methods, so none of it is in an app's page.
 
+- **People** and **Services** are `packages/kuri_household`
+  ([its README](../packages/kuri_household/README.md)): who lives in the home,
+  who of them is an owner or under age, what each may use, pairing a device and
+  unpairing one; and what the home runs. They ask the home's setup service, and
+  say so where a home has none. A home without a depot is being set up: there
+  the page opens on People.
 - **Folders** is `packages/kuri_drive`'s page for owners
   ([its README](../packages/kuri_drive/README.md)): which folders of the home
   its drive shares, who may look at each, and who may change it. The drive
   takes this from an owner's own app and from this page, and refuses it to the
-  everyday page. A browser paired before the home had a drive is paired again,
+  everyday page. Whom a folder is shared with is chosen from the household where
+  that can be read, and typed by name where it cannot. A browser paired before the home had a drive is paired again,
   with `--app pub-drive`.
 
 An app leads here with `?app=KIND/NAME`, the name of an app or of a mod. That
@@ -81,6 +89,12 @@ kuri-link-gateway pair browser --role setup --origin https://setup.example \
 
 The ticket goes after a `#` in this page's address, and is good for ten
 minutes and one browser.
+
+In a home with the setup service, setup says what a browser may use, and an
+owner makes the link on this page, under People. The first owner's comes from
+the service's own machine: `kuri-pub-setup CONFIG pair '{"person": "ana",
+"role": "setup"}'`. Such a browser is let in a moment after it is paired, and
+the page waits for that.
 
 `--origin` binds the pairing to this page's address, and only a relay that
 sees where a connection comes from carries such a pairing: the one the

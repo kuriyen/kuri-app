@@ -1,7 +1,8 @@
 // The home's setup page. An owner asks here for changes to an app, looks at
 // what was made, and decides which version every device of the home uses;
-// tends the home's mods and lists; and says which of its folders are shared,
-// and with whom. It is a page of its own because it speaks for an owner: the
+// tends the home's mods and lists; says who lives in the home, with which
+// devices, and which services it runs; and which of its folders are shared, and
+// with whom. It is a page of its own because it speaks for an owner: the
 // page a change changes must not (docs/setup.md, "The setup page").
 
 import 'dart:async';
@@ -10,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:kuri_drive/owners.dart';
 import 'package:kuri_home/page.dart';
 import 'package:kuri_home/paired_page.dart';
+import 'package:kuri_household/kuri_household.dart';
 import 'package:kuri_link/kuri_link.dart' show KuriLinkLib;
 import 'package:pub_shelf/browser.dart';
 import 'package:pub_shelf/shelf.dart' show PickedArchive;
@@ -41,6 +43,21 @@ Future<void> main() async {
   });
 }
 
+/// The parts of the page, in the order of their tabs.
+enum Part {
+  apps('Apps'),
+  mods('Mods'),
+  people('People'),
+  services('Services'),
+  folders('Folders');
+
+  const Part(this.label);
+  final String label;
+
+  /// Those that show the household.
+  bool get ofHousehold => this != apps && this != mods;
+}
+
 class SetupPage extends StatefulWidget {
   const SetupPage({
     super.key,
@@ -63,11 +80,11 @@ class SetupPage extends StatefulWidget {
 
 class _SetupPageState extends State<SetupPage>
     with SingleTickerProviderStateMixin {
-  /// The apps, the mods, and the folders.
   late final TabController _parts;
+  Part get _part => Part.values[_parts.index];
 
   /// Those that were looked at: not before, they are read.
-  final _seen = <int>{};
+  final _seen = <Part>{};
 
   /// Null follows the system's theme until the switch is pressed.
   bool? _dark = readDarkMode();
@@ -78,14 +95,33 @@ class _SetupPageState extends State<SetupPage>
   void initState() {
     super.initState();
     _parts = TabController(
-      length: 3,
-      initialIndex: setup.askedOnShelf == null ? 0 : 1,
+      length: Part.values.length,
+      initialIndex: (setup.askedOnShelf == null ? Part.apps : Part.mods).index,
       vsync: this,
-    )..addListener(() => setState(() {}));
+    )..addListener(_moved);
+    setup.addListener(_connected);
+  }
+
+  /// Once connected: a home that has no depot yet is being set up, and that
+  /// begins with who lives in it.
+  void _connected() {
+    if (setup.phase != Phase.ready || !setup.wasRead) return;
+    setup.removeListener(_connected);
+    if (!setup.hasDepot && setup.asked == null) {
+      _parts.index = Part.people.index;
+    }
+  }
+
+  void _moved() {
+    // It goes on being read only while it is looked at.
+    setup.household.shown = _ready && _part.ofHousehold;
+    setState(() {});
   }
 
   @override
   void dispose() {
+    setup.removeListener(_connected);
+    setup.household.shown = false;
     _parts.dispose();
     super.dispose();
   }
@@ -115,11 +151,10 @@ class _SetupPageState extends State<SetupPage>
           bottom: _ready
               ? TabBar(
                   controller: _parts,
-                  tabs: const [
-                    Tab(text: 'Apps'),
-                    Tab(text: 'Mods'),
-                    Tab(text: 'Folders'),
-                  ],
+                  // They would not fit a phone beside each other.
+                  isScrollable: _narrow(context),
+                  tabAlignment: _narrow(context) ? TabAlignment.start : null,
+                  tabs: [for (final part in Part.values) Tab(text: part.label)],
                 )
               : null,
           actions: [
@@ -217,9 +252,19 @@ class _SetupPageState extends State<SetupPage>
   /// Whether there is something here for the person of this page.
   bool get _ready => setup.phase == Phase.ready && !setup.notAnOwner;
 
-  bool get _onApps => _ready && _parts.index == 0;
+  bool get _onApps => _ready && _part == Part.apps;
+
+  static bool _narrow(BuildContext context) =>
+      MediaQuery.sizeOf(context).width <
+      MediaQuery.textScalerOf(context).scale(600);
 
   Widget _home() {
+    if (setup.notAnOwner && setup.lettingIn) {
+      return const Told(
+        title: 'One moment',
+        text: 'This browser is paired. The home is about to let it in.',
+      );
+    }
     if (setup.notAnOwner) {
       return const Told(
         title: 'This page is for the owners of the home',
@@ -228,20 +273,37 @@ class _SetupPageState extends State<SetupPage>
             'change that, or make a link for themselves.',
       );
     }
-    _seen.add(_parts.index);
+    _seen.add(_part);
     // The one not shown goes on as it was left.
     return IndexedStack(
       index: _parts.index,
       sizing: StackFit.expand,
       children: [
-        _apps(),
-        _seen.contains(1) ? _mods() : const SizedBox(),
-        _seen.contains(2)
-            ? RulesView(backend: setup.backend)
-            : const SizedBox(),
+        for (final part in Part.values)
+          _seen.contains(part) ? _show(part) : const SizedBox(),
       ],
     );
   }
+
+  Widget _show(Part part) => switch (part) {
+    Part.apps => _apps(),
+    Part.mods => _mods(),
+    Part.people => PeopleView(
+      household: setup.household,
+      device: setup.connection.device,
+    ),
+    Part.services => ServicesView(household: setup.household),
+    Part.folders => ListenableBuilder(
+      listenable: setup.household,
+      builder: (context, _) => RulesView(
+        backend: setup.backend,
+        persons: switch (setup.household.now) {
+          final now? => {for (final p in now.persons) p.name: p.called},
+          null => null,
+        },
+      ),
+    ),
+  };
 
   Widget _mods() => ShelfView(
     shelf: setup.shelf,

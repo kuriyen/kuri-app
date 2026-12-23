@@ -97,12 +97,21 @@ class DamagedTicket implements Exception {
 /// The way into the home of a page that is paired: the depot, and any other
 /// of the home's applications.
 class Connection {
-  const Connection(this.depot, this.reach, {this.home = 'home', this.close});
+  const Connection(
+    this.depot,
+    this.reach, {
+    this.home = 'home',
+    this.device,
+    this.close,
+  });
 
   final Depot depot;
 
   /// The home's own id.
   final String home;
+
+  /// The key the home knows this device by; null where there is none.
+  final String? device;
 
   /// A client of the home's application of this name. A page whose pairing
   /// does not include it is refused at its first request.
@@ -138,6 +147,7 @@ class Connection {
       Depot.on(HomeApp.reaching(() => reach(app))),
       reach,
       home: home.id,
+      device: node.id(),
       close: node.shutdown,
     );
   }

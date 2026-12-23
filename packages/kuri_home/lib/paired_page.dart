@@ -88,6 +88,11 @@ abstract class PairedPage extends ChangeNotifier {
 
   Keep? _keep;
 
+  /// Whether it was paired now, and not when it was opened before. The home may
+  /// let it in only a moment after that, once it has written it down.
+  bool get justPaired => _justPaired;
+  bool _justPaired = false;
+
   /// The other home, while [phase] is [Phase.otherHome].
   OtherHome? other;
 
@@ -211,6 +216,7 @@ abstract class PairedPage extends ChangeNotifier {
         if (redeemed case (home: final PeerAddr paired, stale: _, late: _)) {
           key = mine;
           home = paired;
+          _justPaired = true;
           await keep.save(mine, paired);
         } else if (moving && home != null) {
           phase = Phase.staleTicket;
@@ -268,6 +274,7 @@ abstract class PairedPage extends ChangeNotifier {
       await keep.reload();
       if (!current() || keep.home != null) return;
       await keep.save(key, home);
+      _justPaired = true;
       await _connect(key, home);
     } catch (e) {
       failed(e);

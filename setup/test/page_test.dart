@@ -391,6 +391,13 @@ void main() {
         ),
       );
       expect(setup.phase, Phase.ready);
+      // It is being set up, and that begins with who lives there.
+      expect(
+        tester.widget<TabBar>(find.byType(TabBar)).controller!.index,
+        Part.people.index,
+      );
+      await tester.tap(find.text('Apps'));
+      await tester.pump(const Duration(seconds: 1));
       expect(find.text('This part of the home does not run now.'), findsOne);
       await tester.tap(find.text('Folders'));
       await tester.runAsync(
