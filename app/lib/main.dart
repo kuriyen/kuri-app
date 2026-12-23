@@ -1,8 +1,6 @@
 // The home's page: pairs this browser with the home, then shows the home's
 // apps in one shell.
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:kuri_chat/kuri_chat.dart';
@@ -35,7 +33,7 @@ Future<void> main() async {
       device: thisDevice(),
     ),
   );
-  unawaited(loadFullKai());
+  loadKai();
   final ready = () async {
     await KuriLinkLib.init(externalLibrary: await loadLibrary());
     await front.open(ticket, app: await readThisApp());

@@ -42,7 +42,7 @@ dependencies:
   wabisabi:
     git:
       url: https://github.com/bayanasar/wabisabi.git
-      ref: e03f0c932cf281f30fce4520e9ebc14096ab8631
+      ref: dcb019b2737b386e83726c6b142a0f89885d0b4f
   web: ^1.1.0
 
 dev_dependencies:

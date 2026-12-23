@@ -31,9 +31,12 @@ void main() {
     });
   }
 
-  test('the kit has the font a page fetches', () async {
-    final font = await rootBundle.load(fullKai);
-    expect(font.lengthInBytes, greaterThan(10 << 20));
+  test('the kit has the two fonts a page is served', () async {
+    const at = 'packages/wabisabi/assets/fonts';
+    final cut = await rootBundle.load('$at/WabKaiCommon-Regular.ttf');
+    final whole = await rootBundle.load('$at/WabKai-Regular.ttf');
+    expect(cut.lengthInBytes, inInclusiveRange(4 << 20, 6 << 20));
+    expect(whole.lengthInBytes, greaterThan(10 << 20));
   });
 
   test('nothing is left in Material\'s own colours', () {

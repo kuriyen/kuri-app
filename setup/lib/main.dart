@@ -31,7 +31,7 @@ Future<void> main() async {
   final ticket = takeTicket();
   final setup = Setup(asked: askedFor());
   runApp(SetupPage(setup: setup));
-  unawaited(loadFullKai());
+  loadKai();
   try {
     await KuriLinkLib.init(externalLibrary: await loadLibrary());
     await setup.open(ticket);

@@ -1,9 +1,8 @@
 // The kit's theme with its WenKai as the face of all text, as the kit means
-// it, and WenKai whole, which comes after the first frame.
+// it, and what brings that face to a page.
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show FontLoader, rootBundle;
+import 'package:wabisabi/theme/font_loader.dart';
 import 'package:wabisabi/theme/typography.dart';
 import 'package:wabisabi/theme/wab_colors.dart';
 import 'package:wabisabi/theme/wab_theme.dart';
@@ -78,26 +77,13 @@ ThemeData _allKai(ThemeData t) {
   );
 }
 
-/// Where the kit keeps WenKai whole.
-@visibleForTesting
-const fullKai = 'packages/wabisabi/assets/fonts/WabKai-Regular.ttf';
-
-/// WenKai whole, for a page: 15 MB, so `tools/build-page.sh` keeps it from
-/// loading before the first frame, and this fetches it after. Until it is in,
-/// text is drawn in the kit's Latin cut of it, and any other character in the
-/// fallback fonts the page serves (Noto); then it is laid out again.
+/// Fetches the pages' one Chinese face, for a page; elsewhere the engine has it
+/// already. `tools/build-page.sh` takes the kit's Chinese faces off what the
+/// first frame waits for, and this brings in the kit's cut of WenKai with the
+/// 7,254 hanzi in common use, 5 MB, then WenKai whole, 15 MB. Until a character
+/// is in, it is drawn in the fallback fonts the page serves (Noto); then the
+/// text is laid out again.
 ///
-/// The kit's own loader would fetch its other faces too, 80 MB in all, and
-/// WenKai alone has every character these pages draw it for.
-Future<void> loadFullKai() async {
-  if (!kIsWeb) return; // The engine has it already.
-  await WidgetsBinding.instance.endOfFrame;
-  try {
-    await (FontLoader(
-      kWabHansKaiFamily,
-    )..addFont(rootBundle.load(fullKai))).load();
-  } catch (e) {
-    // The fallback fonts stand in; nothing else depends on it.
-    debugPrint('WenKai not loaded: $e');
-  }
-}
+/// Of WenKai, regular alone: no page here draws in the kit's other faces.
+void loadKai() =>
+    WabFontLoader.load(simplified: true, zhengKai: false, display: false);

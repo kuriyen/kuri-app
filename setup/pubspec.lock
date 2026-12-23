@@ -570,8 +570,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: e03f0c932cf281f30fce4520e9ebc14096ab8631
-      resolved-ref: e03f0c932cf281f30fce4520e9ebc14096ab8631
+      ref: dcb019b2737b386e83726c6b142a0f89885d0b4f
+      resolved-ref: dcb019b2737b386e83726c6b142a0f89885d0b4f
       url: "https://github.com/bayanasar/wabisabi.git"
     source: git
     version: "0.3.1"

@@ -44,12 +44,15 @@ cd "$here"
 flutter build web --release --no-pub --no-web-resources-cdn --csp
 
 # A page fetches every font of its manifest before its first frame. The kit's
-# whole Chinese faces come off it, and the page loads the one it draws with
-# after (packages/kuri_look). The others, 69 MB, are not served at all.
+# Chinese faces come off it, and the page loads the one it draws with after,
+# its common cut first (packages/kuri_look). The others, 63 MB, are not served
+# at all.
 (cd "$root/packages/kuri_look" && dart run wabisabi:defer_web_fonts "$here/build/web")
 kit=build/web/assets/packages/wabisabi/assets/fonts
-rm "$kit"/WabZhengKai*.ttf "$kit"/WabKaiCommon*.ttf "$kit"/WabKai-Medium.ttf
-[ -s "$kit/WabKai-Regular.ttf" ] || { echo "the kit has no WabKai-Regular.ttf" >&2; exit 1; }
+rm "$kit"/WabZhengKai*.ttf "$kit"/WabKaiCommon-Medium.ttf "$kit"/WabKai-Medium.ttf
+for font in WabKaiCommon-Regular.ttf WabKai-Regular.ttf; do
+  [ -s "$kit/$font" ] || { echo "the kit has no $font" >&2; exit 1; }
+done
 # A font under the Open Font License is served with the licence beside it.
 from=$(sed -n '/"name": "wabisabi"/{n;s|.*"rootUri": "file://\([^"]*\)".*|\1|p}' \
   "$root/packages/kuri_look/.dart_tool/package_config.json")

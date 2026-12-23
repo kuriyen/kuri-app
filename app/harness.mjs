@@ -382,13 +382,13 @@ async function main() {
   check((await evaluate("window.kuriPub.showKinds()")).length === 2, "kinds after a reload");
 
   // A name in Chinese: the page's Latin cut of WenKai lacks it, so it is
-  // drawn in WenKai whole, which the page fetches after its first frame,
-  // or before that is in, in a Noto fallback from the page's own fonts/;
+  // drawn in WenKai, its common cut or whole, which the page fetches after
+  // its first frame, or before that, in a Noto fallback from its own fonts/;
   // never from Google's CDN.
   const apps = await evaluate("window.kuriPub.showNames('app')");
   check(apps.items.map((i) => i.name).join() === "筆記", "the app's name");
   await until("a CJK font from this origin", async () => requested.slice(sinceReload).some((r) =>
-    r.startsWith("/fonts/notosans") || r === "/assets/packages/wabisabi/assets/fonts/WabKai-Regular.ttf"));
+    r.startsWith("/fonts/notosans") || /^\/assets\/packages\/wabisabi\/assets\/fonts\/WabKai(Common)?-Regular\.ttf$/.test(r)));
   result.fallback_fonts_loaded = requested.filter((r) => r.startsWith("/fonts/")).map((r) => r.split("/")[2]);
   if (process.env.SHOT_CJK) {
     await sleep(1000);
