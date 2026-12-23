@@ -74,6 +74,50 @@ void main() {
     expect(find.textContaining('2 of 2 files written'), findsOneWidget);
   });
 
+  testWidgets('what the depot cannot read is said, and asked for again', (
+    tester,
+  ) async {
+    final client = FakeClient({
+      'kinds': golden('kinds'),
+      'list': golden('list'),
+    });
+    final front = Front();
+    await tester.runAsync(() => front.openOn(Depot(client)));
+    await tester.pumpWidget(KuriPub(front: front));
+
+    Future<void> tap(Finder f) async {
+      await tester.tap(f);
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+    }
+
+    const lost = LinkError(fault: FaultCode.app, message: 'storage: no file');
+    client.replies['versions'] = lost;
+    await tap(find.text('mod.bg3  3'));
+    await tap(find.text('Camera'));
+    expect(find.textContaining('Camera could not be read'), findsOne);
+    expect(find.textContaining('no file'), findsOne);
+
+    client.replies['versions'] = golden('versions');
+    client.replies['manifest'] = lost;
+    await tap(find.text('Try again'));
+    expect(find.textContaining('could not be read'), findsNothing);
+
+    await tap(find.text('1.0'));
+    expect(find.textContaining('Camera 1.0 could not be read'), findsOne);
+    // A test that drives the page is told as well.
+    await tester.runAsync(
+      () => expectLater(
+        front.showDetail('mod.bg3', 'Camera', '1.0'),
+        throwsA(anything),
+      ),
+    );
+
+    // Gone with the next thing that can be read.
+    await tap(find.text('mod.bg3  3'));
+    expect(find.textContaining('could not be read'), findsNothing);
+  });
+
   group('a home whose depot does not answer', () {
     const nothing = LinkError(message: 'no route to the home');
     const refused = LinkError(fault: FaultCode.denied, message: 'no');

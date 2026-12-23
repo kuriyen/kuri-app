@@ -1120,6 +1120,28 @@ void main() {
     });
   });
 
+  testWidgets('a shelf that could not be read is not called empty', (
+    tester,
+  ) async {
+    final depot = home()
+      ..failWhen = (method, args) =>
+          method == 'manifest' && args['name'] == 'Camera';
+    await _openShelf(tester, depot);
+    expect(find.textContaining('The depot could not be read'), findsOne);
+    expect(find.textContaining('mod.bg3 Camera'), findsOne);
+    expect(find.textContaining('is on the depot yet'), findsNothing);
+    expect(find.textContaining('Nothing here is called'), findsNothing);
+
+    depot.failWhen = null;
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Try again'));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    expect(find.textContaining('could not be read'), findsNothing);
+    expect(find.text('Camera'), findsWidgets);
+  });
+
   testWidgets('each game\'s shelf is shown, and a list opened', (tester) async {
     // A desktop browser's window, so each shelf is laid out at once.
     tester.view.physicalSize = const Size(1400, 1000);
@@ -1285,7 +1307,7 @@ Future<Shelf> _openShelf(
     ),
   );
   await tester.runAsync(() async {
-    while (shelf.loading || shelf.items.isEmpty) {
+    while (shelf.loading || (shelf.items.isEmpty && shelf.loadError == null)) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
   });

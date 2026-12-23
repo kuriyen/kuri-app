@@ -160,7 +160,19 @@ class _ShelfViewState extends State<ShelfView> {
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(pad, 12, pad, 0),
                 sliver: SliverToBoxAdapter(
-                  child: Notice(text: shelf.loadError!, error: true),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Notice(
+                        text: 'The depot could not be read: ${shelf.loadError}',
+                        error: true,
+                      ),
+                      TextButton(
+                        onPressed: shelf.load,
+                        child: const Text('Try again'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             if (shelf.loading && shelf.items.isEmpty)
@@ -174,7 +186,8 @@ class _ShelfViewState extends State<ShelfView> {
                   ),
                 ),
               )
-            else if (shelf.items.isEmpty)
+            // Not where it could not be read: that says nothing of what is there.
+            else if (shelf.items.isEmpty && shelf.loadError == null)
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Empty(
@@ -185,7 +198,7 @@ class _ShelfViewState extends State<ShelfView> {
                       'up here, by game.',
                 ),
               )
-            else if (sections.isEmpty)
+            else if (shelf.items.isNotEmpty && sections.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: Empty(

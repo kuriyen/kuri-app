@@ -159,7 +159,35 @@ class Front extends PairedPage {
     return kinds;
   }
 
-  Future<Page<NameEntry>> showNames(String kind, {bool more = false}) async {
+  /// What could not be read when it was last asked for, why, and the way to
+  /// ask again; null where all was.
+  ({String what, Object why, void Function() again})? unread;
+  int _reads = 0;
+
+  /// Reads, and notes for the page if it cannot. Whoever asked hears of it too.
+  /// Of two asked for, the later says how it went.
+  Future<T> _reading<T>(String what, Future<T> Function() read) async {
+    final mine = ++_reads;
+    unread = null;
+    try {
+      return await read();
+    } catch (e) {
+      if (mine == _reads) {
+        unread = (
+          what: what,
+          why: e,
+          again: () => _reading(what, read).ignore(),
+        );
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
+  Future<Page<NameEntry>> showNames(String kind, {bool more = false}) =>
+      _reading(kind, () => _showNames(kind, more));
+
+  Future<Page<NameEntry>> _showNames(String kind, bool more) async {
     final page = await depot.list(kind, after: more ? namesNext : null);
     if (!more || this.kind != kind) {
       names = [];
@@ -175,10 +203,10 @@ class Front extends PairedPage {
     return page;
   }
 
-  Future<Page<VersionEntry>> showVersions(
-    String name, {
-    bool more = false,
-  }) async {
+  Future<Page<VersionEntry>> showVersions(String name, {bool more = false}) =>
+      _reading(name, () => _showVersions(name, more));
+
+  Future<Page<VersionEntry>> _showVersions(String name, bool more) async {
     final page = await depot.versions(
       kind!,
       name,
@@ -195,10 +223,15 @@ class Front extends PairedPage {
     return page;
   }
 
-  Future<Manifest> showDetail(String kind, String name, String version) async {
-    detail = await depot.manifest(kind, name, version);
-    notifyListeners();
-    return detail!;
+  Future<Manifest> showDetail(String kind, String name, String version) {
+    // Not what is in another version, under what is said of this one.
+    detail = null;
+    return _reading('$name $version', () async {
+      final read = await depot.manifest(kind, name, version);
+      detail = read;
+      notifyListeners();
+      return read;
+    });
   }
 
   void select(Pick pick, bool on) {

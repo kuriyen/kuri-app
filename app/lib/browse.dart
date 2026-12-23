@@ -32,11 +32,18 @@ class Browse extends StatelessWidget {
               ),
             ] else if (front.kinds.isEmpty)
               const Text('The depot is empty.'),
+            if (front.unread case final unread?) ...[
+              Text('${unread.what} could not be read: ${unread.why}'),
+              TextButton(
+                onPressed: unread.again,
+                child: const Text('Try again'),
+              ),
+            ],
             for (final k in front.kinds)
               ChoiceChip(
                 label: Text('${k.kind}  ${k.names}'),
                 selected: front.kind == k.kind,
-                onSelected: (_) => front.showNames(k.kind),
+                onSelected: (_) => front.showNames(k.kind).ignore(),
               ),
           ],
         ),
@@ -81,11 +88,11 @@ class Names extends StatelessWidget {
                 '$key: $value',
             ].join(' · '),
           ),
-          onTap: () => front.showVersions(n.name),
+          onTap: () => front.showVersions(n.name).ignore(),
         ),
       if (front.namesNext != null)
         TextButton(
-          onPressed: () => front.showNames(front.kind!, more: true),
+          onPressed: () => front.showNames(front.kind!, more: true).ignore(),
           child: const Text('More'),
         ),
     ],
@@ -119,11 +126,13 @@ class Versions extends StatelessWidget {
             ),
             title: Text(v.version),
             subtitle: Text(when(v.published)),
-            onTap: () => front.showDetail(front.kind!, front.name!, v.version),
+            onTap: () =>
+                front.showDetail(front.kind!, front.name!, v.version).ignore(),
           ),
         if (front.versionsNext != null)
           TextButton(
-            onPressed: () => front.showVersions(front.name!, more: true),
+            onPressed: () =>
+                front.showVersions(front.name!, more: true).ignore(),
             child: const Text('More'),
           ),
         if (detail != null)
