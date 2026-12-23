@@ -73,8 +73,9 @@ abstract interface class Who {
   Future<Map<String, Dot>> named(Iterable<String> ids);
 
   /// Dots [me] can reach whose name or address matches [query], a page at
-  /// a time.
-  Future<({List<Dot> dots, String? next})> reachable(
+  /// a time. With `more` and no `next` there are others that no page leads
+  /// to: more of the name finds them.
+  Future<({List<Dot> dots, String? next, bool more})> reachable(
     String query, {
     String? cursor,
   });

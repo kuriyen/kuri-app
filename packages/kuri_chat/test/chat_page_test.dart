@@ -24,6 +24,7 @@ class Page {
   final WidgetTester tester;
   final FakeChat home;
   final FakeHost host;
+  final who = FakeHousehold('ana');
   late final Running app;
 
   FakeChatBackend get ana => home.at('ana');
@@ -78,7 +79,7 @@ Future<Page> open(
   before?.call(home);
   final page = Page(tester, home, FakeHost(place: place));
   page.app = chatApp.start(
-    Shell(who: FakeHousehold('ana'), backend: page.ana, host: page.host),
+    Shell(who: page.who, backend: page.ana, host: page.host),
   );
   await tester.pumpWidget(
     MaterialApp(
@@ -741,6 +742,56 @@ void main() {
       await page.write('zed');
       await tester.pumpAndSettle();
       expect(find.text('Nobody by that name.'), findsOneWidget);
+    });
+
+    const cut = 'There are more. Write more of the name to find them.';
+
+    shows('are said to be more where the list is cut', (tester) async {
+      final page = await open(tester);
+      page.who
+        ..most = 1
+        ..pages = false;
+      await page.tap(find.byTooltip('New conversation'));
+      expect(find.widgetWithText(CheckboxListTile, 'Bo'), findsOneWidget);
+      expect(find.widgetWithText(CheckboxListTile, 'Cy'), findsNothing);
+      expect(find.text(cut), findsOneWidget);
+      await page.write('cy');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(CheckboxListTile, 'Cy'), findsOneWidget);
+      expect(find.text(cut), findsNothing);
+    });
+
+    shows('are given a page at a time where there are pages', (tester) async {
+      final page = await open(tester);
+      page.who.most = 2;
+      await page.tap(find.byTooltip('New conversation'));
+      expect(find.byType(CheckboxListTile), findsNWidgets(2));
+      expect(find.text(cut), findsNothing);
+      await page.tap(find.widgetWithText(TextButton, 'More'));
+      expect(find.byType(CheckboxListTile), findsNWidgets(3));
+      expect(find.widgetWithText(TextButton, 'More'), findsNothing);
+      expect(find.text(cut), findsNothing);
+    });
+
+    shows('all in it already are not all there are', (tester) async {
+      final page = await open(
+        tester,
+        before: (home) => trip = home.group('Trip', ['ana', 'bo']),
+      );
+      page.who.most = 1;
+      await page.tap('Trip');
+      await page.tap(find.byTooltip('Who is here'));
+      await page.tap('Add people');
+      // Bo is the first page, and in it.
+      expect(find.text('There is nobody else here yet.'), findsNothing);
+      await page.tap(find.widgetWithText(TextButton, 'More'));
+      expect(find.widgetWithText(CheckboxListTile, 'Cy'), findsOneWidget);
+      await page.tap('Cancel');
+
+      page.who.pages = false;
+      await page.tap('Add people');
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(find.text(cut), findsOneWidget);
     });
 
     shows('are begun with by the first word, not by the place', (tester) async {

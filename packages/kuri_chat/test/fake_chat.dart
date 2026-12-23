@@ -463,17 +463,26 @@ class FakeHousehold implements Who {
       id: dots[id] ?? Dot(id: id, name: 'Someone who left', gone: true),
   };
 
+  /// How many are given at once, and whether the rest has a page of its own.
+  int most = 1000;
+  bool pages = true;
+
   @override
-  Future<({List<Dot> dots, String? next})> reachable(
+  Future<({List<Dot> dots, String? next, bool more})> reachable(
     String query, {
     String? cursor,
-  }) async => (
-    dots: [
+  }) async {
+    final all = [
       for (final dot in dots.values)
         if (dot.id != id &&
             dot.name.toLowerCase().contains(query.toLowerCase()))
           dot,
-    ],
-    next: null,
-  );
+    ];
+    final from = int.parse(cursor ?? '0'), more = all.length > from + most;
+    return (
+      dots: [...all.skip(from).take(most)],
+      next: more && pages ? '${from + most}' : null,
+      more: more,
+    );
+  }
 }

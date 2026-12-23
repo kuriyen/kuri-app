@@ -288,10 +288,10 @@ final class FakeWho implements Who {
   bool may(String action, {String? on}) => allowed.contains(action);
 
   @override
-  Future<({List<Dot> dots, String? next})> reachable(
+  Future<({List<Dot> dots, String? next, bool more})> reachable(
     String query, {
     String? cursor,
-  }) async => (dots: const <Dot>[], next: null);
+  }) async => (dots: const <Dot>[], next: null, more: false);
 
   Future<void> dispose() async {
     for (final c in [..._listeners]) {

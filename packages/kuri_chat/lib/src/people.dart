@@ -45,6 +45,7 @@ class _PickPeopleState extends State<_PickPeople> {
   final _picked = <String, Dot>{};
   List<Dot>? _found;
   String? _next;
+  bool _more = false;
   BackendError? _trouble;
   int _asked = 0;
 
@@ -75,6 +76,7 @@ class _PickPeopleState extends State<_PickPeople> {
             if (!(widget.into?.contains(dot.id) ?? false)) dot,
         ];
         _next = page.next;
+        _more = page.more;
       });
     } on BackendError catch (e) {
       if (mounted && mine == _asked) setState(() => _trouble = e);
@@ -127,7 +129,9 @@ class _PickPeopleState extends State<_PickPeople> {
                   ),
                 ),
                 (_, null) => const Center(child: CircularProgressIndicator()),
-                (_, []) => _Note(
+                // Those there are may all be in it already.
+                (_, []) when _next == null && _more => _Note(words.moreByName),
+                (_, []) when _next == null => _Note(
                   _query.text.trim().isEmpty ? words.nobodyHere : words.nobody,
                 ),
                 (_, final found?) => Material(
@@ -162,6 +166,17 @@ class _PickPeopleState extends State<_PickPeople> {
                         TextButton(
                           onPressed: () => _find(cursor: next),
                           child: Text(words.more),
+                        )
+                      else if (_more)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 12,
+                          ),
+                          child: Text(
+                            words.moreByName,
+                            style: TextStyle(color: wab.mutedColor),
+                          ),
                         ),
                     ],
                   ),

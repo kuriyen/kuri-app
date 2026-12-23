@@ -135,7 +135,7 @@ class HomeWho implements Who {
   }
 
   @override
-  Future<({List<Dot> dots, String? next})> reachable(
+  Future<({List<Dot> dots, String? next, bool more})> reachable(
     String query, {
     String? cursor,
   }) async {
@@ -149,6 +149,8 @@ class HomeWho implements Who {
             dot,
       ],
       next: null,
+      // The home names everyone who lives there.
+      more: false,
     );
   }
 

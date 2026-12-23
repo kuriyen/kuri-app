@@ -10,6 +10,7 @@ final class ChatStrings {
     required this.search,
     required this.nobody,
     required this.nobodyHere,
+    required this.moreByName,
     required this.none,
     required this.noneYet,
     required this.choose,
@@ -83,6 +84,9 @@ final class ChatStrings {
   final String search;
   final String nobody;
   final String nobodyHere;
+
+  /// Under a list that is cut, with no way to the rest but its search.
+  final String moreByName;
   final String none;
   final String noneYet;
   final String choose;
@@ -198,6 +202,7 @@ final class ChatStrings {
     search: 'Name',
     nobody: 'Nobody by that name.',
     nobodyHere: 'There is nobody else here yet.',
+    moreByName: 'There are more. Write more of the name to find them.',
     none: 'No conversations yet',
     noneYet: 'Begin one with somebody here.',
     choose: 'Nothing open',
@@ -286,6 +291,7 @@ final class ChatStrings {
     search: '名字',
     nobody: '没有叫这个名字的人。',
     nobodyHere: '这里还没有别人。',
+    moreByName: '还有别人没有列出来，多写几个字就能找到。',
     none: '还没有对话',
     noneYet: '找一个人开始吧。',
     choose: '没有打开的对话',
