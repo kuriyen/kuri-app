@@ -140,18 +140,26 @@ class Talk extends ChangeNotifier {
 
   void closed() => _firstUnread = null;
 
-  bool _loadingOlder = false;
-  bool get loadingOlder => _loadingOlder;
+  Future<BackendError?>? _readingOlder;
+  bool get loadingOlder => _readingOlder != null;
 
   /// Reads the messages before those here.
-  Future<void> older() async {
-    if (!_loaded || _loadingOlder || _fromStart || _over) return;
-    _loadingOlder = true;
+  Future<void> older() => _older(50);
+
+  /// Null once that is over, and why none came if they did not.
+  Future<BackendError?> _older(int limit) {
+    if (_readingOlder case final reading?) return reading;
+    if (!_loaded || _fromStart || _over) return Future.value();
+    final reading = _readingOlder = _readOlder(limit);
     _say();
+    return reading;
+  }
+
+  Future<BackendError?> _readOlder(int limit) async {
     final round = _round;
     try {
-      final page = await _client.messages(id, before: _before);
-      if (_over || round != _round) return;
+      final page = await _client.messages(id, before: _before, limit: limit);
+      if (_over || round != _round) return null;
       final came = {for (final m in page.messages) m.id};
       _messages
         ..removeWhere((m) => came.contains(m.id))
@@ -159,12 +167,37 @@ class Talk extends ChangeNotifier {
       _before = page.before;
       // Asked for before nothing, a service gives the newest again.
       _fromStart = page.before == null;
-    } on BackendError {
+      return null;
+    } on BackendError catch (e) {
       // Asked for again when their end is next in sight.
+      return e;
     } finally {
-      _loadingOlder = false;
+      _readingOlder = null;
       _say();
     }
+  }
+
+  /// Reads back till [message] is here, for as long as it is [wanted]. False
+  /// if it is not among them; throws where the home does not answer.
+  Future<bool> reach(String message, {required bool Function() wanted}) async {
+    var tries = 0;
+    while (wanted() && !_over) {
+      if (_messages.any((m) => m.id == message)) return true;
+      if (_fromStart) break;
+      if (!_loaded) {
+        await _wait(const Duration(milliseconds: 200));
+        continue;
+      }
+      final trouble = await _older(100);
+      if (trouble == null) {
+        tries = 0;
+      } else if (mayPass(trouble) && tries < 3) {
+        await _wait(trouble.retryAfter ?? waitOf(++tries));
+      } else {
+        throw trouble;
+      }
+    }
+    return false;
   }
 
   /// How far the messages here are known, and the conversation's place that

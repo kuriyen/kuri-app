@@ -1,6 +1,8 @@
 // Chat as a person has it before them: what they see, press and type, in a
 // home whose chat is made up.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show DebugSemanticsDumpOrder;
 import 'package:flutter/semantics.dart' show SemanticsNode;
@@ -498,6 +500,85 @@ void main() {
       expect(page.ana.count('chat.read'), 1);
       expect(page.host.count, 1);
       expect(find.text('New'), findsOneWidget, reason: 'where they begin');
+    });
+
+    shows('are gone back to when a place names one of them', (tester) async {
+      final said = <String>[];
+      for (final size in [wide, narrow]) {
+        said.clear();
+        final page = await open(
+          tester,
+          size: size,
+          before: (home) {
+            household(home);
+            for (var i = 0; i < 1200; i++) {
+              // Of every height, the longest higher than the page.
+              final more = i % 97 == 0 ? ' and more' * 400 : ' word' * (i % 40);
+              said.add(home.say(direct, 'bo', 'line $i.$more'));
+            }
+          },
+        );
+        for (final i in [3, 700, 1198, 400, 0]) {
+          final read = page.ana.count('chat.read');
+          page.host.go('c/$direct/m/${said[i]}');
+          await tester.pumpAndSettle();
+          final row = tester.getRect(message('line $i.'));
+          expect(
+            row.overlaps(tester.getRect(find.byType(ListView).last)),
+            true,
+          );
+          expect(page.host.place.value, 'c/$direct', reason: 'named again');
+          if (i < 1000) {
+            expect(page.ana.count('chat.read'), read, reason: 'not the newest');
+          }
+        }
+        // It goes a hundred at a time, and asks for each once.
+        expect(page.ana.count('chat.messages'), lessThan(30));
+        await tester.pump(const Duration(seconds: 3));
+        await page.tap('To the newest');
+        expect(message('line 1199.'), findsOneWidget);
+        page.app.stop();
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    shows('are told where the one named is not there, or not answered for', (
+      tester,
+    ) async {
+      final page = await open(tester, before: household);
+      page.host.go('c/$direct/m/nobody');
+      await tester.pumpAndSettle();
+      expect(find.text('That message is not here any more.'), findsOneWidget);
+      expect(page.host.place.value, 'c/$direct');
+    });
+
+    shows('are looked for as long as the person waits', (tester) async {
+      late String first;
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          first = home.say(direct, 'bo', 'the first');
+          for (var i = 0; i < 300; i++) {
+            home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      await page.tap('Bo');
+      final hold = page.ana.holds['chat.messages'] = Completer();
+      page.host.go('c/$direct/m/$first');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Looking for the message…'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Looking for the message…'), findsOneWidget);
+      await tester.tap(find.byTooltip('Stop looking'));
+      await tester.pump();
+      expect(find.text('Looking for the message…'), findsNothing);
+      page.ana.holds.clear();
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(message('line 299'), findsOneWidget);
     });
 
     shows('wait below while the person reads further up', (tester) async {

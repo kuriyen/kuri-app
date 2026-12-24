@@ -214,10 +214,12 @@ class _SaidState extends State<Said> {
 /// Says that something did not work, and why.
 void tellTrouble(BuildContext context, Object e) {
   final words = ChatStrings.of(context);
-  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-    SnackBar(content: Text(e is BackendError ? words.why(e) : words.trouble)),
-  );
+  tell(context, e is BackendError ? words.why(e) : words.trouble);
 }
+
+void tell(BuildContext context, String what) => ScaffoldMessenger.maybeOf(
+  context,
+)?.showSnackBar(SnackBar(content: Text(what)));
 
 /// What was last said in [c], in one line: by whom, where that is not plain.
 String previewOf(ChatStrings words, Names names, Conversation c, Message m) {

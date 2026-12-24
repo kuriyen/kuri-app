@@ -24,6 +24,9 @@ final class ChatStrings {
     required this.newBelow,
     required this.fresh,
     required this.toEnd,
+    required this.finding,
+    required this.stop,
+    required this.messageGone,
     required this.write,
     required this.send,
     required this.tooLong,
@@ -100,6 +103,9 @@ final class ChatStrings {
   final String Function(int n) newBelow;
   final String fresh;
   final String toEnd;
+  final String finding;
+  final String stop;
+  final String messageGone;
   final String Function(String to) write;
   final String send;
   final String tooLong;
@@ -216,6 +222,9 @@ final class ChatStrings {
     newBelow: (n) => n == 1 ? '1 new message' : '$n new messages',
     fresh: 'New',
     toEnd: 'To the newest',
+    finding: 'Looking for the message…',
+    stop: 'Stop looking',
+    messageGone: 'That message is not here any more.',
     write: (to) => to.isEmpty ? 'Write' : 'Write to $to',
     send: 'Send',
     tooLong: 'That is too long for one message.',
@@ -305,6 +314,9 @@ final class ChatStrings {
     newBelow: (n) => '$n 条新消息',
     fresh: '新消息',
     toEnd: '到最新一条',
+    finding: '正在找那条消息…',
+    stop: '不找了',
+    messageGone: '那条消息已经不在了。',
     write: (to) => to.isEmpty ? '写点什么' : '写给 $to',
     send: '发送',
     tooLong: '太长了，一条消息放不下。',

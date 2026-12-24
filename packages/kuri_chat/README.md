@@ -27,8 +27,10 @@ shown: whoever is written to is told of it wherever in the shell they are.
 
 Some rules of the screens:
 
-- A place names a conversation (`c/ID`) or whom to talk to (`with/DOT`). A
-  place begins nothing: a conversation with someone is begun by the first
+- A place names a conversation (`c/ID`), one message of it
+  (`c/ID/m/MESSAGE`), or whom to talk to (`with/DOT`). A message named so is
+  read back to, however old it is, and is brought before the person. A place
+  begins nothing: a conversation with someone is begun by the first
   word the person sends them.
 - What is said while the person reads further up waits below, so that what
   they read does not move. It counts as read once they have it before them.

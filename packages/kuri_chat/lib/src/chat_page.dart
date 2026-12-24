@@ -1,6 +1,6 @@
 // Chat's page: the conversations, and the one the person is in; beside each
 // other where there is room, one at a time where there is not. Which one is
-// the app's place: `c/ID`, or `with/DOT` for the direct one with somebody.
+// the app's place: `c/ID`, `c/ID/m/MESSAGE` for one message of it, or `with/DOT` for the direct one with somebody.
 
 import 'dart:async';
 
@@ -134,9 +134,9 @@ class _ChatPageState extends State<ChatPage> {
   /// app's start.
   Widget? _pane(BuildContext context, String place, bool wide) {
     if (place.startsWith('c/')) {
-      final id = place.substring(2);
+      final (id, to) = _named(place);
       final c = _chats[id];
-      if (c != null) return _open(context, c, wide);
+      if (c != null) return _open(context, c, wide, to: to);
       return _Finding(
         key: ValueKey(place),
         chats: _chats,
@@ -164,7 +164,15 @@ class _ChatPageState extends State<ChatPage> {
     return null;
   }
 
-  Widget _open(BuildContext context, Conversation c, bool wide) {
+  /// The conversation that a place names, and the message of it.
+  static (String, String?) _named(String place) {
+    final at = place.indexOf('/m/');
+    return at < 0
+        ? (place.substring(2), null)
+        : (place.substring(2, at), place.substring(at + 3));
+  }
+
+  Widget _open(BuildContext context, Conversation c, bool wide, {String? to}) {
     final words = ChatStrings.of(context);
     final talk = _chats.talk(c);
     final other = c.isGroup ? null : _chats.names[_chats.otherOf(c)];
@@ -186,7 +194,19 @@ class _ChatPageState extends State<ChatPage> {
           ),
         ),
         Expanded(
-          child: TalkView(key: ValueKey(c.id), chats: _chats, talk: talk),
+          child: TalkView(
+            key: ValueKey(c.id),
+            chats: _chats,
+            talk: talk,
+            to: to,
+            // The place is the conversation's from then on: named again, the
+            // message is gone to again.
+            onThere: () {
+              if (_host.seen.value && _host.place.value == 'c/${c.id}/m/$to') {
+                _host.go('c/${c.id}', replace: true);
+              }
+            },
+          ),
         ),
       ],
     );
@@ -220,6 +240,7 @@ class _ChatPageState extends State<ChatPage> {
                 conversation: c,
                 chosen:
                     place == 'c/${c.id}' ||
+                    (place?.startsWith('c/${c.id}/m/') ?? false) ||
                     (!c.isGroup &&
                         place ==
                             'with/${Uri.encodeComponent(_chats.otherOf(c))}'),

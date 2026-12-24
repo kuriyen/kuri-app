@@ -66,10 +66,22 @@ final class _OnItsWay extends _Row {
 }
 
 class TalkView extends StatefulWidget {
-  const TalkView({super.key, required this.chats, required this.talk});
+  const TalkView({
+    super.key,
+    required this.chats,
+    required this.talk,
+    this.to,
+    this.onThere,
+  });
 
   final Chats chats;
   final Talk talk;
+
+  /// The message to bring before the person; the newest if none is named.
+  final String? to;
+
+  /// It is there, or was not to be found.
+  final VoidCallback? onThere;
 
   @override
   State<TalkView> createState() => _TalkViewState();
@@ -84,8 +96,29 @@ class _TalkViewState extends State<TalkView> {
   /// wait below, so that what they read does not move.
   String? _upTo;
 
+  /// The message being brought before the person, and the one that was.
+  late String? _to = widget.to;
+  String? _lit;
+  Timer? _dim;
+
+  /// Whether that takes long enough to be told.
+  bool _slow = false;
+  bool _reaching = false;
+
+  /// The messages that have a row now, though perhaps not one in sight.
+  final _built = <String, BuildContext>{};
+
   Chats get _chats => widget.chats;
   Talk get _talk => widget.talk;
+
+  @override
+  void didUpdateWidget(TalkView old) {
+    super.didUpdateWidget(old);
+    if (widget.to != null && widget.to != old.to) {
+      _to = widget.to;
+      _look();
+    }
+  }
 
   @override
   void initState() {
@@ -104,6 +137,7 @@ class _TalkViewState extends State<TalkView> {
       ..removeListener(_look)
       ..closed();
     _scroll.dispose();
+    _dim?.cancel();
     super.dispose();
   }
 
@@ -129,6 +163,8 @@ class _TalkViewState extends State<TalkView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _looking = false;
       if (!mounted || !_talk.loaded) return;
+      // What they come for is not the newest: that is not read by this.
+      if (_to != null) return unawaited(_reach());
       if (_scroll.hasClients && _scroll.position.maxScrollExtent <= 0) {
         unawaited(_talk.older());
       }
@@ -137,6 +173,75 @@ class _TalkViewState extends State<TalkView> {
       }
     });
     WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _reach() async {
+    if (_reaching) return;
+    _reaching = true;
+    final slow = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) setState(() => _slow = true);
+    });
+    while (_to != null) {
+      final to = _to!;
+      bool wanted() => mounted && _to == to;
+      String Function(ChatStrings words)? why;
+      try {
+        if (await _talk.reach(to, wanted: wanted)) {
+          await _bring(to, wanted);
+        } else if (!_talk.gone) {
+          why = (words) => words.messageGone;
+        }
+      } on BackendError catch (e) {
+        why = (words) => words.why(e);
+      }
+      if (!mounted) break;
+      if (_to != to) continue;
+      if (why?.call(ChatStrings.of(context)) case final why?) {
+        tell(context, why);
+      }
+      _to = null;
+      widget.onThere?.call();
+    }
+    slow.cancel();
+    _reaching = false;
+    if (!mounted) return;
+    setState(() => _slow = false);
+    _look();
+  }
+
+  /// Scrolls to the message [to], which is here. How far that is, is known
+  /// only once what is between has been laid out: it goes by how high those
+  /// before it were, till there is a row for it.
+  Future<void> _bring(String to, bool Function() wanted) async {
+    if (!wanted()) return;
+    _dim?.cancel();
+    setState(() => _lit = to);
+    for (var i = 0; i < 200; i++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!wanted() || !_scroll.hasClients) return;
+      if (_built[to] case final row? when row.mounted) {
+        await Scrollable.ensureVisible(row, alignment: 0.5);
+        break;
+      }
+      final at = {for (final (i, m) in _talk.messages.indexed) m.id: i};
+      final built = [for (final id in _built.keys) ?at[id]]..sort();
+      final target = at[to];
+      if (target == null) return;
+      // Past the end, before that is known.
+      if (built.isEmpty) continue;
+      final position = _scroll.position;
+      final screen = position.viewportDimension;
+      final each = (position.pixels + screen) / (at.length - built.first);
+      final away = target < built.first
+          ? math.max((built.first - target) * each, screen / 2)
+          : -math.max((target - built.last) * each, screen / 2);
+      _scroll.jumpTo(
+        (position.pixels + away).clamp(0, position.maxScrollExtent),
+      );
+    }
+    _dim = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _lit = null);
+    });
   }
 
   void _toEnd() {
@@ -291,6 +396,20 @@ class _TalkViewState extends State<TalkView> {
                     : _row(context, rows[rows.length - 1 - i]),
               ),
             ),
+            if (_slow && _to != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 8,
+                child: Center(
+                  child: Chip(
+                    avatar: const CircularProgressIndicator(strokeWidth: 2),
+                    label: Text(words.finding),
+                    deleteButtonTooltipMessage: words.stop,
+                    onDeleted: () => setState(() => _to = null),
+                  ),
+                ),
+              ),
             if (_upTo != null)
               Positioned(
                 left: 0,
@@ -344,6 +463,8 @@ class _TalkViewState extends State<TalkView> {
         talk: _talk,
         message: message,
         named: named,
+        lit: message.id == _lit,
+        built: _built,
         onAnswer: () => setState(() {
           _changing = null;
           _answering = message;
@@ -403,6 +524,8 @@ class MessageRow extends StatefulWidget {
     required this.talk,
     required this.message,
     required this.named,
+    required this.lit,
+    required this.built,
     required this.onAnswer,
     required this.onChange,
     required this.act,
@@ -412,6 +535,12 @@ class MessageRow extends StatefulWidget {
   final Talk talk;
   final Message message;
   final bool named;
+
+  /// Whether it is the one they came for.
+  final bool lit;
+
+  /// Where it says that it is there, for as long as it is.
+  final Map<String, BuildContext> built;
   final VoidCallback onAnswer;
   final VoidCallback onChange;
 
@@ -429,6 +558,18 @@ class _MessageRowState extends State<MessageRow> {
 
   Message get m => widget.message;
   Chats get _chats => widget.chats;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.built[m.id] = context;
+  }
+
+  @override
+  void dispose() {
+    if (widget.built[m.id] == context) widget.built.remove(m.id);
+    super.dispose();
+  }
 
   String _name(String? dot) =>
       dot == null ? ChatStrings.of(context).everyone : _chats.names.of(dot);
@@ -610,7 +751,9 @@ class _MessageRowState extends State<MessageRow> {
           margin: EdgeInsets.only(top: widget.named ? 10 : 0),
           padding: const EdgeInsets.fromLTRB(6, 3, 0, 3),
           decoration: BoxDecoration(
-            color: calls
+            color: widget.lit
+                ? wab.accentColor.withValues(alpha: 0.34)
+                : calls
                 ? wab.accentColor.withValues(alpha: 0.14)
                 : _over || _open
                 ? wab.lineColor.withValues(alpha: 0.12)
