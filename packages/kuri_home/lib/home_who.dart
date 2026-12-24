@@ -80,7 +80,7 @@ class HomeWho implements Who {
         'people': final List<Object?> people,
         'agents': final List<Object?> agents,
       } =>
-        (_dot(me), [...people.map(_dot), ...agents.map(_dot)]),
+        (_dot(me), [...people.map(_dot), ...agents.map(_agent)]),
       _ => throw _bad,
     };
     _answered = _heard = true;
@@ -92,23 +92,28 @@ class HomeWho implements Who {
 
   static const _bad = BackendError('bad_answer', message: 'chat.people');
 
-  /// `{dot, display?, of?}`: an agent is someone's. In a home, a dot's id is
-  /// the name it was given.
+  /// `{dot, display?}`. In a home, a dot's id is the name it was given.
   static Dot _dot(Object? said) => switch (said) {
-    {'dot': final String id} => Dot(
+    {'dot': final String id} => Dot(id: id, name: _called(said, id)),
+    _ => throw _bad,
+  };
+
+  /// `{dot, display?, for}`: an agent is someone's.
+  static Dot _agent(Object? said) => switch (said) {
+    {'dot': final String id, 'for': final String whose} => Dot(
       id: id,
-      name: switch (said['display']) {
-        final String display => display,
-        _ => id,
-      },
-      kind: said['of'] == null ? DotKind.person : DotKind.agent,
-      agentOf: switch (said['of']) {
-        final String of => of,
-        _ => null,
-      },
+      name: _called(said, id),
+      kind: DotKind.agent,
+      agentOf: whose,
     ),
     _ => throw _bad,
   };
+
+  static String _called(Map<Object?, Object?> said, String id) =>
+      switch (said['display']) {
+        final String display => display,
+        _ => id,
+      };
 
   /// Every service of the home refuses for itself what the one asking may not
   /// do, and says why.

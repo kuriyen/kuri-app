@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:cbor/simple.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_home/home_who.dart';
@@ -14,7 +16,7 @@ Map<String, Object?> _people(String me, {List<String> with_ = const []}) => {
     for (final p in with_) {'dot': p, 'display': null},
   ],
   'agents': [
-    {'dot': 'helper', 'display': 'The helper', 'of': 'ann'},
+    {'dot': 'helper', 'display': 'The helper', 'for': 'ann'},
   ],
 };
 
@@ -56,6 +58,18 @@ Future<HomeWho> _ask(_Chat chat, {Duration again = Duration.zero}) =>
     );
 
 void main() {
+  test('reads what a home says', () async {
+    // The home's own sample: `samples/chat/people.reply.cbor` of kuri-dot.
+    final said = File('test/golden/chat_people.cbor').readAsBytesSync();
+    final who = await _ask(_Chat(cbor.decode(said)!));
+    expect(who.me, const Dot(id: 'ana', name: '安娜'));
+    expect((await who.reachable('')).dots, const [
+      Dot(id: 'bo', name: 'bo'),
+      Dot(id: 'cy', name: 'cy'),
+      Dot(id: 'helper', name: '小幫手', kind: DotKind.agent, agentOf: 'ana'),
+    ]);
+  });
+
   test('says who is here and whom they may reach', () async {
     final who = await _ask(_Chat(_people('ann', with_: ['bo'])));
     expect(who.answered, isTrue);
