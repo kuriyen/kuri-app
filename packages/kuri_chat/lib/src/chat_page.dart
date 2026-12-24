@@ -24,10 +24,16 @@ const besideWidth = 760.0;
 const _listWidth = 300.0;
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key, required this.chats, required this.who});
+  const ChatPage({
+    super.key,
+    required this.chats,
+    required this.who,
+    this.atNew,
+  });
 
   final Chats chats;
   final Who who;
+  final AtNew? atNew;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -199,6 +205,7 @@ class _ChatPageState extends State<ChatPage> {
             chats: _chats,
             talk: talk,
             to: to,
+            atNew: widget.atNew,
             // The place is the conversation's from then on: named again, the
             // message is gone to again.
             onThere: () {

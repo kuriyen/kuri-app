@@ -12,6 +12,9 @@ service.
 It follows what happens from when the shell starts it, before its page is
 shown: whoever is written to is told of it wherever in the shell they are.
 
+A shell that has something to offer about messages not read yet puts it on the
+line they begin at: `chatWith(atNew: …)` is `chatApp` with that.
+
 - `lib/src/api.dart`: the contract's calls and answers.
 - `lib/src/blocks.dart`: what a message says, from what a person types and
   back. Someone is called only when they were picked from a list; the same

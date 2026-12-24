@@ -55,6 +55,21 @@ class Talk extends ChangeNotifier {
   String? get firstUnread => _firstUnread;
   String? _firstUnread;
 
+  /// How many messages of others' are new to the person: those not read when
+  /// the conversation was opened, and what was said since.
+  int get fresh {
+    if (_firstUnread == null) return 0;
+    final since = _messages.reversed.takeWhile((m) => m.id != _lastThen);
+    return _unreadThen + since.where((m) => !_chats.names.isMe(m.by)).length;
+  }
+
+  int _unreadThen = 0;
+  String? _lastThen;
+
+  /// Opened, and what is unread not found yet: the home counts messages that
+  /// are still on their way here.
+  bool _opening = false;
+
   /// Whether the one here is out of it.
   bool get gone => _gone;
   bool _gone = false;
@@ -92,7 +107,7 @@ class Talk extends ChangeNotifier {
     // From before the messages were read: what changes after it is asked for
     // again, and nothing is missed between the two.
     final place = _conversation.place;
-    final unread = _conversation.unread;
+    _opening = true;
     final round = _round;
     try {
       final page = await _client.messages(id);
@@ -106,7 +121,7 @@ class Talk extends ChangeNotifier {
       _loaded = true;
       _known = place;
       _caught = place;
-      _markUnread(unread);
+      _markUnread();
     } on BackendError catch (e) {
       _trouble = e;
     } finally {
@@ -117,8 +132,14 @@ class Talk extends ChangeNotifier {
     if (_loaded) await _catchUp();
   }
 
-  void _markUnread(int unread) {
+  /// Once all that the home counts is here.
+  void _markUnread() {
+    if (!_opening || _conversation.place != _caught) return;
+    _opening = false;
+    final unread = _conversation.unread;
     _firstUnread = null;
+    _unreadThen = unread;
+    _lastThen = _messages.lastOrNull?.id;
     var left = unread;
     for (final m in _messages.reversed) {
       if (left == 0) break;
@@ -131,14 +152,18 @@ class Talk extends ChangeNotifier {
   /// The person comes to the conversation, or leaves it.
   void opened() {
     if (_loaded) {
-      _markUnread(_conversation.unread);
+      _opening = true;
+      _markUnread();
       _say();
     } else {
       unawaited(load());
     }
   }
 
-  void closed() => _firstUnread = null;
+  void closed() {
+    _opening = false;
+    _firstUnread = null;
+  }
 
   Future<BackendError?>? _readingOlder;
   bool get loadingOlder => _readingOlder != null;
@@ -247,6 +272,10 @@ class Talk extends ChangeNotifier {
           } while (more);
           _caught = place;
           tries = 0;
+          if (_opening) {
+            _markUnread();
+            _say();
+          }
         } on BackendError catch (e) {
           if (_over || round != _round) return;
           if (e.code == 'resume_expired') return forget();
@@ -396,7 +425,7 @@ class Talk extends ChangeNotifier {
   /// The person has the last message before their eyes.
   Future<void> look() async {
     final last = _messages.lastOrNull;
-    if (last == null || _over || _conversation.unread == 0) return;
+    if (last == null || _over || _opening || _conversation.unread == 0) return;
     if (_read == last.id) return;
     _read = last.id;
     try {

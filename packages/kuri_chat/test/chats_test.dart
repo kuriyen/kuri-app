@@ -420,7 +420,7 @@ void main() {
         (home, time) {
           final talk = home.talk(home.direct)..opened();
           time.flushMicrotasks();
-          expect(talk.firstUnread, 'new');
+          expect((talk.firstUnread, talk.fresh), ('new', 2));
           expect(home.ana.count('chat.read'), 0, reason: 'nobody looked');
           unawaited(talk.look());
           unawaited(talk.look());
@@ -432,6 +432,42 @@ void main() {
           unawaited(talk.look());
           time.flushMicrotasks();
           expect(home.ana.count('chat.read'), 1);
+          home.chat.say(home.direct, 'ana', 'mine');
+          home.chat.say(home.direct, 'bo', 'more');
+          time.flushMicrotasks();
+          expect(talk.fresh, 3, reason: 'and what is said since');
+        },
+      );
+    });
+
+    test('counts as new what is still on its way when it is opened', () {
+      run(
+        before: (home) {
+          home.chat.say(home.direct, 'bo', 'read');
+          home.chat.conversations[home.direct]!.read['ana'] = 1;
+        },
+        (home, time) {
+          final talk = home.talk(home.direct)..opened();
+          time.flushMicrotasks();
+          expect((talk.firstUnread, talk.fresh), (null, 0));
+          talk.closed();
+          final hold = home.ana.holds['chat.changes'] = Completer();
+          home.chat.say(home.direct, 'bo', 'new', id: 'new');
+          time.elapse(const Duration(milliseconds: 50));
+          talk.opened();
+          unawaited(talk.look());
+          expect((talk.firstUnread, talk.fresh), (null, 0));
+          home.ana.holds.clear();
+          hold.complete();
+          time.flushMicrotasks();
+          expect((talk.firstUnread, talk.fresh), ('new', 1));
+          expect(home.ana.count('chat.read'), 0, reason: 'only seen now');
+          unawaited(talk.look());
+          time.flushMicrotasks();
+          expect(home.ana.last('chat.read')['message'], 'new');
+          home.chat.say(home.direct, 'bo', 'newer');
+          time.flushMicrotasks();
+          expect(talk.fresh, 2);
         },
       );
     });

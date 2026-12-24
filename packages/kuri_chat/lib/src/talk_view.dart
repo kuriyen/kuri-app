@@ -65,6 +65,12 @@ final class _OnItsWay extends _Row {
   Key get key => ValueKey(unsent.id);
 }
 
+/// What a shell puts on the line where a conversation's new messages begin,
+/// of which there are [fresh] by others; null for nothing. It brings the space
+/// after it with it.
+typedef AtNew =
+    Widget? Function(BuildContext context, String conversation, int fresh);
+
 class TalkView extends StatefulWidget {
   const TalkView({
     super.key,
@@ -72,6 +78,7 @@ class TalkView extends StatefulWidget {
     required this.talk,
     this.to,
     this.onThere,
+    this.atNew,
   });
 
   final Chats chats;
@@ -82,6 +89,8 @@ class TalkView extends StatefulWidget {
 
   /// It is there, or was not to be found.
   final VoidCallback? onThere;
+
+  final AtNew? atNew;
 
   @override
   State<TalkView> createState() => _TalkViewState();
@@ -514,7 +523,11 @@ class _TalkViewState extends State<TalkView> {
         words.day(at, _chats.now()),
         color: wab.mutedColor,
       ),
-      _New() => _Line(words.fresh, color: wab.sealColor),
+      _New() => _Line(
+        words.fresh,
+        color: wab.sealColor,
+        beside: widget.atNew?.call(context, _talk.id, _talk.fresh),
+      ),
       _Said(:final message, :final named) => MessageRow(
         key: row.key,
         chats: _chats,
@@ -545,10 +558,11 @@ class _TalkViewState extends State<TalkView> {
 
 /// A line across the page with a word in it.
 class _Line extends StatelessWidget {
-  const _Line(this.text, {required this.color});
+  const _Line(this.text, {required this.color, this.beside});
 
   final String text;
   final Color color;
+  final Widget? beside;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -566,6 +580,7 @@ class _Line extends StatelessWidget {
             ),
           ),
         ),
+        ?beside,
         Expanded(child: Divider(color: color.withValues(alpha: 0.4))),
       ],
     ),

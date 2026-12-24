@@ -74,6 +74,7 @@ Future<Page> open(
   Locale locale = const Locale('en'),
   TargetPlatform platform = TargetPlatform.linux,
   void Function(FakeChat home)? before,
+  KuriApp app = chatApp,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -81,7 +82,7 @@ Future<Page> open(
   final home = FakeChat();
   before?.call(home);
   final page = Page(tester, home, FakeHost(place: place));
-  page.app = chatApp.start(
+  page.app = app.start(
     Shell(who: page.who, backend: page.ana, host: page.host),
   );
   await tester.pumpWidget(
@@ -489,6 +490,36 @@ void main() {
   });
 
   group('messages', () {
+    shows('the shell may offer something where the new ones begin', (
+      tester,
+    ) async {
+      final asked = <(String, int)>[];
+      final app = chatWith(
+        contracts: const {'sum/1'},
+        atNew: (shell) =>
+            (context, conversation, fresh) => fresh < 2
+            ? null
+            : TextButton(
+                onPressed: () => asked.add((conversation, fresh)),
+                child: const Text('Sum up'),
+              ),
+      );
+      expect(app.contracts, {...chatApp.contracts, 'sum/1'});
+      final page = await open(
+        tester,
+        size: narrow,
+        app: app,
+        before: household,
+      );
+      await page.tap('Bo');
+      expect(find.text('New'), findsOneWidget);
+      expect(find.text('Sum up'), findsNothing, reason: 'one is not enough');
+      page.home.say(direct, 'bo', 'and one more');
+      await tester.pumpAndSettle();
+      await page.tap('Sum up');
+      expect(asked, [(direct, 2)]);
+    });
+
     shows('are read when they are before the person\'s eyes', (tester) async {
       final page = await open(tester, before: household);
       expect(page.host.count, 2);
