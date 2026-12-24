@@ -177,17 +177,22 @@ class Talk extends ChangeNotifier {
     }
   }
 
-  /// Reads back till [message] is here, for as long as it is [wanted]. False
-  /// if it is not among them; throws where the home does not answer.
+  /// Reads on and back till [message] is here, for as long as it is [wanted].
+  /// False if it is not among them; throws where the home does not answer.
   Future<bool> reach(String message, {required bool Function() wanted}) async {
     var tries = 0;
     while (wanted() && !_over) {
       if (_messages.any((m) => m.id == message)) return true;
-      if (_fromStart) break;
-      if (!_loaded) {
+      // Nothing is here yet, or something newer is on its way.
+      if (!_loaded || _conversation.place != _caught) {
+        if (_trouble case final why? when !_loading && _catching != _round) {
+          throw why;
+        }
+        if (_unheard case (final why, >= 3)) throw why;
         await _wait(const Duration(milliseconds: 200));
         continue;
       }
+      if (_fromStart) break;
       final trouble = await _older(100);
       if (trouble == null) {
         tries = 0;
@@ -205,6 +210,9 @@ class Talk extends ChangeNotifier {
   String? _known;
   String? _caught;
   int? _catching;
+
+  /// Why what is newer was not told, and how often in a row it was asked for.
+  (BackendError, int)? _unheard;
 
   /// How often anything was told of a message: an answer that was asked for
   /// before the last time may be older than what is here.
@@ -231,6 +239,7 @@ class Talk extends ChangeNotifier {
             final news = await _client.changes(id, after: _known!);
             if (_over || round != _round) return;
             _changes++;
+            _unheard = null;
             news.messages.forEach(_put);
             _known = news.after;
             more = news.more;
@@ -245,7 +254,8 @@ class Talk extends ChangeNotifier {
             _trouble = e;
             return _say();
           }
-          await _wait(e.retryAfter ?? waitOf(++tries));
+          _unheard = (e, ++tries);
+          await _wait(e.retryAfter ?? waitOf(tries));
         }
       }
     } finally {
@@ -286,6 +296,7 @@ class Talk extends ChangeNotifier {
     _loaded = false;
     _fromStart = false;
     _before = _known = _caught = null;
+    _unheard = null;
     _say();
     scheduleMicrotask(load);
   }

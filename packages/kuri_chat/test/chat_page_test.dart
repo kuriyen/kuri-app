@@ -11,6 +11,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_chat/kuri_chat.dart';
 import 'package:kuri_chat/src/parts.dart';
+import 'package:kuri_chat/src/talk_view.dart';
 import 'package:kuri_shell/kuri_shell.dart';
 import 'package:kuri_shell/testing.dart';
 import 'package:wabisabi/theme/wab_theme.dart';
@@ -511,6 +512,7 @@ void main() {
           size: size,
           before: (home) {
             household(home);
+            home.perPage = 100;
             for (var i = 0; i < 1200; i++) {
               // Of every height, the longest higher than the page.
               final more = i % 97 == 0 ? ' and more' * 400 : ' word' * (i % 40);
@@ -533,7 +535,7 @@ void main() {
           }
         }
         // It goes a hundred at a time, and asks for each once.
-        expect(page.ana.count('chat.messages'), lessThan(30));
+        expect(page.ana.count('chat.messages'), lessThan(16));
         await tester.pump(const Duration(seconds: 3));
         await page.tap('To the newest');
         expect(message('line 1199.'), findsOneWidget);
@@ -575,10 +577,220 @@ void main() {
       await tester.tap(find.byTooltip('Stop looking'));
       await tester.pump();
       expect(find.text('Looking for the message…'), findsNothing);
+      expect(page.host.place.value, 'c/$direct', reason: 'named again');
       page.ana.holds.clear();
       hold.complete();
       await tester.pumpAndSettle();
       expect(message('line 299'), findsOneWidget);
+    });
+
+    shows('are gone to though they are of the most unlike heights', (
+      tester,
+    ) async {
+      for (final long in [
+        // The newest long and all before them short, and the other way round.
+        (int i) => i > 196,
+        (int i) => i < 20,
+        (int i) => i > 90 && i < 95,
+      ]) {
+        final said = <String>[];
+        final page = await open(
+          tester,
+          before: (home) {
+            household(home);
+            for (var i = 0; i < 200; i++) {
+              final more = long(i) ? ' and more' * 1500 : '';
+              said.add(home.say(direct, 'bo', 'line $i.$more'));
+            }
+          },
+        );
+        for (final i in [160, 10, 199, 92, 40, 197]) {
+          page.host.go('c/$direct/m/${said[i]}');
+          await tester.pumpAndSettle();
+          expect(message('line $i.'), findsOneWidget, reason: '$i');
+        }
+        page.app.stop();
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    shows('are gone to past what is on its way', (tester) async {
+      late String old;
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          old = home.say(direct, 'bo', 'the old one');
+          for (var i = 0; i < 60; i++) {
+            home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      await page.tap('Bo');
+      page.ana.fails['chat.say'] = const BackendError('bad_content');
+      await tester.enterText(find.byType(TextField), 'long ' * 900);
+      await tester.pump();
+      await page.tap(find.byTooltip('Send'));
+      page.host.go('c/$direct/m/$old');
+      await tester.pumpAndSettle();
+      expect(message('the old one'), findsOneWidget);
+    });
+
+    shows('are not gone to once the person went on', (tester) async {
+      late String first;
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          first = home.say(direct, 'bo', 'the first');
+          for (var i = 0; i < 300; i++) {
+            home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      await page.tap('Bo');
+      final hold = page.ana.holds['chat.messages'] = Completer();
+      page.host.go('c/$direct/m/$first');
+      await tester.pump();
+      page.host.go('c/$direct');
+      page.ana.holds.clear();
+      hold.complete();
+      await tester.pumpAndSettle();
+      expect(message('line 299'), findsOneWidget);
+      expect(message('the first'), findsNothing);
+
+      // Elsewhere while it is looked for: it is gone to when they are back.
+      final other = page.ana.holds['chat.messages'] = Completer();
+      page.host.go('c/$direct/m/$first');
+      await tester.pump();
+      page.host.seen.value = false;
+      page.ana.holds.clear();
+      other.complete();
+      await tester.pumpAndSettle();
+      expect(page.host.place.value, 'c/$direct/m/$first');
+      page.host.seen.value = true;
+      await tester.pumpAndSettle();
+      expect(message('the first'), findsOneWidget);
+      expect(page.host.place.value, 'c/$direct');
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    shows('are gone to among those that wait below', (tester) async {
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          for (var i = 0; i < 60; i++) {
+            home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      await page.tap('Bo');
+      final list = find.byType(ListView).last;
+      await tester.drag(list, const Offset(0, 1500));
+      await tester.pumpAndSettle();
+      final since = [
+        for (var i = 60; i < 100; i++) page.home.say(direct, 'bo', 'line $i'),
+      ];
+      await tester.pumpAndSettle();
+      expect(find.text('40 new messages'), findsOneWidget);
+      page.host.go('c/$direct/m/${since[5]}');
+      await tester.pumpAndSettle();
+      expect(message('line 65'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    shows('are gone to at once when another was given up', (tester) async {
+      late String first, recent;
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          first = home.say(direct, 'bo', 'the first');
+          for (var i = 0; i < 300; i++) {
+            recent = home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      await page.tap('Bo');
+      page.ana.fails['chat.messages'] = const BackendError(
+        'rate_limited',
+        retryAfter: Duration(seconds: 30),
+      );
+      page.host.go('c/$direct/m/$first');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byTooltip('Stop looking'));
+      await tester.pump();
+      page.host.go('c/$direct/m/$recent');
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Looking for the message…'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(page.host.place.value, 'c/$direct', reason: 'it is there');
+      page.ana.fails.clear();
+      await tester.pumpAndSettle(const Duration(seconds: 31));
+      expect(message('line 299'), findsOneWidget);
+    });
+
+    shows('are gone to though all is read again meanwhile', (tester) async {
+      late String first;
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          first = home.say(direct, 'bo', 'the first');
+          for (var i = 0; i < 300; i++) {
+            home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      await page.tap('Bo');
+      final talk = tester.widget<TalkView>(find.byType(TalkView)).talk;
+      page.host.go('c/$direct/m/$first');
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 5));
+        if (talk.messages.any((m) => m.id == first)) break;
+      }
+      expect(page.host.place.value, 'c/$direct/m/$first');
+      talk.forget();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(message('the first'), findsOneWidget);
+      expect(page.host.place.value, 'c/$direct');
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    shows('are told of when the home does not answer', (tester) async {
+      late String first;
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          first = home.say(direct, 'bo', 'the first');
+          for (var i = 0; i < 300; i++) {
+            home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      await page.tap('Bo');
+      page.ana.fails['chat.messages'] = const BackendError(
+        'unreachable',
+        offline: true,
+      );
+      final asked = page.ana.count('chat.messages');
+      page.host.go('c/$direct/m/$first');
+      await tester.pump(const Duration(seconds: 1));
+      expect(page.host.place.value, 'c/$direct/m/$first');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(page.host.place.value, 'c/$direct', reason: 'after three more');
+      expect(page.ana.count('chat.messages'), greaterThanOrEqualTo(asked + 4));
+      expect(find.byType(SnackBar), findsOneWidget);
+      page.ana.fails.clear();
+      await tester.pumpAndSettle(const Duration(seconds: 5));
     });
 
     shows('wait below while the person reads further up', (tester) async {

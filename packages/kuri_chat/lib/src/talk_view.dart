@@ -101,9 +101,15 @@ class _TalkViewState extends State<TalkView> {
   String? _lit;
   Timer? _dim;
 
+  /// Counts what was wanted: the same message again is wanted anew.
+  int _wanted = 0;
+
+  /// The one of them that is being brought.
+  int? _reaching;
+
   /// Whether that takes long enough to be told.
   bool _slow = false;
-  bool _reaching = false;
+  Timer? _slowly;
 
   /// The messages that have a row now, though perhaps not one in sight.
   final _built = <String, BuildContext>{};
@@ -114,10 +120,18 @@ class _TalkViewState extends State<TalkView> {
   @override
   void didUpdateWidget(TalkView old) {
     super.didUpdateWidget(old);
-    if (widget.to != null && widget.to != old.to) {
-      _to = widget.to;
+    // Null as well: they went on to something else.
+    if (widget.to != old.to) {
+      _want(widget.to);
       _look();
     }
+  }
+
+  void _want(String? to) {
+    _to = to;
+    _wanted++;
+    _slowly?.cancel();
+    _slow = false;
   }
 
   @override
@@ -138,6 +152,7 @@ class _TalkViewState extends State<TalkView> {
       ..closed();
     _scroll.dispose();
     _dim?.cancel();
+    _slowly?.cancel();
     super.dispose();
   }
 
@@ -164,7 +179,10 @@ class _TalkViewState extends State<TalkView> {
       _looking = false;
       if (!mounted || !_talk.loaded) return;
       // What they come for is not the newest: that is not read by this.
-      if (_to != null) return unawaited(_reach());
+      if (_to != null) {
+        if (_chats.host.seen.value) unawaited(_reach());
+        return;
+      }
       if (_scroll.hasClients && _scroll.position.maxScrollExtent <= 0) {
         unawaited(_talk.older());
       }
@@ -175,73 +193,113 @@ class _TalkViewState extends State<TalkView> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  /// Goes to the message that is wanted, while the person is here to see it:
+  /// otherwise it is gone to when they are back.
   Future<void> _reach() async {
-    if (_reaching) return;
-    _reaching = true;
-    final slow = Timer(const Duration(milliseconds: 400), () {
-      if (mounted) setState(() => _slow = true);
+    final want = _wanted;
+    if (_reaching == want) return;
+    _reaching = want;
+    final to = _to!;
+    bool still() => mounted && _wanted == want;
+    bool wanted() => still() && _chats.host.seen.value;
+    _slowly?.cancel();
+    _slowly = Timer(const Duration(milliseconds: 400), () {
+      if (still()) setState(() => _slow = true);
     });
-    while (_to != null) {
-      final to = _to!;
-      bool wanted() => mounted && _to == to;
-      String Function(ChatStrings words)? why;
+    var there = false;
+    String Function(ChatStrings words)? why;
+    while (!there && why == null && wanted()) {
       try {
         if (await _talk.reach(to, wanted: wanted)) {
-          await _bring(to, wanted);
-        } else if (!_talk.gone) {
+          // Not if all was forgotten meanwhile, and is read again.
+          there = await _bring(to, wanted);
+        } else if (wanted()) {
+          // Out of the conversation, it is not said of the message.
+          if (_talk.gone) break;
           why = (words) => words.messageGone;
         }
       } on BackendError catch (e) {
         why = (words) => words.why(e);
       }
-      if (!mounted) break;
-      if (_to != to) continue;
-      if (why?.call(ChatStrings.of(context)) case final why?) {
-        tell(context, why);
-      }
-      _to = null;
-      widget.onThere?.call();
     }
-    slow.cancel();
-    _reaching = false;
-    if (!mounted) return;
+    if (!mounted || _wanted != want) return;
+    _slowly?.cancel();
     setState(() => _slow = false);
-    _look();
+    if (!wanted()) {
+      _reaching = null;
+      return _look();
+    }
+    if (why?.call(ChatStrings.of(context)) case final why?) tell(context, why);
+    setState(() => _to = null);
+    widget.onThere?.call();
+  }
+
+  /// It is not looked for any more.
+  void _stop() {
+    setState(() => _want(null));
+    widget.onThere?.call();
   }
 
   /// Scrolls to the message [to], which is here. How far that is, is known
-  /// only once what is between has been laid out: it goes by how high those
-  /// before it were, till there is a row for it.
-  Future<void> _bring(String to, bool Function() wanted) async {
-    if (!wanted()) return;
-    _dim?.cancel();
-    setState(() => _lit = to);
+  /// only once what is between has been laid out. It goes by how high those
+  /// before it were, till there is a row for it; and since they may be of any
+  /// height, never out of the stretch that is left between those it has seen
+  /// to be older and to be newer. False if it is here no longer.
+  Future<bool> _bring(String to, bool Function() wanted) async {
+    if (!wanted()) return false;
+    final all = _talk.messages;
+    final last = all.indexWhere((m) => m.id == _upTo);
+    if (last >= 0 && all.indexWhere((m) => m.id == to) > last) {
+      // It waits below with the others that came meanwhile.
+      setState(() => _upTo = null);
+    }
+    var newer = 0.0;
+    double? older;
+    var below = (_upTo, all.length);
     for (var i = 0; i < 200; i++) {
       await WidgetsBinding.instance.endOfFrame;
-      if (!wanted() || !_scroll.hasClients) return;
+      if (!wanted() || !_scroll.hasClients) return false;
       if (_built[to] case final row? when row.mounted) {
         await Scrollable.ensureVisible(row, alignment: 0.5);
-        break;
+        if (!wanted()) return false;
+        _dim?.cancel();
+        setState(() => _lit = to);
+        _dim = Timer(const Duration(seconds: 3), () {
+          if (mounted) setState(() => _lit = null);
+        });
+        return true;
       }
       final at = {for (final (i, m) in _talk.messages.indexed) m.id: i};
       final built = [for (final id in _built.keys) ?at[id]]..sort();
       final target = at[to];
-      if (target == null) return;
-      // Past the end, before that is known.
-      if (built.isEmpty) continue;
+      if (target == null) return false;
+      if ((_upTo, at.length) case final now when now != below) {
+        // Others came in below or above, and all stands elsewhere.
+        below = now;
+        (newer, older) = (0, null);
+      }
       final position = _scroll.position;
-      final screen = position.viewportDimension;
-      final each = (position.pixels + screen) / (at.length - built.first);
-      final away = target < built.first
-          ? math.max((built.first - target) * each, screen / 2)
-          : -math.max((target - built.last) * each, screen / 2);
-      _scroll.jumpTo(
-        (position.pixels + away).clamp(0, position.maxScrollExtent),
-      );
+      final (here, screen) = (position.pixels, position.viewportDimension);
+      final double next;
+      if (built.isEmpty) {
+        // Past the end, before that is known.
+        if (here > 0 && here >= position.maxScrollExtent) continue;
+        // What is on its way is all there is on the page.
+        next = here + screen;
+      } else if (target < built.first) {
+        newer = math.max(newer, here);
+        final each = (here + screen) / (at.length - built.first);
+        final far = here + math.max((built.first - target) * each, screen / 2);
+        next = older == null || far < older ? far : (newer + older) / 2;
+      } else {
+        final end = older = math.min(older ?? here, here);
+        final each = (here + screen) / (at.length - built.first);
+        final far = here - math.max((target - built.last) * each, screen / 2);
+        next = far > newer ? far : (newer + end) / 2;
+      }
+      _scroll.jumpTo(next.clamp(0, position.maxScrollExtent));
     }
-    _dim = Timer(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _lit = null);
-    });
+    return true;
   }
 
   void _toEnd() {
@@ -406,7 +464,7 @@ class _TalkViewState extends State<TalkView> {
                     avatar: const CircularProgressIndicator(strokeWidth: 2),
                     label: Text(words.finding),
                     deleteButtonTooltipMessage: words.stop,
-                    onDeleted: () => setState(() => _to = null),
+                    onDeleted: _stop,
                   ),
                 ),
               ),

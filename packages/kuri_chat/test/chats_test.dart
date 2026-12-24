@@ -364,6 +364,51 @@ void main() {
       });
     });
 
+    test('finds one that is on its way, and says so where it cannot', () {
+      run(before: (home) => home.chat.say(home.direct, 'bo', 'a'), (
+        home,
+        time,
+      ) {
+        final talk = home.talk(home.direct)..opened();
+        time.flushMicrotasks();
+        final hold = home.ana.holds['chat.changes'] = Completer();
+        home.chat.say(home.direct, 'bo', 'new', id: 'new');
+        time.elapse(const Duration(milliseconds: 50));
+        bool? found;
+        talk.reach('new', wanted: () => true).then((v) => found = v);
+        time.elapse(const Duration(milliseconds: 500));
+        expect(found, isNull);
+        home.ana.holds.clear();
+        hold.complete();
+        time.elapse(const Duration(milliseconds: 500));
+        expect(found, isTrue);
+
+        // Another is, and the home does not answer any more.
+        home.ana.fails['chat.changes'] = offline;
+        home.chat.say(home.direct, 'bo', 'newer', id: 'newer');
+        Object? unheard;
+        talk
+            .reach('newer', wanted: () => true)
+            .then<void>((_) {}, onError: (Object e) => unheard = e);
+        time.elapse(const Duration(milliseconds: 500));
+        expect(unheard, isNull);
+        time.elapse(const Duration(seconds: 10));
+        expect(unheard, isA<BackendError>());
+        home.ana.fails.clear();
+        time.elapse(const Duration(seconds: 30));
+
+        // Read anew, and the home does not answer.
+        Object? why;
+        home.ana.fails['chat.messages'] = offline;
+        talk.forget();
+        talk
+            .reach('gone', wanted: () => true)
+            .then<void>((_) {}, onError: (Object e) => why = e);
+        time.elapse(const Duration(seconds: 1));
+        expect(why, isA<BackendError>());
+      });
+    });
+
     test('says where the person had read to, and that they read on', () {
       run(
         before: (home) {
