@@ -52,6 +52,15 @@ final class FakeHost implements Host {
   @override
   Stream<List<PickedFile>> get dropped => _dropped.stream;
 
+  final StreamController<List<PickedFile>> _pasted =
+      StreamController.broadcast();
+
+  /// Pastes [files] into the app.
+  void paste(List<PickedFile> files) => _pasted.add(files);
+
+  @override
+  Stream<List<PickedFile>> get pasted => _pasted.stream;
+
   @override
   void go(String place, {bool replace = false}) {
     if (!replace) _before.add(this.place.value);

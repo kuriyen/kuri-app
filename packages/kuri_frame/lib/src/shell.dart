@@ -144,6 +144,7 @@ class _HomeShellState extends State<HomeShell> {
     _dropped = _device.dropped.listen((files) => _hosts[_at.app]?.drop(files));
     _device
       ..takes = (() => _hosts[_at.app]?.takesDrops ?? false)
+      ..pastes = ((files) => _hosts[_at.app]?.paste(files) ?? false)
       ..loses = () => _running.values.any((app) => app.loses);
     widget.exit?._running = _running;
   }
@@ -152,6 +153,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _device
       ..takes = null
+      ..pastes = null
       ..loses = null;
     unawaited(_dropped.cancel());
     unawaited(_changes.cancel());
@@ -514,6 +516,7 @@ final class _AppHost implements Host {
   void end() {
     _ended = true;
     unawaited(_drops.close());
+    unawaited(_pastes.close());
   }
 
   @override
@@ -578,6 +581,15 @@ final class _AppHost implements Host {
   Stream<List<PickedFile>> get dropped => _drops.stream;
   bool get takesDrops => _drops.hasListener;
   void drop(List<PickedFile> files) => _drops.add(files);
+
+  final _pastes = StreamController<List<PickedFile>>.broadcast();
+  @override
+  Stream<List<PickedFile>> get pasted => _pastes.stream;
+  bool paste(List<PickedFile> files) {
+    if (!_pastes.hasListener) return false;
+    _pastes.add(files);
+    return true;
+  }
 
   @override
   Future<bool> saveFile(

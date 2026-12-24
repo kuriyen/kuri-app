@@ -30,7 +30,7 @@ void main() {
     expect(host.opened, [('chat', 'c/1')]);
   });
 
-  test('files dropped, picked and saved', () async {
+  test('files dropped, pasted, picked and saved', () async {
     final file = PickedFile(
       name: 'a.txt',
       type: 'text/plain',
@@ -45,6 +45,9 @@ void main() {
     final dropped = host.dropped.first;
     host.drop([file]);
     expect((await dropped).single.name, 'a.txt');
+    final pasted = host.pasted.first;
+    host.paste([file]);
+    expect((await pasted).single.name, 'a.txt');
     await host.saveFile('a.txt', 'text/plain', file.open());
     expect(host.saved.single.$3, [1, 2]);
   });

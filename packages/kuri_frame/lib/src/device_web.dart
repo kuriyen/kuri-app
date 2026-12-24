@@ -109,6 +109,26 @@ class _Browser implements Device {
   @override
   set takes(bool Function()? ask) => _takes = ask;
 
+  bool Function(List<PickedFile>)? _pastes;
+  @override
+  set pastes(bool Function(List<PickedFile> files)? take) => _pastes = take;
+
+  void _pasted(web.ClipboardEvent e) {
+    final files = _files(e.clipboardData?.files);
+    if (files.isEmpty) return;
+    // A spreadsheet or a letter copies a picture of the text beside it, and
+    // the text is what is meant. A Mac says a file's name beside it.
+    final text = e.clipboardData!.getData('text/plain').trim();
+    if (text.isNotEmpty) {
+      final names = {for (final f in files) f.name};
+      final said = text
+          .split(RegExp(r'[\r\n]+'))
+          .map((l) => l.toJS.normalize('NFC').toDart.split('/').last);
+      if (!said.every(names.contains)) return;
+    }
+    if (_pastes?.call(files) ?? false) e.preventDefault();
+  }
+
   void _listenForFiles() {
     // Text or a link dragged within the page stays the browser's.
     bool files(web.DragEvent e) =>
@@ -138,6 +158,7 @@ class _Browser implements Device {
       e.preventDefault();
       _dropped.add(_files(e.dataTransfer!.files));
     });
+    web.window.addEventListener('paste', _pasted.toJS);
   }
 
   /// From this many bytes on, a file goes straight to the disk where the

@@ -34,6 +34,10 @@ abstract interface class Device {
   Stream<List<PickedFile>> get dropped;
   set takes(bool Function()? ask);
 
+  /// Is given the files that are pasted, and says whether anybody took them:
+  /// if not, the browser does with the paste what it would.
+  set pastes(bool Function(List<PickedFile> files)? take);
+
   /// As [Host.saveFile].
   Future<bool> saveFile(
     String name,
@@ -79,6 +83,8 @@ class MemoryDevice implements Device {
   Stream<List<PickedFile>> get dropped => drops.stream;
   @override
   bool Function()? takes;
+  @override
+  bool Function(List<PickedFile> files)? pastes;
 
   final Map<String, List<int>> saved = {};
   @override

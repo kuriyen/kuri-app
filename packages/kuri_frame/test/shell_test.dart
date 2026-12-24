@@ -460,6 +460,28 @@ void main() {
     expect(w.of('chat').shell.host.dragged.value, isFalse);
   });
 
+  testWidgets('what is pasted goes to the app in front, if it takes any', (
+    tester,
+  ) async {
+    final w = _World(at: 'chat');
+    await w.show(tester);
+    final file = PickedFile(
+      name: 'image.png',
+      type: 'image/png',
+      length: 1,
+      open: () => Stream.value([65]),
+    );
+    final got = <String>[];
+    void hear(String app) =>
+        w.of(app).shell.host.pasted.listen((f) => got.add(app));
+    hear('library');
+    expect(w.device.pastes!([file]), isFalse, reason: 'left to the browser');
+    hear('chat');
+    expect(w.device.pastes!([file]), isTrue);
+    await tester.pumpAndSettle();
+    expect(got, ['chat']);
+  });
+
   testWidgets('the browser asks before closing what would be lost', (
     tester,
   ) async {

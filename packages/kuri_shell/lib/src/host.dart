@@ -70,6 +70,12 @@ abstract interface class Host {
   /// listening they come to nothing.
   Stream<List<PickedFile>> get dropped;
 
+  /// The files, or the picture, pasted while this app is [seen]. A broadcast
+  /// stream: with nobody listening the paste is as if there were none. Text
+  /// is pasted into the field that has the focus, and is not told of; nor is
+  /// the picture of a text that some programs copy beside it.
+  Stream<List<PickedFile>> get pasted;
+
   /// Hands the person a file. False when they change their mind.
   ///
   /// With [length], how long it is, a large one can go straight to where the
