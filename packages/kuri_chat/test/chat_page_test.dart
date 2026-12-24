@@ -1209,6 +1209,28 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
   });
 
+  shows('has at its top what a shell puts there', (tester) async {
+    final told = <Among>[];
+    final app = chatWith(
+      atTop: (shell) => (context, among) {
+        if (among.group) return null;
+        return IconButton(
+          tooltip: 'Call',
+          onPressed: () => told.add(among),
+          icon: const Icon(Icons.call),
+        );
+      },
+    );
+    final page = await open(tester, app: app, before: household);
+    await page.tap('Trip');
+    expect(find.byTooltip('Call'), findsNothing);
+    await page.tap('Bo');
+    await page.tap(find.byTooltip('Call'));
+    expect(told.single.conversation, direct);
+    expect(told.single.others, ['bo']);
+    expect(find.byIcon(Icons.info_outline), findsOneWidget);
+  });
+
   testWidgets('it runs as a program by itself', (tester) async {
     await tester.pumpWidget(const ChatAlone());
     await tester.pumpAndSettle();

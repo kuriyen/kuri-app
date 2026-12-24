@@ -14,6 +14,7 @@ import 'src/parts.dart' show previewOf;
 import 'src/strings.dart';
 import 'src/talk_view.dart' show AtNew;
 
+export 'src/chat_page.dart' show Among, AtTop;
 export 'src/talk_view.dart' show AtNew;
 
 /// Its places: `c/ID`, a conversation, and `with/DOT`, the direct one with
@@ -27,11 +28,13 @@ const chatApp = KuriApp(
   start: _Chat.new,
 );
 
-/// [chatApp], where the shell has something to offer about messages the person
-/// has not read: [atNew] stands on the line they begin at. What it calls, if it
-/// calls anything, is in [contracts].
+/// [chatApp], where the shell has something of its own to offer in a
+/// conversation: [atNew] stands on the line where the messages begin that the
+/// person has not read, and [atTop] beside what the conversation is called.
+/// What they call, if they call anything, is in [contracts].
 KuriApp chatWith({
-  required AtNew Function(Shell shell) atNew,
+  AtNew Function(Shell shell)? atNew,
+  AtTop Function(Shell shell)? atTop,
   Set<String> contracts = const {},
 }) => KuriApp(
   id: chatApp.id,
@@ -39,11 +42,12 @@ KuriApp chatWith({
   icon: chatApp.icon,
   contracts: {...chatApp.contracts, ...contracts},
   small: chatApp.small,
-  start: (shell) => _Chat(shell, atNew(shell)),
+  start: (shell) =>
+      _Chat(shell, atNew: atNew?.call(shell), atTop: atTop?.call(shell)),
 );
 
 class _Chat extends Running {
-  _Chat(this._shell, [this._atNew]) {
+  _Chat(this._shell, {this.atNew, this.atTop}) {
     // From the start, and not once it is shown: whoever writes to the person
     // is told of meanwhile, in the language of the device until there is a
     // page that has one.
@@ -54,12 +58,13 @@ class _Chat extends Running {
   }
 
   final Shell _shell;
-  final AtNew? _atNew;
+  final AtNew? atNew;
+  final AtTop? atTop;
   late final _chats = Chats(_shell);
 
   @override
   Widget page(BuildContext context) =>
-      ChatPage(chats: _chats, who: _shell.who, atNew: _atNew);
+      ChatPage(chats: _chats, who: _shell.who, atNew: atNew, atTop: atTop);
 
   @override
   bool get loses => _chats.sending;

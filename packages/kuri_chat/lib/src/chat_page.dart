@@ -23,17 +23,27 @@ import 'talk_view.dart';
 const besideWidth = 760.0;
 const _listWidth = 300.0;
 
+/// A conversation, as a shell is told of it: [others] are the dots in it but
+/// who is here, and a [group] may be of two as well.
+typedef Among = ({String conversation, List<String> others, bool group});
+
+/// What a shell puts at the top of a conversation, beside what it is called;
+/// null for nothing.
+typedef AtTop = Widget? Function(BuildContext context, Among among);
+
 class ChatPage extends StatefulWidget {
   const ChatPage({
     super.key,
     required this.chats,
     required this.who,
     this.atNew,
+    this.atTop,
   });
 
   final Chats chats;
   final Who who;
   final AtNew? atNew;
+  final AtTop? atTop;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -191,13 +201,23 @@ class _ChatPageState extends State<ChatPage> {
           under: c.isGroup
               ? words.people(c.members.length)
               : _whose(words, _chats.names, other),
-          action: IconButton(
-            tooltip: words.about,
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => unawaited(
-              showAbout(context, chats: _chats, talk: talk, who: widget.who),
+          actions: [
+            ?widget.atTop?.call(context, (
+              conversation: c.id,
+              others: [
+                for (final dot in c.members)
+                  if (!_chats.names.isMe(dot)) dot,
+              ],
+              group: c.isGroup,
+            )),
+            IconButton(
+              tooltip: words.about,
+              icon: const Icon(Icons.info_outline),
+              onPressed: () => unawaited(
+                showAbout(context, chats: _chats, talk: talk, who: widget.who),
+              ),
             ),
-          ),
+          ],
         ),
         Expanded(
           child: TalkView(
@@ -337,14 +357,14 @@ class _Bar extends StatelessWidget {
     this.sign,
     this.under,
     this.onBack,
-    this.action,
+    this.actions = const [],
   });
 
   final String title;
   final Widget? sign;
   final String? under;
   final VoidCallback? onBack;
-  final Widget? action;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -385,7 +405,7 @@ class _Bar extends StatelessWidget {
               ],
             ),
           ),
-          ?action,
+          ...actions,
         ],
       ),
     );
