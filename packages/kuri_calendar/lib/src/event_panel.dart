@@ -14,6 +14,14 @@ import 'parts.dart';
 import 'strings.dart';
 import 'when.dart';
 
+/// An event, as a shell is told of it: [people] are those who are to be there,
+/// whoever organises it first.
+typedef Meant = ({String calendar, String event, List<String> people});
+
+/// What a shell puts with an event, under when and where it is; null for
+/// nothing.
+typedef WithEvent = Widget? Function(BuildContext context, Meant meant);
+
 class EventPanel extends StatefulWidget {
   const EventPanel({
     super.key,
@@ -25,6 +33,7 @@ class EventPanel extends StatefulWidget {
     required this.onEdit,
     required this.onCopy,
     this.onFound,
+    this.withEvent,
   });
 
   final Calendars calendars;
@@ -39,6 +48,7 @@ class EventPanel extends StatefulWidget {
 
   /// Told once of when it is.
   final ValueChanged<Day>? onFound;
+  final WithEvent? withEvent;
 
   @override
   State<EventPanel> createState() => _EventPanelState();
@@ -316,6 +326,27 @@ class _EventPanelState extends State<EventPanel> {
                   Icons.place_outlined,
                   words.place,
                   LinkedText(what.place, open: _calendars.host.openLink),
+                ),
+              if (widget.withEvent?.call(context, (
+                    calendar: e.calendar,
+                    event: e.id,
+                    people: [
+                      e.organiser,
+                      for (final dot in e.guests.keys)
+                        if (dot != e.organiser) dot,
+                    ],
+                  ))
+                  case final its?)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: 32,
+                    top: 4,
+                    bottom: 4,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: its,
+                  ),
                 ),
               row(
                 Icons.person_outline,

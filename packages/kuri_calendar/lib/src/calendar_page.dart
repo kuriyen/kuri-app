@@ -92,11 +92,13 @@ class CalendarPage extends StatefulWidget {
     required this.calendars,
     required this.coming,
     required this.who,
+    this.withEvent,
   });
 
   final Calendars calendars;
   final Coming coming;
   final Who who;
+  final WithEvent? withEvent;
 
   @override
   State<CalendarPage> createState() => _CalendarPageState();
@@ -380,6 +382,7 @@ class _CalendarPageState extends State<CalendarPage> {
                 onClose: _close,
                 onEdit: _edit,
                 onCopy: _copy,
+                withEvent: widget.withEvent,
                 onFound: _placed
                     ? null
                     : (day) => setState(() {

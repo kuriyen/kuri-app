@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kuri_calendar/kuri_calendar.dart';
 import 'package:kuri_calendar/src/api.dart';
 import 'package:kuri_calendar/src/calendar_page.dart';
 import 'package:kuri_calendar/src/calendars.dart';
@@ -661,6 +662,40 @@ void main() {
     expect(find.textContaining(zh.unanswered), findsOneWidget);
     await press(tester, find.text('选瓷砖'));
     expect(find.text(zh.willYou), findsOneWidget);
+  });
+
+  testWidgets('an event has with it what a shell puts there', (tester) async {
+    tester.view
+      ..physicalSize = wide
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    all.on('bo', day, 11, 'Tiles', guests: ['ana', 'cy']);
+    final told = <Meant>[];
+    final app = calendarWith(
+      contracts: const {'meet/1'},
+      withEvent: (shell) =>
+          (context, meant) => TextButton(
+            onPressed: () => told.add(meant),
+            child: const Text('Meet'),
+          ),
+    );
+    expect(app.contracts, {...calendarApp.contracts, 'meet/1'});
+    host.place.value = 'e/own_bo/e1/2026-12-24';
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: wabLight,
+        home: Alone(
+          app,
+          shell: Shell(who: FakeHousehold('ana'), backend: ana, host: host),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await press(tester, find.text('Meet'));
+    expect(told.single.people, ['bo', 'ana', 'cy']);
+    expect((told.single.calendar, told.single.event), ('own_bo', 'e1'));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('it runs as a program by itself', (tester) async {
