@@ -383,9 +383,8 @@ class _Fetched implements Download {
   @override
   String get type => '';
 
-  /// A connection that is cut fails to be read. Of a service that fails on the
-  /// way, Kuri Link 0.8.0 does not tell: the file looks whole there, which only
-  /// an app that knows its size can see. Its next version tells the two apart.
+  /// One that is cut, or that the service gave up on the way, fails to be
+  /// read.
   @override
   late final Stream<List<int>> bytes = _read();
 
@@ -452,17 +451,15 @@ BackendError _error(Object e) => switch (e) {
     'unsupported_version',
     message: e.message,
   ),
-  // The home answered, and the service is not running.
-  LinkError(fault: FaultCode.unavailable) => BackendError(
-    'unavailable',
-    message: e.message,
-    offline: true,
-  ),
+  // The home answered, and the service is not running, or the home has none.
+  LinkError(fault: FaultCode.unavailable || FaultCode.notServed) =>
+    BackendError('unavailable', message: e.message, offline: true),
   LinkError(fault: FaultCode.unknown) => BackendError(
     'unknown',
     message: e.message,
   ),
-  LinkError() when homeAnswered(e) => BackendError(
+  // It broke off on the way. Asked again, it goes on or says why not.
+  LinkError(streamCode: _?) => BackendError(
     'unavailable',
     message: e.message,
     offline: true,
@@ -472,13 +469,10 @@ BackendError _error(Object e) => switch (e) {
   _ => BackendError('unreachable', message: '$e', offline: true),
 };
 
-/// Whether the home itself answered with [why], if only to refuse, or to say
-/// that it has no such service. Of the last Kuri Link tells in words alone,
-/// which its own tests hold it to.
+/// Whether the home itself answered with [why], if only to refuse, to say that
+/// it has no such service, or to break off on the way.
 bool homeAnswered(Object why) =>
-    why is LinkError &&
-    (why.fault != null ||
-        why.message.contains('it answered, but does not serve that app'));
+    why is LinkError && (why.fault != null || why.streamCode != null);
 
 /// Opening again may mend these: nothing was answered.
 bool _passes(BackendError e) => e.offline || e.code == 'unknown';

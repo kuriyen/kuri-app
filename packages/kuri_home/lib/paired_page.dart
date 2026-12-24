@@ -333,8 +333,9 @@ abstract class PairedPage extends ChangeNotifier {
       }
       // Never answered (no way through, or a stream that broke): the same,
       // to the person, as running out of patience. The text was read as a
-      // ticket before, so it is not a damaged one.
-      if (e.fault == null) {
+      // ticket before, so it is not a damaged one. So is a device that answers
+      // and pairs nobody.
+      if (e.fault == null || e.fault == FaultCode.notServed) {
         return (home: null, stale: _staleOrOff, late: null);
       }
       rethrow;

@@ -75,6 +75,7 @@ class FakeStream implements LinkStream {
     this.holds = false,
     this.breaksOnFinish = false,
     this.breaksAfter,
+    this.broken = const LinkError(message: 'the stream was reset'),
   });
 
   /// Whether ending this side fails, as on a stream already broken.
@@ -83,6 +84,9 @@ class FakeStream implements LinkStream {
   /// When set, reading fails as on a reset stream once this many bytes
   /// came.
   final int? breaksAfter;
+
+  /// What it fails with then.
+  final LinkError broken;
 
   /// How many times its handle was freed: once, when it is done with.
   int disposed = 0;
@@ -102,7 +106,7 @@ class FakeStream implements LinkStream {
   Future<Uint8List> read({required int max}) async {
     if (disposed > 0) throw StateError('read after dispose');
     if (breaksAfter case final at? when _at >= at) {
-      throw const LinkError(message: 'the stream was reset');
+      throw broken;
     }
     if (holds && _at == incoming.length) {
       await _finishedHere.future;

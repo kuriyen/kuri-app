@@ -54,7 +54,8 @@ class Setup extends PairedPage {
   /// Whether the home's depot answered, if only to refuse. A home that is
   /// being set up may not have one yet.
   bool get hasDepot => switch (_unread) {
-    LinkError(fault: FaultCode.unavailable || null) => false,
+    LinkError(fault: FaultCode.unavailable || FaultCode.notServed || null) =>
+      false,
     _ => true,
   };
 

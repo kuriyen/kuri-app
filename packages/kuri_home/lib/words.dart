@@ -11,15 +11,14 @@ import 'home_app.dart' show DepotFault;
 /// Whether nothing answered: the way to the home is broken, and may be
 /// there again in a moment.
 bool isAway(Object e) =>
-    e is TimeoutException ||
-    e is LinkError && e.fault == null && !homeAnswered(e);
+    e is TimeoutException || e is LinkError && !homeAnswered(e);
 
 /// What to tell the person of [e], as sentences that can follow what could not
 /// be done. A refusal's own words are kept: the contract has them for people.
 String inWords(Object e) => switch (e) {
   _ when isAway(e) => 'The home does not answer. Is it on, and online?',
   // It does not run, or the home has none.
-  LinkError(fault: FaultCode.unavailable || null) =>
+  LinkError(fault: FaultCode.unavailable || FaultCode.notServed) =>
     'This part of the home does not run now.',
   LinkError(fault: FaultCode.denied) =>
     'The home does not allow this page to do that.',
@@ -36,6 +35,8 @@ String inWords(Object e) => switch (e) {
     'It is not there any more: ${_ended(detail)}',
   DepotFault(:final code, detail: '') => 'The home refused: $code.',
   DepotFault(:final detail) => 'The home refused: ${_ended(detail)}',
+  LinkError(streamCode: _?) =>
+    'This part of the home broke off on the way. Trying again may help.',
   LinkError(message: '') => 'The home could not, and did not say why.',
   LinkError(:final message) => 'The home could not: ${_ended(message)}',
   _ => _strange(e),

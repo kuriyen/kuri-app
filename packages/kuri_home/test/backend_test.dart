@@ -159,6 +159,7 @@ void main() {
         FaultCode.badRequest: ('bad_request', false),
         FaultCode.unsupportedVersion: ('unsupported_version', false),
         FaultCode.unavailable: ('unavailable', true),
+        FaultCode.notServed: ('unavailable', true),
         FaultCode.unknown: ('unknown', false),
         null: ('unreachable', true),
       };
@@ -193,18 +194,10 @@ void main() {
       );
     });
 
-    test('to a home that has no such service is offline, not lost', () async {
-      const none = LinkError(
-        message:
-            'connecting to 8db75aa775 for x: it answered, but does not '
-            'serve that app in wire format 1',
-      );
-      final backend = LinkBackend((_) async => throw none);
-      await expectLater(
-        backend.call('x/1', 'm'),
-        throwsA(_refused('unavailable', offline: true)),
-      );
+    test('that the home answered, if only to say it cannot, is known', () {
+      const none = LinkError(fault: FaultCode.notServed, message: 'x');
       expect(homeAnswered(none), isTrue);
+      expect(homeAnswered(const LinkError(streamCode: 2, message: '')), isTrue);
       expect(homeAnswered(const LinkError(message: 'no route')), isFalse);
       expect(homeAnswered(StateError('no relay')), isFalse);
     });
@@ -440,6 +433,24 @@ void main() {
         get(FakeStream(whole), client),
         throwsA(_refused('bad_range')),
       );
+    });
+
+    test('the service gives up on ends with an error of its own', () async {
+      final stream = FakeStream(
+        whole,
+        breaksAfter: 16,
+        broken: const LinkError(streamCode: 1, message: 'the method failed'),
+      );
+      final file = await get(stream);
+      await expectLater(
+        file.bytes,
+        emitsInOrder([
+          hasLength(16),
+          emitsError(_refused('unavailable', offline: true)),
+          emitsDone,
+        ]),
+      );
+      expect(stream.disposed, 1);
     });
 
     test('cut short ends with an error, and is freed', () async {

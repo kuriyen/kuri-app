@@ -240,11 +240,11 @@ packages:
     dependency: "direct main"
     description:
       path: dart
-      ref: "v0.8.0"
-      resolved-ref: "39f0d0dba90017c46dd06013ed2bdb57b08af0b1"
+      ref: "v0.9.0"
+      resolved-ref: "68649c57e2890842ce6a33782279a8dde08a5e73"
       url: "https://github.com/kuriyen/kuri-link"
     source: git
-    version: "0.8.0"
+    version: "0.9.0"
   kuri_look:
     dependency: "direct main"
     description:

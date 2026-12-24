@@ -197,11 +197,7 @@ void main() {
     testWidgets('is there though it has neither a depot nor chat', (
       tester,
     ) async {
-      const none = LinkError(
-        message:
-            'connecting to 8db75aa775 for pub: it answered, but does not '
-            'serve that app in wire format 1',
-      );
+      const none = LinkError(fault: FaultCode.notServed, message: 'x');
       final f = await open(tester, () async => throw none, none);
       expect(f.phase, Phase.ready);
       expect(f.who!.answered, isFalse);

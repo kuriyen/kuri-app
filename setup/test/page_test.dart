@@ -385,10 +385,7 @@ void main() {
     testWidgets('has its folders all the same', (tester) async {
       final setup = await opened(
         tester,
-        const LinkError(
-          message:
-              'could not connect: it answered, but does not serve that app',
-        ),
+        const LinkError(fault: FaultCode.notServed, message: 'x'),
       );
       expect(setup.phase, Phase.ready);
       // It is being set up, and that begins with who lives there.

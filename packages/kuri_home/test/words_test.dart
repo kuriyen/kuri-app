@@ -14,10 +14,14 @@ void main() {
       const LinkError(fault: FaultCode.unavailable, message: 'x'),
       'This part of the home does not run now.',
     ),
-    // A home that answers and has no such service, as Kuri Link tells it.
+    // A home that answers and has no such service.
     (
-      const LinkError(message: 'x: it answered, but does not serve that app'),
+      const LinkError(fault: FaultCode.notServed, message: 'x'),
       'This part of the home does not run now.',
+    ),
+    (
+      const LinkError(streamCode: 1, message: 'x'),
+      'This part of the home broke off on the way. Trying again may help.',
     ),
     (
       const LinkError(fault: FaultCode.denied, message: 'x'),

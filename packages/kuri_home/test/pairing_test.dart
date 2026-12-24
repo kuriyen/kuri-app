@@ -117,11 +117,16 @@ void main() {
   });
 
   test('no way through to the home is the same as no answer', () async {
-    keep();
-    final f = page(() => throw const LinkError(message: 'timed out'));
-    await f.open('KURI-LINK:ANY');
-    expect(f.phase, Phase.staleTicket);
-    expect(f.notice, contains('may be off'));
+    for (final none in const [
+      LinkError(message: 'timed out'),
+      LinkError(fault: FaultCode.notServed, message: 'x'),
+    ]) {
+      keep();
+      final f = page(() => throw none);
+      await f.open('KURI-LINK:ANY');
+      expect(f.phase, Phase.staleTicket);
+      expect(f.notice, contains('may be off'));
+    }
   });
 
   test('text that is not a ticket is a damaged ticket', () async {
