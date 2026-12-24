@@ -10,6 +10,7 @@ import 'package:kuri_shell/kuri_shell.dart';
 import 'package:web/web.dart' as web;
 
 import 'device.dart';
+import 'pasted.dart';
 import 'trail.dart';
 
 /// Called before the app is run: from then on the address is the shell's, and
@@ -116,15 +117,10 @@ class _Browser implements Device {
   void _pasted(web.ClipboardEvent e) {
     final files = _files(e.clipboardData?.files);
     if (files.isEmpty) return;
-    // A spreadsheet or a letter copies a picture of the text beside it, and
-    // the text is what is meant. A Mac says a file's name beside it.
-    final text = e.clipboardData!.getData('text/plain').trim();
-    if (text.isNotEmpty) {
-      final names = {for (final f in files) f.name};
-      final said = text
-          .split(RegExp(r'[\r\n]+'))
-          .map((l) => l.toJS.normalize('NFC').toDart.split('/').last);
-      if (!said.every(names.contains)) return;
+    if (!meansFiles(e.clipboardData!.getData('text/plain'), {
+      for (final f in files) f.name,
+    }, normal: (text) => text.toJS.normalize('NFC').toDart)) {
+      return;
     }
     if (_pastes?.call(files) ?? false) e.preventDefault();
   }
