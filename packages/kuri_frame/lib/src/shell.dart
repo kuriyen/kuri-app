@@ -635,6 +635,9 @@ final class _AppHost implements Host {
     if (!_ended) _shell._badge(app.id, count);
   }
 
+  @override
+  String get zone => _shell._device.zone;
+
   String _key(String key) =>
       ['kuri', account, app.id, key].map(Uri.encodeComponent).join('/');
   @override

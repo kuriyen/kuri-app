@@ -48,6 +48,11 @@ abstract interface class Host {
   /// The count beside the app's name; none for 0.
   void badge(int count);
 
+  /// The time zone the device's clocks are in now, by its IANA name:
+  /// `Asia/Shanghai`. `UTC` if the device does not say. It may be another
+  /// each time it is asked: people travel.
+  String get zone;
+
   /// A few short texts kept on this device, for this app and this account
   /// only. Not for what has to last: a browser may clear it. Nor is it a
   /// safe: whatever runs in the same program can read it.

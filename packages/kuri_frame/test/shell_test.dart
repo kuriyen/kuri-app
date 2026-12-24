@@ -201,6 +201,15 @@ void main() {
     expect(find.text('chat at "c/9"'), findsOneWidget);
   });
 
+  testWidgets('an app knows which clocks the device goes by', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    final host = w.of('chat').shell.host;
+    expect(host.zone, 'UTC');
+    w.device.zone = 'Asia/Shanghai';
+    expect(host.zone, 'Asia/Shanghai');
+  });
+
   testWidgets('a visit without an address begins where the last one ended', (
     tester,
   ) async {

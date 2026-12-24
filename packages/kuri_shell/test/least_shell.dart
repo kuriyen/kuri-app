@@ -247,6 +247,8 @@ final class _AppHost implements Host {
   @override
   void badge(int count) => _shell.badges[app.id] = count;
   @override
+  String get zone => 'UTC';
+  @override
   Future<String?> kept(String key) async =>
       _shell.kept[(app.id, _account, key)];
   @override

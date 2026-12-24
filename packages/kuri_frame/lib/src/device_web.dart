@@ -51,6 +51,13 @@ class _Browser implements Device {
   @override
   set loses(bool Function()? ask) => _loses = ask;
 
+  @override
+  String get zone {
+    final said = _DateTimeFormat().resolvedOptions().timeZone;
+    // Browsers that do not know say either.
+    return said == null || said == 'Etc/Unknown' ? 'UTC' : said;
+  }
+
   /// Refused in some private windows: then nothing is kept.
   @override
   String? read(String key) {
@@ -364,4 +371,14 @@ class _Path extends _Address {
     final here = web.window.location;
     return '${here.origin}/$at${here.search}';
   }
+}
+
+@JS('Intl.DateTimeFormat')
+extension type _DateTimeFormat._(JSObject _) implements JSObject {
+  external _DateTimeFormat();
+  external _Resolved resolvedOptions();
+}
+
+extension type _Resolved._(JSObject _) implements JSObject {
+  external String? get timeZone;
 }

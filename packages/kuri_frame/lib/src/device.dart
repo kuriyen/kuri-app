@@ -18,6 +18,9 @@ abstract interface class Device {
   /// something would be lost. Then the browser asks the person.
   set loses(bool Function()? ask);
 
+  /// As [Host.zone].
+  String get zone;
+
   /// Short texts kept on this device, by [key]; null where there is none.
   String? read(String key);
   void write(String key, String? text);
@@ -60,6 +63,9 @@ class MemoryDevice implements Device {
   final ValueNotifier<bool> visible = ValueNotifier(true);
   @override
   bool Function()? loses;
+
+  @override
+  String zone = 'UTC';
 
   final Map<String, String> texts = {};
   @override

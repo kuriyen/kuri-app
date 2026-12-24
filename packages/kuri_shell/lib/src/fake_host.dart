@@ -36,6 +36,9 @@ final class FakeHost implements Host {
   final List<(String id, String place)> opened = [];
   final Map<String, Notice> notices = {};
   int count = 0;
+  @override
+  String zone = 'Asia/Shanghai';
+
   final Map<String, String> store = {};
   final List<(String name, String type, List<int> bytes)> saved = [];
 
