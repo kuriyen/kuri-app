@@ -3,6 +3,7 @@
 // two owe each other is in packages/kuri_shell.
 
 import 'dart:async';
+import 'dart:math' show max, min;
 
 import 'package:flutter/material.dart';
 import 'package:kuri_shell/kuri_shell.dart';
@@ -329,6 +330,77 @@ class _HomeShellState extends State<HomeShell> {
         )
       : Builder(builder: _running[id]!.page);
 
+  /// Those there is no room for under the page: chosen from a sheet.
+  Future<void> _more(List<Entry> rest) async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final app in rest)
+              ListTile(
+                leading: _icon(app),
+                title: Text(_name(app)),
+                selected: app.id == _at.app,
+                onTap: () => Navigator.pop(context, app.id),
+              ),
+            if (_hasSettings)
+              ListTile(
+                leading: const Icon(Icons.settings_outlined),
+                title: Text(ShellWords.of(context).settings),
+                selected: _at.app == settingsId,
+                onTap: () => Navigator.pop(context, settingsId),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen != null && mounted) _open(chosen);
+  }
+
+  /// The tabs under the page, no more of them than there is room for.
+  Widget _under(
+    BuildContext context,
+    double width,
+    List<Entry> listed,
+    int selected,
+    ValueChanged<int> select,
+  ) {
+    final all = listed.length + (_hasSettings ? 1 : 0);
+    final room = max(2, width ~/ _tabWidth);
+    final shown = all > room ? room - 1 : all;
+    final rest = listed.skip(shown).toList();
+    final waiting = rest.fold(0, (n, app) => n + (_badges[app.id] ?? 0));
+    return NavigationBar(
+      selectedIndex: min(selected, shown == all ? all - 1 : shown),
+      onDestinationSelected: (i) =>
+          i < shown ? select(i) : unawaited(_more(rest)),
+      destinations: [
+        for (final app in listed.take(shown))
+          NavigationDestination(icon: _icon(app), label: _name(app)),
+        if (shown < all)
+          NavigationDestination(
+            icon: Badge.count(
+              count: waiting,
+              isLabelVisible: waiting > 0,
+              child: const Icon(Icons.more_horiz),
+            ),
+            label: ShellWords.of(context).more,
+          )
+        else if (_hasSettings)
+          NavigationDestination(
+            icon: const Icon(Icons.settings_outlined),
+            label: ShellWords.of(context).settings,
+          ),
+      ],
+    );
+  }
+
+  /// What a tab under the page needs for its name to be read.
+  static const _tabWidth = 64;
+
   @override
   Widget build(BuildContext context) {
     if (_me == null) return const SizedBox.shrink();
@@ -376,19 +448,7 @@ class _HomeShellState extends State<HomeShell> {
           return Column(
             children: [
               Expanded(child: SafeArea(bottom: false, child: body)),
-              NavigationBar(
-                selectedIndex: selected,
-                onDestinationSelected: select,
-                destinations: [
-                  for (final app in listed)
-                    NavigationDestination(icon: _icon(app), label: _name(app)),
-                  if (_hasSettings)
-                    NavigationDestination(
-                      icon: const Icon(Icons.settings_outlined),
-                      label: ShellWords.of(context).settings,
-                    ),
-                ],
-              ),
+              _under(context, box.maxWidth, listed, selected, select),
             ],
           );
         }
@@ -398,6 +458,7 @@ class _HomeShellState extends State<HomeShell> {
               NavigationRail(
                 selectedIndex: selected,
                 labelType: NavigationRailLabelType.all,
+                scrollable: true,
                 onDestinationSelected: select,
                 trailing: Column(children: widget.beside),
                 destinations: [

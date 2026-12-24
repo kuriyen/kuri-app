@@ -228,6 +228,77 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('tabs that have no room under the page are a press away', (
+    tester,
+  ) async {
+    final w = _World();
+    // Room for three, and there are four.
+    await w.show(tester, width: 200);
+    expect(find.text('LIBRARY'), findsOneWidget);
+    expect(find.text('CHAT'), findsOneWidget);
+    expect(find.text('STUDIO'), findsNothing);
+    expect(find.text('Settings'), findsNothing);
+    int selected() =>
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+    expect(selected(), 0);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('STUDIO'), findsOneWidget);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('the shell\'s own'), findsOneWidget);
+    expect(selected(), 2);
+    // Closed without a choice, one stays where one was.
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(100, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('the shell\'s own'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('CHAT'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('chat at ""'), findsOneWidget);
+    expect(selected(), 1);
+    w.device.history.back();
+    await tester.pumpAndSettle();
+    expect(find.text('the shell\'s own'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('what waits in an app without a tab is on the last', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester, width: 128);
+    w.of('library').shell.host.badge(1);
+    expect(w.started.map((p) => p.id), contains('chat'));
+    w.of('chat').shell.host.badge(3);
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsOneWidget);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsNWidgets(2));
+    await tester.tap(find.text('CHAT'));
+    await tester.pumpAndSettle();
+    expect(find.text('chat at ""'), findsOneWidget);
+  });
+
+  testWidgets('tabs beside a low page can be gone through', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    tester.view.physicalSize = const Size(1000, 180);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Settings'));
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('the shell\'s own'), findsOneWidget);
+  });
+
   testWidgets('an app calls the contracts it said, and no other', (
     tester,
   ) async {

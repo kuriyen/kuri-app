@@ -23,7 +23,9 @@ HomeShell(
 server answers `/chat/c/…` with it. A `ShellExit` says which apps would lose
 something if the person went now, and has them save it first.
 
-- `lib/src/shell.dart`: the tabs, and the `Host` each app has.
+- `lib/src/shell.dart`: the tabs, and the `Host` each app has. Under a narrow
+  page there are as many tabs as have room; the others are behind the last,
+  "More", which counts what waits in them.
 - `lib/src/trail.dart`: where the person is, and the browser's history under
   it: `#/APP/PLACE`, or `/APP/PLACE`.
 - `lib/src/device.dart`, `device_web.dart`: what it needs of a browser: files
