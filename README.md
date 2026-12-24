@@ -15,7 +15,8 @@ and its history here is that front end's.
   around it ask of each other ([its README](packages/kuri_shell/README.md)),
   so that one app runs in more than one shell; `kuri_library`
   ([its README](packages/kuri_library/README.md)), `kuri_chat`
-  ([its README](packages/kuri_chat/README.md)) and `kuri_drive`
+  ([its README](packages/kuri_chat/README.md)), `kuri_calendar`
+  ([its README](packages/kuri_calendar/README.md)) and `kuri_drive`
   ([its README](packages/kuri_drive/README.md)) are such apps; `kuri_frame` is
   such a shell ([its README](packages/kuri_frame/README.md)); `kuri_home`
   pairs a browser, keeps its connection and speaks to the home's services;
