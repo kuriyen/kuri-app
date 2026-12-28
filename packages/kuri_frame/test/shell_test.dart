@@ -287,6 +287,46 @@ void main() {
     expect(find.text('chat at ""'), findsOneWidget);
   });
 
+  testWidgets('the sheet of the others goes with whoever opened it', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester, width: 128);
+    Future<void> more() async {
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+    }
+
+    await more();
+    w.who.sign(_bo);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    await more();
+    // And with the shell itself.
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: w.trail.navigator,
+        navigatorObservers: [w.trail.observer],
+        home: const Text('elsewhere'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeShell), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('and with nobody there, there is none', (tester) async {
+    final w = _World();
+    await w.show(tester, width: 128);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    w.who.sign(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
   testWidgets('tabs beside a low page can be gone through', (tester) async {
     final w = _World();
     await w.show(tester);

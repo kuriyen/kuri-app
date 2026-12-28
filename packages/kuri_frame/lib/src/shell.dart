@@ -203,6 +203,8 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _end() {
+    // Not at once: the tree may be going away just now.
+    if (_closeMore case final close?) scheduleMicrotask(close);
     for (final notice in [..._notices.values]) {
       notice.close();
     }
@@ -306,7 +308,7 @@ class _HomeShellState extends State<HomeShell> {
 
   void _badge(String app, int count) => setState(() => _badges[app] = count);
 
-  String _name(Entry app) =>
+  static String _name(BuildContext context, Entry app) =>
       app.names[Localizations.localeOf(context).languageCode] ??
       app.names['en']!;
 
@@ -325,38 +327,50 @@ class _HomeShellState extends State<HomeShell> {
           apps: {
             for (final app in widget.apps.whereType<KuriApp>())
               if (app.settings && _running.containsKey(app.id))
-                _name(app): _running[app.id]!.settings,
+                _name(context, app): _running[app.id]!.settings,
           },
         )
       : Builder(builder: _running[id]!.page);
+
+  /// Closes the sheet of [_more], while there is one: it is not part of the
+  /// page and would be there without it, and for whoever comes next.
+  VoidCallback? _closeMore;
 
   /// Those there is no room for under the page: chosen from a sheet.
   Future<void> _more(List<Entry> rest) async {
     final chosen = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final app in rest)
-              ListTile(
-                leading: _icon(app),
-                title: Text(_name(app)),
-                selected: app.id == _at.app,
-                onTap: () => Navigator.pop(context, app.id),
-              ),
-            if (_hasSettings)
-              ListTile(
-                leading: const Icon(Icons.settings_outlined),
-                title: Text(ShellWords.of(context).settings),
-                selected: _at.app == settingsId,
-                onTap: () => Navigator.pop(context, settingsId),
-              ),
-          ],
-        ),
-      ),
+      builder: (context) {
+        _closeMore = () {
+          if (!context.mounted) return;
+          final sheet = ModalRoute.of(context)!;
+          if (sheet.isActive) Navigator.of(context).removeRoute(sheet);
+        };
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final app in rest)
+                ListTile(
+                  leading: _icon(app),
+                  title: Text(_name(context, app)),
+                  selected: app.id == _at.app,
+                  onTap: () => Navigator.pop(context, app.id),
+                ),
+              if (_hasSettings)
+                ListTile(
+                  leading: const Icon(Icons.settings_outlined),
+                  title: Text(ShellWords.of(context).settings),
+                  selected: _at.app == settingsId,
+                  onTap: () => Navigator.pop(context, settingsId),
+                ),
+            ],
+          ),
+        );
+      },
     );
+    _closeMore = null;
     if (chosen != null && mounted) _open(chosen);
   }
 
@@ -379,7 +393,7 @@ class _HomeShellState extends State<HomeShell> {
           i < shown ? select(i) : unawaited(_more(rest)),
       destinations: [
         for (final app in listed.take(shown))
-          NavigationDestination(icon: _icon(app), label: _name(app)),
+          NavigationDestination(icon: _icon(app), label: _name(context, app)),
         if (shown < all)
           NavigationDestination(
             icon: Badge.count(
@@ -465,7 +479,7 @@ class _HomeShellState extends State<HomeShell> {
                   for (final app in listed)
                     NavigationRailDestination(
                       icon: _icon(app),
-                      label: Text(_name(app)),
+                      label: Text(_name(context, app)),
                     ),
                   if (_hasSettings)
                     NavigationRailDestination(
