@@ -212,9 +212,14 @@ This page loads them from its own `fonts/` instead
 (`web/flutter_bootstrap.js` sets `fontFallbackBaseUrl`), so it talks to no
 one but its origin and the home's relay. `tools/build-page.sh` fetches the
 files the engine names (725, about 24 MB) once into `FONT_CACHE` and copies
-them in; they are split, so a browser loads only the few it shows. The harness
-names an app in Chinese and checks that its font came from this origin:
-WenKai, or a Noto fallback from `fonts/` if WenKai is not in yet.
+them in; they are split, so a browser loads only the few it shows. Each has to
+be as `tools/fallback-fonts.sha256` has it, one in `FONT_CACHE` too: a font
+more, one less or one with other bytes fails the build, which says which it
+is. After a change of Flutter's version, `tools/fallback-fonts.sh --write
+app/build/web` writes the list anew.
+
+The harness names an app in Chinese and checks that its font came from this
+origin: WenKai, or a Noto fallback from `fonts/` if WenKai is not in yet.
 
 The page's own face is wabisabi's WenKai (`packages/kuri_look/README.md`). Its
 Latin cut, 270 KB, comes with the first frame; its cut of the hanzi in common
