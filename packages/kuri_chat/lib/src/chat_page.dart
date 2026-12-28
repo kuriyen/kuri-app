@@ -38,12 +38,14 @@ class ChatPage extends StatefulWidget {
     required this.who,
     this.atNew,
     this.atTop,
+    this.withMessage,
   });
 
   final Chats chats;
   final Who who;
   final AtNew? atNew;
   final AtTop? atTop;
+  final WithMessage? withMessage;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -231,6 +233,7 @@ class _ChatPageState extends State<ChatPage> {
             talk: talk,
             to: to,
             atNew: widget.atNew,
+            withMessage: widget.withMessage,
             // The place is the conversation's from then on: named again, the
             // message is gone to again.
             onThere: () {

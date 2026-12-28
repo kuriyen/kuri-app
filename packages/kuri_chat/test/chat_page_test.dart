@@ -1313,6 +1313,54 @@ void main() {
     expect(find.byIcon(Icons.info_outline), findsOneWidget);
   });
 
+  shows('has in the menu of a message what a shell puts there', (tester) async {
+    final told = <MeantMessage>[], asked = <String>[];
+    final app = chatWith(
+      withMessage: (shell) => (context, meant) {
+        asked.add(meant.message);
+        return [
+          if (meant.by != 'ana')
+            (
+              icon: Icons.flag_outlined,
+              label: 'Keep',
+              onPressed: () => told.add(meant),
+            ),
+        ];
+      },
+    );
+    late String theirs, mine;
+    final page = await open(
+      tester,
+      app: app,
+      before: (home) {
+        household(home);
+        theirs = home.say(direct, 'bo', 'milk\nand bread');
+        mine = home.say(direct, 'ana', 'mine');
+      },
+    );
+    await page.tap('Bo');
+    await page.choose('milk\nand bread', 'Keep');
+    expect(told.single, (
+      conversation: direct,
+      message: theirs,
+      by: 'bo',
+      text: 'milk\nand bread',
+    ));
+    await tester.longPress(message('mine').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Keep'), findsNothing);
+
+    // Of one that was taken back nothing is left to do something with.
+    expect(asked, contains(mine));
+    await page.tap('Take back');
+    asked.clear();
+    await tester.longPress(find.text('Took this message back.').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Answer'), findsOneWidget);
+    expect(asked, isNot(contains(mine)));
+  });
+
   testWidgets('it runs as a program by itself', (tester) async {
     await tester.pumpWidget(const ChatAlone());
     await tester.pumpAndSettle();

@@ -12,10 +12,11 @@ import 'src/chat_page.dart';
 import 'src/chats.dart';
 import 'src/parts.dart' show previewOf;
 import 'src/strings.dart';
-import 'src/talk_view.dart' show AtNew;
+import 'src/talk_view.dart' show AtNew, WithMessage;
 
 export 'src/chat_page.dart' show Among, AtTop;
-export 'src/talk_view.dart' show AtNew;
+export 'src/talk_view.dart'
+    show AtNew, MeantMessage, MessageChoice, WithMessage;
 
 /// Its places: `c/ID`, a conversation, and `with/DOT`, the direct one with
 /// somebody, whose id is written as in an address.
@@ -30,11 +31,13 @@ const chatApp = KuriApp(
 
 /// [chatApp], where the shell has something of its own to offer in a
 /// conversation: [atNew] stands on the line where the messages begin that the
-/// person has not read, and [atTop] beside what the conversation is called.
+/// person has not read, [atTop] beside what the conversation is called, and
+/// what [withMessage] gives is in the menu of a message.
 /// What they call, if they call anything, is in [contracts].
 KuriApp chatWith({
   AtNew Function(Shell shell)? atNew,
   AtTop Function(Shell shell)? atTop,
+  WithMessage Function(Shell shell)? withMessage,
   Set<String> contracts = const {},
 }) => KuriApp(
   id: chatApp.id,
@@ -42,12 +45,16 @@ KuriApp chatWith({
   icon: chatApp.icon,
   contracts: {...chatApp.contracts, ...contracts},
   small: chatApp.small,
-  start: (shell) =>
-      _Chat(shell, atNew: atNew?.call(shell), atTop: atTop?.call(shell)),
+  start: (shell) => _Chat(
+    shell,
+    atNew: atNew?.call(shell),
+    atTop: atTop?.call(shell),
+    withMessage: withMessage?.call(shell),
+  ),
 );
 
 class _Chat extends Running {
-  _Chat(this._shell, {this.atNew, this.atTop}) {
+  _Chat(this._shell, {this.atNew, this.atTop, this.withMessage}) {
     // From the start, and not once it is shown: whoever writes to the person
     // is told of meanwhile, in the language of the device until there is a
     // page that has one.
@@ -60,11 +67,17 @@ class _Chat extends Running {
   final Shell _shell;
   final AtNew? atNew;
   final AtTop? atTop;
+  final WithMessage? withMessage;
   late final _chats = Chats(_shell);
 
   @override
-  Widget page(BuildContext context) =>
-      ChatPage(chats: _chats, who: _shell.who, atNew: atNew, atTop: atTop);
+  Widget page(BuildContext context) => ChatPage(
+    chats: _chats,
+    who: _shell.who,
+    atNew: atNew,
+    atTop: atTop,
+    withMessage: withMessage,
+  );
 
   @override
   bool get loses => _chats.sending;

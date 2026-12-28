@@ -71,6 +71,24 @@ final class _OnItsWay extends _Row {
 typedef AtNew =
     Widget? Function(BuildContext context, String conversation, int fresh);
 
+/// A message, as a shell is told of it: who said it, and its words as one
+/// would copy them.
+typedef MeantMessage = ({
+  String conversation,
+  String message,
+  String by,
+  String text,
+});
+
+/// One more thing that may be done with a message, in its menu.
+typedef MessageChoice = ({IconData icon, String label, VoidCallback onPressed});
+
+/// What a shell lets one do with a message beside what the chat does; none
+/// for one that it has nothing for. It is not asked of one that was taken
+/// back.
+typedef WithMessage =
+    List<MessageChoice> Function(BuildContext context, MeantMessage meant);
+
 class TalkView extends StatefulWidget {
   const TalkView({
     super.key,
@@ -79,6 +97,7 @@ class TalkView extends StatefulWidget {
     this.to,
     this.onThere,
     this.atNew,
+    this.withMessage,
   });
 
   final Chats chats;
@@ -91,6 +110,7 @@ class TalkView extends StatefulWidget {
   final VoidCallback? onThere;
 
   final AtNew? atNew;
+  final WithMessage? withMessage;
 
   @override
   State<TalkView> createState() => _TalkViewState();
@@ -557,6 +577,7 @@ class _TalkViewState extends State<TalkView> {
           _changing = message;
         }),
         act: _try,
+        withMessage: widget.withMessage,
       ),
       _OnItsWay(:final unsent) => _UnsentRow(
         key: row.key,
@@ -614,6 +635,7 @@ class MessageRow extends StatefulWidget {
     required this.onAnswer,
     required this.onChange,
     required this.act,
+    this.withMessage,
   });
 
   final Chats chats;
@@ -631,6 +653,7 @@ class MessageRow extends StatefulWidget {
 
   /// Does something that the home may refuse, and says so if it does.
   final Future<void> Function(Future<void> Function() what) act;
+  final WithMessage? withMessage;
 
   @override
   State<MessageRow> createState() => _MessageRowState();
@@ -665,13 +688,10 @@ class _MessageRowState extends State<MessageRow> {
     unawaited(widget.act(() => widget.talk.react(m, emoji, on: !mine)));
   }
 
-  void _copy() => unawaited(
-    Clipboard.setData(
-      ClipboardData(
-        text: typed(m.blocks, _name)?.text ?? inOneLine(m.blocks, _name),
-      ),
-    ),
-  );
+  String get _text =>
+      typed(m.blocks, _name)?.text ?? inOneLine(m.blocks, _name);
+
+  void _copy() => unawaited(Clipboard.setData(ClipboardData(text: _text)));
 
   List<Widget> _choices(ChatStrings words) {
     final mine = _chats.names.isMe(m.by);
@@ -702,6 +722,20 @@ class _MessageRowState extends State<MessageRow> {
           onPressed: _copy,
           child: Text(words.copy),
         ),
+      if (!m.recalled)
+        for (final choice
+            in widget.withMessage?.call(context, (
+                  conversation: widget.talk.id,
+                  message: m.id,
+                  by: m.by,
+                  text: _text,
+                )) ??
+                const <MessageChoice>[])
+          MenuItemButton(
+            leadingIcon: Icon(choice.icon),
+            onPressed: choice.onPressed,
+            child: Text(choice.label),
+          ),
       if (mine && !m.recalled && typed(m.blocks, _name) != null)
         MenuItemButton(
           leadingIcon: const Icon(Icons.edit_outlined),
