@@ -13,8 +13,14 @@ import 'package:kuri_shell/kuri_shell.dart';
 const group = 'group_4717499af696539679e9703a9b5f86ba';
 const direct = 'direct_968528717898afac82bb753db3eacad6';
 
-Object? golden(String name) =>
-    cbor.decode(File('test/golden/$name.cbor').readAsBytesSync()).toObject();
+/// The samples that were looked at.
+final read = <String>{};
+
+Object? golden(String name) {
+  read.add(name);
+  final bytes = File('test/golden/$name.cbor').readAsBytesSync();
+  return cbor.decode(bytes).toObject();
+}
 
 /// Answers with a sample, and keeps what it was asked.
 class Golden implements Backend {
@@ -246,6 +252,11 @@ void main() {
     ).messages(group);
     expect(page.messages.first.blocks, [...asked, const Unknown()]);
     expect(page.messages, hasLength(greaterThan(1)));
+    // Files are not sent from here yet; one that was is there, unnamed.
+    final sent = await ChatClient(
+      Golden('say.reply.files'),
+    ).say(group, id: 'm', blocks: const []);
+    expect(sent.blocks.last, isA<Unknown>());
     expect(
       await ChatClient(Golden('later.follow.event')).follow().toList(),
       isEmpty,
@@ -267,5 +278,16 @@ void main() {
         reason: 'one nobody knows yet',
       );
     }
+  });
+
+  // The last: it looks back at the others.
+  test('no sample is left out', () {
+    final all = {
+      for (final file in Directory('test/golden').listSync())
+        if (file.uri.pathSegments.last case final name
+            when name.endsWith('.cbor'))
+          name.substring(0, name.length - '.cbor'.length),
+    };
+    expect(all.difference(read), {'say.args.files'});
   });
 }

@@ -18,8 +18,14 @@ const zone = 'Asia/Shanghai';
 final monday = Day(2026, 1, 5);
 final sunday = Day(2026, 1, 11);
 
-Object? golden(String name) =>
-    cbor.decode(File('test/golden/$name.cbor').readAsBytesSync()).toObject();
+/// The samples that were looked at.
+final read = <String>{};
+
+Object? golden(String name) {
+  read.add(name);
+  final bytes = File('test/golden/$name.cbor').readAsBytesSync();
+  return cbor.decode(bytes).toObject();
+}
 
 /// Answers with a sample, and keeps what it was asked.
 class Golden implements Backend {
@@ -311,5 +317,16 @@ void main() {
         {'bad_id', 'conflict', 'bad_request', 'resume_expired', 'storage'},
       );
     }
+  });
+
+  // The last: it looks back at the others.
+  test('no sample is left out', () {
+    final all = {
+      for (final file in Directory('test/golden').listSync())
+        if (file.uri.pathSegments.last case final name
+            when name.endsWith('.cbor'))
+          name.substring(0, name.length - '.cbor'.length),
+    };
+    expect(all.difference(read), isEmpty);
   });
 }
