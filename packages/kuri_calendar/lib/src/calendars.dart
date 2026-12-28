@@ -280,6 +280,7 @@ class Calendars extends ChangeNotifier {
       ]);
       if (_done || mine != _asked) return;
       final before = _shown;
+      final late = _trouble != null;
       _loaded = true;
       _trouble = null;
       _tries = 0;
@@ -299,7 +300,7 @@ class Calendars extends ChangeNotifier {
         _besideDots.removeWhere(gone.contains);
         _keep();
       }
-      if (!setEquals(before.toSet(), _shown.toSet())) _spoil();
+      if (late || !setEquals(before.toSet(), _shown.toSet())) _spoil();
       notifyListeners();
       _sheets.values.forEach(_read);
     } on BackendError catch (e) {
@@ -328,6 +329,7 @@ class Calendars extends ChangeNotifier {
   /// change for as long as they are the ones asked for last.
   Sheet open(Day first, Day last) {
     final key = (first, last);
+    final another = _open != key;
     _open = key;
     // The one asked for last is the last to be dropped.
     final sheet = _sheets.remove(key) ?? Sheet._(first, last);
@@ -335,7 +337,9 @@ class Calendars extends ChangeNotifier {
     while (_sheets.length > _most) {
       _sheets.remove(_sheets.keys.first)!._again?.cancel();
     }
-    _read(sheet);
+    // This is asked at every frame: what failed is read again in its time, or
+    // when the person says so.
+    if (another || sheet.trouble == null) _read(sheet);
     return sheet;
   }
 
@@ -358,21 +362,47 @@ class Calendars extends ChangeNotifier {
         if (found != null && !sheet._stale) return found;
       }
     }
-    // It is on the one that it was put on, or on that of whoever is invited.
-    // Someone else's that is looked at may be shown to nobody by now.
-    final ids = {
-      if (this[event.calendar] != null) event.calendar,
-      for (final c in _mine) c.id,
-    }.take(maxAsked).toList();
-    if (ids.isEmpty) return null;
-    final times = await client.between(
-      when.first.plus(-1),
-      when.first.plus(2),
-      zone: host.zone,
-      calendars: ids,
-    );
-    return times.where(same).firstOrNull;
+    await _listed();
+    // It is on the one that it was put on, or on that of whoever is invited;
+    // the others are asked only if it is on neither, as one of them may be
+    // gone by now.
+    final near = {if (this[event.calendar] != null) event.calendar, ?own?.id};
+    final far = {for (final c in _mine) c.id}.difference(near);
+    for (final ids in [near, far]) {
+      if (ids.isEmpty) continue;
+      try {
+        final times = await client.between(
+          // There are 26 hours between the first clocks and the last.
+          when.first.plus(-2),
+          when.first.plus(2),
+          zone: host.zone,
+          calendars: ids.take(maxAsked).toList(),
+        );
+        if (times.where(same).firstOrNull case final found?) return found;
+      } on BackendError catch (e) {
+        // That says nothing of the event.
+        if (!_isGone(e)) rethrow;
+      }
+    }
+    return null;
   }
+
+  /// Once it is known which calendars there are, or that it cannot be now.
+  Future<void> _listed() async {
+    if (_loaded || _trouble != null || _done) return;
+    final known = Completer<void>();
+    void look() {
+      if (!known.isCompleted && (_loaded || _trouble != null)) known.complete();
+    }
+
+    addListener(look);
+    await known.future;
+    if (!_done) removeListener(look);
+  }
+
+  /// One of the calendars is not there any more, or not for the one here.
+  static bool _isGone(BackendError e) =>
+      e.code == 'not_found' || e.code == 'not_allowed';
 
   /// Once what is looked at was read again after a change; or was not, soon
   /// enough.
@@ -420,16 +450,22 @@ class Calendars extends ChangeNotifier {
       while (sheet._stale && !_done) {
         sheet._stale = false;
         final ids = _shown;
-        final times = ids.isEmpty
-            ? const <TimeView>[]
-            : await client.between(
-                sheet.first,
-                sheet.last,
-                zone: host.zone,
-                calendars: ids,
-              );
+        try {
+          sheet.times = ids.isEmpty
+              ? const <TimeView>[]
+              : await client.between(
+                  sheet.first,
+                  sheet.last,
+                  zone: host.zone,
+                  calendars: ids,
+                );
+        } on BackendError catch (e) {
+          if (!_isGone(e) || listEquals(ids, _shown)) rethrow;
+          // It is known by now which there are.
+          sheet._stale = true;
+          continue;
+        }
         sheet
-          ..times = times
           ..trouble = null
           .._tries = 0;
       }
@@ -438,9 +474,8 @@ class Calendars extends ChangeNotifier {
         .._stale = true
         ..trouble = e;
       if (_done) return;
-      // One of them is not there any more, or not for the one here: the list
-      // says which there are.
-      final gone = e.code == 'not_found' || e.code == 'not_allowed';
+      // The list says which there are.
+      final gone = _isGone(e);
       if (mayPass(e) || gone && sheet._tries < 3) {
         sheet._again = Timer(e.retryAfter ?? waitOf(++sheet._tries), () {
           // Reads the days, too, once it knows.
@@ -559,8 +594,12 @@ Plan eventOf(
       : now.remind;
   When when = pick(seen.what.when, was.when, now.when);
   var rule = once ? null : repeat ?? whole.repeat;
-  // By how many days this time begins later than it was to.
-  final by = when.first.since(on);
+  // By how many days this time begins later than it was to. It may have been
+  // put on another day before, alone: the others do not follow it there unless
+  // the person puts it on another now.
+  final by = when.first == (was.when == now.when ? seen.what : was).when.first
+      ? 0
+      : when.first.since(on);
   // Another of its days of the week than the first one's: that one goes along,
   // and the first stays where it is.
   final another =
@@ -573,8 +612,11 @@ Plan eventOf(
       when = when.plusDays(whole.what.when.first.since(when.first));
     } else {
       // The first is as much later, and as long.
-      when = when.plusDays(whole.what.when.first.since(on));
+      when = when.plusDays(whole.what.when.first.plus(by).since(when.first));
     }
+  }
+  if (scope == Scope.from && seen.repeats && repeat == null && !once) {
+    when = when.plusDays(on.plus(by).since(when.first));
   }
   if (scope == Scope.from && repeat == null && rule?.count != null) {
     // Those before are counted off.

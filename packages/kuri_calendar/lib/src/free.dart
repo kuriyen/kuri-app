@@ -38,8 +38,14 @@ bool? busyAt(
 }
 
 /// The first time from [from] on that is [minutes] long, from 9 to 18 on a
-/// weekday, and at which none of [all] is busy; null if none is in two weeks.
-Wall? nextFree(Iterable<List<BusyTime>> all, Wall from, int minutes) {
+/// weekday, and at which none of [all] is busy, but with the event itself,
+/// which is at [but] now; null if none is in two weeks.
+Wall? nextFree(
+  Iterable<List<BusyTime>> all,
+  Wall from,
+  int minutes, {
+  (DateTime, DateTime)? but,
+}) {
   const step = 30, open = 9 * 60, shut = 18 * 60;
   if (minutes > shut - open) return null;
   for (var n = 0; n < 14; n++) {
@@ -49,7 +55,7 @@ Wall? nextFree(Iterable<List<BusyTime>> all, Wall from, int minutes) {
     for (var at = first; at + minutes <= shut; at += step) {
       final start = localOf(Wall(day, at)),
           end = localOf(Wall(day, at + minutes));
-      if (all.every((busy) => busyAt(busy, start, end) == null)) {
+      if (all.every((busy) => busyAt(busy, start, end, but: but) == null)) {
         return Wall(day, at);
       }
     }
@@ -141,6 +147,7 @@ class _FreeListState extends State<FreeList> {
         busy.values.nonNulls,
         from,
         widget.end.since(widget.start),
+        but: widget.but,
       );
       if (at == null) {
         tell(context, words.noneFree);

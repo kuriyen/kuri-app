@@ -120,6 +120,41 @@ void main() {
     expect((await calendars.timeOf(event))?.brief?.title, 'Mine');
   });
 
+  test('when it is here, whatever else is hidden, gone or far off', () async {
+    final family = all.make('bo', 'Family');
+    all.calendars[family]!.shared['ana'] = Level.read;
+    all.add(
+      'ana',
+      Plan(
+        What(
+          when: Timed(
+            Wall(day, 20 * 60),
+            Wall(day, 21 * 60),
+            'America/New_York',
+          ),
+          title: 'Call',
+        ),
+      ),
+    );
+    // Asked before it is known which calendars there are.
+    calendars = Calendars(
+      Shell(who: FakeHousehold('ana'), backend: ana, host: host),
+      now: () => DateTime(2026, 12, 24, 8),
+    )..start();
+    addTearDown(calendars.stop);
+    final event = await calendars.client.get(ownOf('ana'), 'e2');
+    final time = await calendars.timeOf(event);
+    expect('${time!.spans.$1}', '2026-12-25');
+    for (final c in [...calendars.mine]) {
+      calendars.show(c.id, false);
+    }
+    // Not told of yet.
+    all.calendars.remove(family);
+    expect((await calendars.timeOf(event))?.spans.$1, time.spans.$1);
+    final asked = ana.last('calendar.between');
+    expect((asked['first'], asked['last']), ('2026-12-22', '2026-12-26'));
+  });
+
   test('who shows theirs no more is not looked at, and can be again', () async {
     await open();
     calendars.lookAt('bo', true);
@@ -251,6 +286,34 @@ void main() {
       expect('${event.plan.repeat!.last}', '2026-12-28');
     });
 
+    test(
+      'one that is on another day alone leaves the others on theirs',
+      () async {
+        // The one of Thursday is on Friday.
+        event.once[day] = event.plan.what.copy(
+          when: event.plan.what.when.plusDays(
+            day.plus(1).since(event.plan.what.when.first),
+          ),
+        );
+        final e = await seen(day);
+        expect('${e.what.when.first}', '2026-12-25');
+        final hour = later(e.what, 60);
+        var to = eventOf(e, e.what, hour, scope: Scope.all, on: day);
+        expect('${(to.what.when as Timed).start}', '2026-12-22T10:00:00');
+        expect(to.repeat, weekly);
+        for (final now in [hour, e.what.copy(title: 'Shorter')]) {
+          to = eventOf(e, e.what, now, scope: Scope.from, on: day);
+          expect('${to.what.when.first}', '2026-12-24');
+          expect(to.repeat!.weekdays, [2, 4]);
+        }
+        // Put on yet another day, they go there too.
+        final on = later(e.what, minutesOfDay);
+        to = eventOf(e, e.what, on, scope: Scope.from, on: day);
+        expect('${to.what.when.first}', '2026-12-26');
+        expect(to.repeat!.weekdays, [2, 6]);
+      },
+    );
+
     test('only what they changed, on top of what others did', () async {
       final before = await seen(day);
       all.at('ana');
@@ -308,6 +371,10 @@ void main() {
     );
     expect(busyAt(busy, ten, DateTime(2026, 12, 24, 11)), isNull);
     expect(busyAt(busy, nine, ten, but: (nine, ten)), isNull);
+    expect(
+      nextFree([busy], Wall(day, 9 * 60 + 30), 60, but: (nine, ten)),
+      Wall(day, 9 * 60 + 30),
+    );
   });
 
   test('the next time that all are free', () {
@@ -419,6 +486,53 @@ void main() {
       who.come();
       await quiet(20);
       expect([for (final t in coming.unanswered) t.brief!.title], ['Tiles']);
+    });
+
+    test('late, who is here is told what they missed, and no more', () async {
+      host
+        ..seen.value = false
+        ..store['reminded'] =
+            '${DateTime(2026, 12, 24, 7).millisecondsSinceEpoch}';
+      all
+        ..on('ana', day, 9, 'Soon', remind: [90])
+        ..on('bo', day, 11, 'Tiles', guests: ['ana']);
+      final who = _Later();
+      calendars = Calendars(
+        Shell(who: who, backend: ana, host: host),
+        now: () => now,
+      );
+      coming = Coming(
+        calendars,
+        telling: tellingOf(CalendarStrings.en, calendars),
+      );
+      calendars.start();
+      addTearDown(() {
+        coming.stop();
+        calendars.stop();
+      });
+      await quiet(20);
+      who.come();
+      await quiet(20);
+      expect([for (final n in host.notices.values) n.title], ['Soon']);
+      expect(host.count, 1);
+    });
+
+    test('put off or declined, it is not said to be soon', () async {
+      host.store['reminded'] =
+          '${DateTime(2026, 12, 24, 7).millisecondsSinceEpoch}';
+      final off = all.on('ana', day, 9, 'Off', remind: [90]);
+      final no = all.on('bo', day, 9, 'No', guests: ['ana'], remind: [90]);
+      final kept = all.on('ana', day, 9, 'Kept', remind: [90]);
+      await watch();
+      expect(coming.reminded, hasLength(3));
+      off.plan = Plan(
+        off.plan.what.copy(when: (off.plan.what.when as Timed).plus(300)),
+      );
+      no.answers['ana'] = Reply.no;
+      kept.plan = Plan(kept.plan.what.copy(title: 'Now so'));
+      all.tell(list: false);
+      await quiet(1100);
+      expect([for (final t in coming.reminded) t.brief!.title], ['Now so']);
     });
 
     test('what one is invited to, until it is answered', () async {

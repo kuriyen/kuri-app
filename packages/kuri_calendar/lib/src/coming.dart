@@ -77,9 +77,7 @@ class Coming extends ChangeNotifier {
   String? _whose;
 
   void _named() {
-    if (_times != null && calendars.names.me?.id != _whose) {
-      _soon(Duration.zero);
-    }
+    if (calendars.names.me?.id != _whose) _soon(Duration.zero);
   }
 
   void _soon(Duration wait) {
@@ -93,13 +91,15 @@ class Coming extends ChangeNotifier {
   }
 
   Future<void> _read() async {
-    if (_done || _reading || !calendars.loaded) return;
+    final me = calendars.names.me?.id;
+    // Of nobody nothing is known, not even that there is nothing.
+    if (_done || _reading || !calendars.loaded || me == null) return;
+    _whose = me;
     _reading = true;
     _stale = false;
     var next = _longest;
     try {
       _until ??= await _kept();
-      final me = _whose = calendars.names.me?.id;
       final today = calendars.today;
       final own = [
         for (final c in calendars.mine)
@@ -114,8 +114,11 @@ class Coming extends ChangeNotifier {
               calendars: own,
             );
       if (_done) return;
-      if (calendars.names.me?.id != me) _stale = true;
-      _take(times);
+      if (calendars.names.me?.id == me) {
+        _take(times);
+      } else {
+        _stale = true;
+      }
     } on BackendError {
       next = const Duration(minutes: 1);
     } finally {
@@ -156,15 +159,18 @@ class Coming extends ChangeNotifier {
     _unanswered = [...asked.values];
     _host.badge(asked.length);
     // What is not on any more is not to be reminded of.
-    final there = {for (final t in times) t.key};
+    final there = {for (final t in times) t.key: t};
     for (final key in [..._told]) {
-      if (there.contains(key)) continue;
+      if (there.containsKey(key)) continue;
       _told.remove(key);
       _host.withdraw(key);
     }
     _reminded = [
       for (final t in _reminded)
-        if (there.contains(t.key)) t,
+        // Put off, it is reminded of again when it is time.
+        if (there[t.key] case final now?
+            when now.brief?.answer != Reply.no && !now.start.isAfter(t.start))
+          now,
     ];
     _tell();
     notifyListeners();

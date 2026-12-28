@@ -829,7 +829,9 @@ class _EventFormState extends State<_EventForm> {
                   ),
                   _row(
                     Icons.calendar_today_outlined,
-                    widget.seen != null || writable.length < 2
+                    widget.seen != null ||
+                            writable.length < 2 &&
+                                writable.every((c) => c.id == _calendar)
                         ? Padding(
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             child: Text(

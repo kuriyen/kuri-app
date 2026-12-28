@@ -53,7 +53,11 @@ class _RepeatFormState extends State<_RepeatForm> {
       : _from.last != null
       ? _Until.date
       : _Until.never;
-  late Day _last = _from.last ?? widget.first.plusMonths(3);
+  late Day _last = switch (_from.last) {
+    null => widget.first.plusMonths(3),
+    // One time alone may have been put behind the last.
+    final last => last < widget.first ? widget.first : last,
+  };
 
   @override
   void dispose() {

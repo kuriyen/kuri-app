@@ -59,6 +59,10 @@ class _EventPanelState extends State<EventPanel> {
 
   EventView? _event;
 
+  /// The time of it that is shown: one that was answered for alone, if none
+  /// was asked for.
+  late Day? _on = widget.on;
+
   /// When it is on the clocks here; not known for one set in another zone and
   /// on none of the calendars of the one here.
   TimeView? _time;
@@ -93,15 +97,9 @@ class _EventPanelState extends State<EventPanel> {
         final event = await _calendars.client.get(
           widget.calendar,
           widget.event,
-          on: widget.on,
+          on: _on,
         );
-        TimeView? time;
-        try {
-          time = await _calendars.timeOf(event);
-        } on BackendError catch (e) {
-          // That says nothing of the event, which was read.
-          if (e.code != 'not_found') rethrow;
-        }
+        final time = await _calendars.timeOf(event);
         if (!mounted) return;
         final first = _event == null;
         setState(() {
@@ -144,7 +142,12 @@ class _EventPanelState extends State<EventPanel> {
       if (scope == null || !mounted) return;
       if (scope == Scope.one) on = e.on ?? e.event.what.when.first;
     }
-    await _try(() => _calendars.answer(e, reply, id: newId(), on: on));
+    await _try(() async {
+      await _calendars.answer(e, reply, id: newId(), on: on);
+      if (on == null || on == _on || !mounted) return;
+      _on = on;
+      unawaited(_read());
+    });
   }
 
   Future<void> _delete(EventView e) async {
@@ -188,7 +191,7 @@ class _EventPanelState extends State<EventPanel> {
           back: widget.onClose,
           backTo: words.close,
           actions: [
-            if (e != null && _trouble == null) ...[
+            if (e != null && _trouble?.code != 'not_found') ...[
               if (e.change)
                 IconButton(
                   tooltip: words.edit,
@@ -227,9 +230,36 @@ class _EventPanelState extends State<EventPanel> {
               again: _read,
             ),
             (_, null) => const Center(child: CircularProgressIndicator()),
-            (_, final e?) => ListenableBuilder(
-              listenable: Listenable.merge([_calendars, _calendars.names]),
-              builder: (context, _) => _all(context, words, e),
+            (final trouble, final e?) => Column(
+              children: [
+                if (trouble != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            words.why(trouble),
+                            style: small(context),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _read,
+                          child: Text(words.tryAgain),
+                        ),
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([
+                      _calendars,
+                      _calendars.names,
+                    ]),
+                    builder: (context, _) => _all(context, words, e),
+                  ),
+                ),
+              ],
             ),
           },
         ),

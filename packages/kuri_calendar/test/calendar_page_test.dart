@@ -439,6 +439,61 @@ void main() {
     );
   });
 
+  testPage('what cannot be read is asked for in its time', (tester) async {
+    all.on('ana', day, 11, 'Dentist');
+    await open(tester);
+    int asked() => ana.count('calendar.between');
+    for (final (code, least) in [('unavailable', 2), ('denied', 0)]) {
+      ana.fails['calendar.between'] = BackendError(code);
+      all.tell(list: false);
+      await tester.pump();
+      await tester.pump();
+      final before = asked();
+      for (var n = 0; n < 30; n++) {
+        calendars.paint('own_ana', n);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(asked() - before, inInclusiveRange(least, 4), reason: code);
+      ana.fails.clear();
+      all.tell(list: false);
+      await tester.pumpAndSettle();
+      expect(on('Dentist'), findsOneWidget);
+    }
+  });
+
+  testPage('one that was read stays, though it is not read again', (
+    tester,
+  ) async {
+    all.on('ana', day, 11, 'Dentist');
+    await open(tester, place: 'e/own_ana/e1');
+    ana.fails['calendar.get'] = BackendError('timeout');
+    all.tell(list: false);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(en.edit), findsOneWidget);
+    ana.fails.clear();
+    await press(tester, find.text(en.tryAgain));
+    expect(find.text(en.tryAgain), findsNothing);
+  });
+
+  testPage('answered for one time alone, that one is shown', (tester) async {
+    all.on(
+      'bo',
+      day,
+      11,
+      'Tea',
+      guests: ['ana'],
+      repeat: const Repeat(Every.day),
+    );
+    await open(tester, place: 'e/own_bo/e1');
+    await press(tester, find.text(en.reply(Reply.yes)));
+    await press(tester, find.text(en.scope(Scope.one)));
+    expect(sent('answer')['on'], '2026-12-24');
+    expect(
+      find.widgetWithText(FilledButton, en.reply(Reply.yes)),
+      findsOneWidget,
+    );
+  });
+
   testPage('one that takes no time says that, and not that it is private', (
     tester,
   ) async {
@@ -468,6 +523,22 @@ void main() {
           .onPressed,
       isNull,
     );
+  });
+
+  testPage('and only one’s own is left', (tester) async {
+    final family = all.make('ana', 'Family');
+    await open(tester);
+    await press(tester, find.text(en.newEvent));
+    await press(tester, find.byType(DropdownButton<String>));
+    await press(tester, find.text('Family').last);
+    await tester.enterText(find.widgetWithText(TextField, en.title), 'Tea');
+    all.calendars.remove(family);
+    all.tell();
+    await tester.pumpAndSettle();
+    await press(tester, find.byType(DropdownButton<String>));
+    await press(tester, find.text('Ana').last);
+    await press(tester, find.text(en.save));
+    expect(sent('add')['calendar'], 'own_ana');
   });
 
   testPage('who comes is not changed for one time alone', (tester) async {
