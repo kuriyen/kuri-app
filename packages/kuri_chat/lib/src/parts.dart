@@ -108,8 +108,14 @@ class _SaidState extends State<Said> {
         return TextSpan(text: text);
       case Call(:final dot):
         final name = widget.names.of(dot);
+        final tell = WhoIs.of(context);
         return TextSpan(
           text: '@$name',
+          mouseCursor: tell == null ? null : SystemMouseCursors.click,
+          recognizer: tell == null
+              ? null
+              : ((_taps['@$dot'] ??= TapGestureRecognizer())
+                  ..onTap = () => tell(dot)),
           style: widget.names.isMe(dot)
               ? called.copyWith(
                   backgroundColor: wab.accentColor.withValues(alpha: 0.4),

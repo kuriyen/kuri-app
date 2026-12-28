@@ -8,3 +8,4 @@ export 'src/backend.dart';
 export 'src/host.dart';
 export 'src/value.dart';
 export 'src/who.dart';
+export 'src/who_is.dart';

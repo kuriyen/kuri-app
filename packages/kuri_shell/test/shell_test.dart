@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_shell/kuri_shell.dart';
 import 'package:kuri_shell/testing.dart';
@@ -35,6 +36,41 @@ class Probe extends Running {
 }
 
 void main() {
+  testWidgets('someone is told of where the shell knows them', (tester) async {
+    final told = <String>[];
+    Widget page(Widget Function(Widget child) over) => MaterialApp(
+      home: over(
+        const Row(
+          children: [
+            Someone(dot: 'bo', sign: true, child: Icon(Icons.person)),
+            Someone(dot: 'bo', child: Text('Bo')),
+            Someone(dot: null, child: Text('nobody')),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(page((child) => child));
+    await tester.tap(find.text('Bo'));
+    expect(find.byType(InkWell), findsNothing);
+
+    await tester.pumpWidget(
+      page((child) => WhoIs(tell: (_, dot) => told.add(dot), child: child)),
+    );
+    await tester.tap(find.byIcon(Icons.person));
+    await tester.tap(find.text('Bo'));
+    await tester.tap(find.text('nobody'));
+    expect(told, ['bo', 'bo']);
+    // The sign is no stop of its own beside the name.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(told, hasLength(3));
+    expect(Focus.of(tester.element(find.text('Bo'))).hasPrimaryFocus, isTrue);
+    expect(
+      tester.getSemantics(find.text('Bo')),
+      isSemantics(label: 'Bo', isButton: true, hasTapAction: true),
+    );
+  });
+
   final started = <String, List<Probe>>{};
   KuriApp app(String id, {bool small = false}) => KuriApp(
     id: id,

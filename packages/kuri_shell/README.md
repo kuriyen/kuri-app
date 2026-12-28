@@ -22,6 +22,10 @@ What the shell gives an app when it starts it:
 - `Host`: its place in the address, the other apps, its window, notices, and
   files in and out.
 
+A shell that can say more of someone than their name puts a `WhoIs` over its
+apps. A name or a sign in an app is a `Someone`, which can be pressed there, and
+is no more than a name where the shell cannot.
+
 The app shows whatever its place says, so the same package runs as a tab, in
 a window, or as a program by itself. One that may do what the shell's program
 must not is no `KuriApp` but an `Elsewhere`: the shell only opens it.

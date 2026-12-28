@@ -345,8 +345,15 @@ class _About extends StatelessWidget {
                           left: 24,
                           right: 12,
                         ),
-                        leading: Sign(dot: dot),
-                        title: Text(name),
+                        leading: Someone(
+                          dot: id,
+                          sign: true,
+                          child: Sign(dot: dot),
+                        ),
+                        title: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Someone(dot: id, child: Text(name)),
+                        ),
                         subtitle: notes.isEmpty
                             ? null
                             : Text(

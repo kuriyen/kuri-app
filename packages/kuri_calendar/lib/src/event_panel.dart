@@ -384,10 +384,13 @@ class _EventPanelState extends State<EventPanel> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      e.organiser == me
-                          ? '$organiser (${words.you})'
-                          : organiser,
+                    Someone(
+                      dot: e.organiser,
+                      child: Text(
+                        e.organiser == me
+                            ? '$organiser (${words.you})'
+                            : organiser,
+                      ),
                     ),
                     Text(words.organiser, style: small(context)),
                     if (e.left)
@@ -422,14 +425,24 @@ class _EventPanelState extends State<EventPanel> {
                           padding: const EdgeInsets.symmetric(vertical: 3),
                           child: Row(
                             children: [
-                              Sign(dot: names[dot], size: 24),
+                              Someone(
+                                dot: dot,
+                                sign: true,
+                                child: Sign(dot: names[dot], size: 24),
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(
-                                  dot == me
-                                      ? '${names.of(dot)} (${words.you})'
-                                      : names.of(dot),
-                                  overflow: TextOverflow.ellipsis,
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Someone(
+                                    dot: dot,
+                                    child: Text(
+                                      dot == me
+                                          ? '${names.of(dot)} (${words.you})'
+                                          : names.of(dot),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),

@@ -197,7 +197,11 @@ class _ChatPageState extends State<ChatPage> {
       children: [
         _Bar(
           onBack: wide ? null : _back,
-          sign: Sign(dot: other, group: c.isGroup, size: 32),
+          sign: Someone(
+            dot: other?.id,
+            sign: true,
+            child: Sign(dot: other, group: c.isGroup, size: 32),
+          ),
           title: _chats.titleOf(c),
           under: c.isGroup
               ? words.people(c.members.length)

@@ -769,9 +769,12 @@ class _MessageRowState extends State<MessageRow> {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                Text(
-                  dot?.name ?? '',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                Someone(
+                  dot: dot?.id,
+                  child: Text(
+                    dot?.name ?? '',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
                 if (dot?.kind == DotKind.agent)
                   Text(
@@ -850,7 +853,13 @@ class _MessageRowState extends State<MessageRow> {
             children: [
               SizedBox(
                 width: _signSize,
-                child: widget.named ? Sign(dot: dot, size: _signSize) : null,
+                child: widget.named
+                    ? Someone(
+                        dot: dot?.id,
+                        sign: true,
+                        child: Sign(dot: dot, size: _signSize),
+                      )
+                    : null,
               ),
               const SizedBox(width: _signGap),
               Expanded(child: body),

@@ -742,6 +742,7 @@ void main() {
     addTearDown(tester.view.reset);
     all.on('bo', day, 11, 'Tiles', guests: ['ana', 'cy']);
     final told = <Meant>[];
+    final asked = <String>[];
     final app = calendarWith(
       contracts: const {'meet/1'},
       withEvent: (shell) =>
@@ -756,9 +757,12 @@ void main() {
       MaterialApp(
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: wabLight,
-        home: Alone(
-          app,
-          shell: Shell(who: FakeHousehold('ana'), backend: ana, host: host),
+        home: WhoIs(
+          tell: (_, dot) => asked.add(dot),
+          child: Alone(
+            app,
+            shell: Shell(who: FakeHousehold('ana'), backend: ana, host: host),
+          ),
         ),
       ),
     );
@@ -766,6 +770,11 @@ void main() {
     await press(tester, find.text('Meet'));
     expect(told.single.people, ['bo', 'ana', 'cy']);
     expect((told.single.calendar, told.single.event), ('own_bo', 'e1'));
+    // And who organises it and who is invited, where the shell knows.
+    for (final someone in tester.widgetList<Someone>(find.byType(Someone))) {
+      await press(tester, find.byWidget(someone));
+    }
+    expect(asked, ['bo', 'ana', 'ana', 'cy', 'cy']);
     await tester.pumpWidget(const SizedBox());
   });
 

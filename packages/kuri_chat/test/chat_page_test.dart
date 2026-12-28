@@ -75,6 +75,7 @@ Future<Page> open(
   TargetPlatform platform = TargetPlatform.linux,
   void Function(FakeChat home)? before,
   KuriApp app = chatApp,
+  void Function(String dot)? tell,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -93,6 +94,9 @@ Future<Page> open(
       locale: locale,
       supportedLocales: const [Locale('en'), Locale('zh')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => tell == null
+          ? child!
+          : WhoIs(tell: (_, dot) => tell(dot), child: child!),
       home: Scaffold(
         body: Row(
           children: [
@@ -490,6 +494,45 @@ void main() {
   });
 
   group('messages', () {
+    shows('who speaks or is called can be asked about', (tester) async {
+      final told = <String>[];
+      final page = await open(
+        tester,
+        tell: told.add,
+        before: (home) {
+          household(home);
+          home.say(
+            trip,
+            'bo',
+            '',
+            blocks: [
+              {'type': 'mention', 'dot': 'cy'},
+              {'type': 'text', 'text': ' look'},
+            ],
+          );
+        },
+      );
+      page.host.go('c/$trip');
+      await tester.pumpAndSettle();
+      final row = find.ancestor(
+        of: message('look'),
+        matching: find.byType(MessageRow),
+      );
+      await tester.tap(find.descendant(of: row, matching: find.byType(Sign)));
+      await tester.tap(find.descendant(of: row, matching: find.text('Bo')));
+      await tester.tapOnText(
+        find.textRange.ofSubstring('@Cy', descendentOf: row),
+      );
+      expect(told, ['bo', 'bo', 'cy']);
+      told.clear();
+      await tester.tap(find.byTooltip('Who is here'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(ListTile), matching: find.text('Cy')),
+      );
+      expect(told, ['cy']);
+    });
+
     shows('the shell may offer something where the new ones begin', (
       tester,
     ) async {
