@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cbor/cbor.dart';
@@ -235,6 +236,44 @@ void main() {
         expect(heard.errors, isEmpty);
       });
     }
+
+    // The home's own samples: `samples/chat/follow.stream.bin` of kuri-dot, and
+    // `later.follow.event.cbor`.
+    test('of the home\'s chat is read as it wrote it', () {
+      Uint8List sample(String name) =>
+          File('test/golden/chat_follow_$name').readAsBytesSync();
+      final heard = _hear(
+        _Streams([FakeStream(sample('stream.bin'), chunk: 7)]),
+      );
+      const direct = 'direct_968528717898afac82bb753db3eacad6';
+      const group = 'group_4717499af696539679e9703a9b5f86ba';
+      expect(heard.events.map((e) => (e.kind, e.resume)), [
+        ('ready', '15'),
+        ('conversation', '16.$direct'),
+        ('heartbeat', '16.$direct'),
+        ('left', '17.$group'),
+      ]);
+      expect(heard.events.last.data, {'conversation': group});
+      expect(heard.errors.single, _refused('not_member'));
+      expect(heard.done, isTrue);
+
+      // One that this app does not know yet moves it on all the same.
+      final later = _hear(
+        _Streams([
+          FakeStream(
+            _frames([
+              _ready('8'),
+              cbor.decode(sample('later.cbor')).toObject(),
+            ]),
+            holds: true,
+          ),
+        ]),
+      );
+      expect(later.events.map((e) => (e.kind, e.resume)), [
+        ('ready', '8'),
+        ('later', '9'),
+      ]);
+    });
 
     test('that ends is opened again where it was, and the app sees none of '
         'it', () {
