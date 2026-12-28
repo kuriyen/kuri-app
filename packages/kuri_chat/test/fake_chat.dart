@@ -103,6 +103,9 @@ class FakeChat {
   /// rather than an empty one after it.
   bool namesStart = false;
 
+  /// Whether it names a place before its first message too, for ever.
+  bool endless = false;
+
   /// Whether anyone is told: without, much happens before the next word of
   /// it, as on a line that was cut.
   bool tells = true;
@@ -360,7 +363,9 @@ class FakeChatBackend implements Backend {
         final page = c.messages.sublist(from, to);
         return {
           'messages': [for (final m in page) m.seen(c.id, dot)],
-          'before': page.isEmpty || (from == 0 && _chat.namesStart)
+          'before': _chat.endless
+              ? '$from'
+              : page.isEmpty || (from == 0 && _chat.namesStart)
               ? null
               : '$from',
           'after': page.isEmpty ? null : '$to',

@@ -585,6 +585,45 @@ void main() {
       expect(page.host.place.value, 'c/$direct');
     });
 
+    shows('are not looked for where a place names none', (tester) async {
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          for (var i = 0; i < 120; i++) {
+            home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      page.host.go('c/$direct/m/');
+      await tester.pumpAndSettle();
+      expect(message('line 119'), findsOneWidget);
+      expect(page.ana.count('chat.messages'), 1);
+      page.host.go('c/m/$direct');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(page.ana.last('chat.get')['conversation'], 'm/$direct');
+    });
+
+    shows('are gone to past one of a hundred screens', (tester) async {
+      late String first;
+      final page = await open(
+        tester,
+        before: (home) {
+          household(home);
+          home.perPage = 100;
+          first = home.say(direct, 'bo', 'the first');
+          home.say(direct, 'bo', 'a\n' * 4000);
+          for (var i = 0; i < 500; i++) {
+            home.say(direct, 'bo', 'line $i');
+          }
+        },
+      );
+      page.host.go('c/$direct/m/$first');
+      await tester.pumpAndSettle();
+      expect(message('the first'), findsOneWidget);
+    });
+
     shows('are looked for as long as the person waits', (tester) async {
       late String first;
       final page = await open(

@@ -409,6 +409,73 @@ void main() {
       });
     });
 
+    test('is at an end where a service has no more and does not say so', () {
+      run(
+        before: (home) {
+          home.chat.endless = true;
+          home.chat.say(home.direct, 'bo', 'a');
+        },
+        (home, time) {
+          final talk = home.talk(home.direct)..opened();
+          time.flushMicrotasks();
+          bool? found;
+          talk.reach('nobody', wanted: () => true).then((v) => found = v);
+          time.elapse(const Duration(seconds: 1));
+          expect(found, isFalse);
+          expect(home.ana.count('chat.messages'), 2);
+        },
+      );
+    });
+
+    test('does not mind an answer from before all was forgotten', () {
+      run(
+        before: (home) {
+          home.chat.perPage = 2;
+          home.chat.say(home.direct, 'bo', 'old', id: 'old');
+          home.chat.say(home.direct, 'bo', 'b');
+          home.chat.say(home.direct, 'bo', 'c');
+        },
+        (home, time) {
+          final talk = home.talk(home.direct)..opened();
+          time.flushMicrotasks();
+          final hold = home.ana.holds['chat.messages'] = Completer();
+          Object? found;
+          talk
+              .reach('old', wanted: () => true)
+              .then<void>((v) => found = v, onError: (Object e) => found = e);
+          time.flushMicrotasks();
+          home.ana.holds.clear();
+          talk.forget();
+          time.flushMicrotasks();
+          hold.completeError(const BackendError('bad_request'));
+          time.elapse(const Duration(seconds: 1));
+          expect(found, isTrue);
+        },
+      );
+    });
+
+    test('knows what is new where one leaves and comes back too soon', () {
+      run(
+        before: (home) {
+          home.chat.say(home.direct, 'bo', 'read');
+          home.chat.conversations[home.direct]!.read['ana'] = 1;
+          home.chat.say(home.direct, 'bo', 'new', id: 'new');
+        },
+        (home, time) {
+          final hold = home.ana.holds['chat.messages'] = Completer();
+          final talk = home.talk(home.direct)..opened();
+          time.flushMicrotasks();
+          talk
+            ..closed()
+            ..opened();
+          home.ana.holds.clear();
+          hold.complete();
+          time.flushMicrotasks();
+          expect((talk.firstUnread, talk.fresh), ('new', 1));
+        },
+      );
+    });
+
     test('says where the person had read to, and that they read on', () {
       run(
         before: (home) {

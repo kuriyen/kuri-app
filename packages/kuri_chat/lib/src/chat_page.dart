@@ -182,10 +182,11 @@ class _ChatPageState extends State<ChatPage> {
 
   /// The conversation that a place names, and the message of it.
   static (String, String?) _named(String place) {
-    final at = place.indexOf('/m/');
-    return at < 0
-        ? (place.substring(2), null)
-        : (place.substring(2, at), place.substring(at + 3));
+    final named = place.substring(2);
+    final at = named.indexOf('/m/');
+    if (at < 0) return (named, null);
+    final message = named.substring(at + 3);
+    return (named.substring(0, at), message.isEmpty ? null : message);
   }
 
   Widget _open(BuildContext context, Conversation c, bool wide, {String? to}) {

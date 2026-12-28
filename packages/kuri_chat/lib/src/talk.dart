@@ -151,8 +151,9 @@ class Talk extends ChangeNotifier {
 
   /// The person comes to the conversation, or leaves it.
   void opened() {
+    // Also where it was left and is come back to before anything was read.
+    _opening = true;
     if (_loaded) {
-      _opening = true;
       _markUnread();
       _say();
     } else {
@@ -189,11 +190,17 @@ class Talk extends ChangeNotifier {
       _messages
         ..removeWhere((m) => came.contains(m.id))
         ..insertAll(0, page.messages);
+      // Asked for before nothing, a service gives the newest again. And one
+      // that has none, or stays where it was, has no more to give.
+      _fromStart =
+          page.before == null ||
+          page.before == _before ||
+          page.messages.isEmpty;
       _before = page.before;
-      // Asked for before nothing, a service gives the newest again.
-      _fromStart = page.before == null;
       return null;
     } on BackendError catch (e) {
+      // Of before all was forgotten: it says nothing of how it is now.
+      if (_over || round != _round) return null;
       // Asked for again when their end is next in sight.
       return e;
     } finally {

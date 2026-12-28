@@ -265,6 +265,9 @@ class _TalkViewState extends State<TalkView> {
     var newer = 0.0;
     double? older;
     var below = (_upTo, all.length);
+    // One row may be higher than many screens: while it goes on, each step is
+    // twice the one before.
+    var (step, past) = (0.5, -1);
     for (var i = 0; i < 200; i++) {
       await WidgetsBinding.instance.endOfFrame;
       if (!wanted() || !_scroll.hasClients) return false;
@@ -289,6 +292,13 @@ class _TalkViewState extends State<TalkView> {
       }
       final position = _scroll.position;
       final (here, screen) = (position.pixels, position.viewportDimension);
+      final edge = switch (target) {
+        _ when built.isEmpty => -1,
+        _ when target < built.first => built.first,
+        _ => built.last,
+      };
+      step = edge >= 0 && edge == past ? step * 2 : 0.5;
+      past = edge;
       final double next;
       if (built.isEmpty) {
         // Past the end, before that is known.
@@ -298,12 +308,14 @@ class _TalkViewState extends State<TalkView> {
       } else if (target < built.first) {
         newer = math.max(newer, here);
         final each = (here + screen) / (at.length - built.first);
-        final far = here + math.max((built.first - target) * each, screen / 2);
+        final far =
+            here + math.max((built.first - target) * each, screen * step);
         next = older == null || far < older ? far : (newer + older) / 2;
       } else {
         final end = older = math.min(older ?? here, here);
         final each = (here + screen) / (at.length - built.first);
-        final far = here - math.max((target - built.last) * each, screen / 2);
+        final far =
+            here - math.max((target - built.last) * each, screen * step);
         next = far > newer ? far : (newer + end) / 2;
       }
       _scroll.jumpTo(next.clamp(0, position.maxScrollExtent));
