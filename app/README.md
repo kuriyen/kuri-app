@@ -216,7 +216,8 @@ them in; they are split, so a browser loads only the few it shows. Each has to
 be as `tools/fallback-fonts.sha256` has it, one in `FONT_CACHE` too: a font
 more, one less or one with other bytes fails the build, which says which it
 is. After a change of Flutter's version, `tools/fallback-fonts.sh --write
-app/build/web` writes the list anew.
+app/build/web` writes the list anew. That script needs the GNU tools, which a
+Mac does not have by itself.
 
 The harness names an app in Chinese and checks that its font came from this
 origin: WenKai, or a Noto fallback from `fonts/` if WenKai is not in yet.
