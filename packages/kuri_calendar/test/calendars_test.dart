@@ -190,6 +190,13 @@ void main() {
     ana.end('resume_expired');
     await quiet();
     expect(calendars.trouble, isNull);
+    expect(ana.following, 1);
+    // Once more with nothing told since, it is not asked at once.
+    ana.end('resume_expired');
+    await quiet();
+    expect(ana.following, 0);
+    await quiet(1100);
+    expect(ana.following, 1);
     ana.end('too_many_streams');
     await quiet();
     expect(calendars.trouble?.code, 'too_many_streams');

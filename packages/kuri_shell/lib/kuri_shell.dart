@@ -2,6 +2,7 @@
 /// about itself.
 library;
 
+export 'src/at_most.dart';
 export 'src/app.dart';
 export 'src/backend.dart';
 export 'src/host.dart';

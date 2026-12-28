@@ -215,6 +215,7 @@ class Calendars extends ChangeNotifier {
   void start() {
     if (_done) return;
     unawaited(_following?.cancel());
+    _anew?.cancel();
     _stopped = null;
     _following = client.follow().listen(_heard, onError: _ended);
     _late?.cancel();
@@ -244,6 +245,7 @@ class Calendars extends ChangeNotifier {
   Stream<void> get moved => _heardOf.stream;
 
   void _heard(CalendarNews news) {
+    if (news is! Ready) _over = 0;
     switch (news) {
       case Ready():
         _late?.cancel();
@@ -256,11 +258,20 @@ class Calendars extends ChangeNotifier {
     }
   }
 
+  /// How often in a row it ended with no more heard than that it began.
+  int _over = 0;
+  Timer? _anew;
+
   void _ended(Object e) {
     if (e is! BackendError) throw e;
     unawaited(_following?.cancel());
     _following = null;
-    if (e.code == 'resume_expired') return start();
+    if (e.code == 'resume_expired') {
+      // At once, but not round and round.
+      if (_over++ == 0) return start();
+      _anew = Timer(waitOf(_over - 1), start);
+      return;
+    }
     _stopped = e;
     notifyListeners();
   }
@@ -557,6 +568,7 @@ class Calendars extends ChangeNotifier {
     _done = true;
     _late?.cancel();
     _again?.cancel();
+    _anew?.cancel();
     _others?.cancel();
     for (final sheet in _sheets.values) {
       sheet._again?.cancel();

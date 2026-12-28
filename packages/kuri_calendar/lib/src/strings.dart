@@ -236,7 +236,6 @@ final class CalendarStrings {
   String get zone => _('Time zone', '时区');
   String get zoneHere => _('where you are', '你所在地');
   String get otherZone => _('Another, by its name', '其他时区，填它的名字');
-  String get zoneHint => 'Europe/Berlin';
   String get invite => _('Invite', '添加参与者');
   String get inviteHint => _('Search by name', '按名字搜索');
   String uninvite(String name) => _('Do not invite $name', '不邀请 $name');

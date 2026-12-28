@@ -188,13 +188,10 @@ class _PickPeopleState extends State<_PickPeople> {
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
                 child: TextField(
                   controller: _name,
-                  maxLength: maxGroupName,
+                  inputFormatters: [AtMost(maxGroupName)],
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (_) => _ready ? _done() : null,
-                  decoration: InputDecoration(
-                    labelText: words.groupName,
-                    counterText: '',
-                  ),
+                  decoration: InputDecoration(labelText: words.groupName),
                 ),
               ),
           ],

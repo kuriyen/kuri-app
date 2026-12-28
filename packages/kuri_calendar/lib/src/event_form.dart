@@ -565,13 +565,12 @@ class _EventFormState extends State<_EventForm> {
                   TextField(
                     controller: _title,
                     autofocus: widget.seen == null,
-                    maxLength: maxTitle,
+                    inputFormatters: [AtMost(maxTitle)],
                     style: Theme.of(context).textTheme.titleMedium,
                     onSubmitted: (_) => _save(),
                     decoration: InputDecoration(
                       labelText: words.title,
                       hintText: words.addTitle,
-                      counterText: '',
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -744,11 +743,10 @@ class _EventFormState extends State<_EventForm> {
                     Icons.place_outlined,
                     TextField(
                       controller: _place,
-                      maxLength: maxPlace,
+                      inputFormatters: [AtMost(maxPlace)],
                       decoration: InputDecoration(
                         labelText: words.place,
                         hintText: words.addPlace,
-                        counterText: '',
                       ),
                     ),
                   ),
@@ -756,13 +754,12 @@ class _EventFormState extends State<_EventForm> {
                     Icons.notes,
                     TextField(
                       controller: _notes,
-                      maxLength: maxNotes,
+                      inputFormatters: [AtMost(maxNotes)],
                       minLines: 2,
                       maxLines: 8,
                       decoration: InputDecoration(
                         labelText: words.notes,
                         hintText: words.addNotes,
-                        counterText: '',
                       ),
                     ),
                   ),

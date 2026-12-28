@@ -173,6 +173,13 @@ void main() {
         expect(home.chats.conversations.map((c) => c.id), [home.direct]);
         expect(said(talk), ['is']);
         expect(home.ana.following, 1);
+
+        // Once more with nothing told since, it is not asked at once.
+        home.ana.end('resume_expired');
+        time.elapse(const Duration(milliseconds: 900));
+        expect(home.ana.following, 0);
+        time.elapse(const Duration(milliseconds: 200));
+        expect(home.ana.following, 1);
       });
     });
   });

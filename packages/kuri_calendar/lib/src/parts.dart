@@ -239,12 +239,11 @@ class _AskTextState extends State<_AskText> {
       child: TextField(
         controller: _text,
         autofocus: true,
-        maxLength: widget.most,
+        inputFormatters: [AtMost(widget.most)],
         onChanged: (_) => setState(() {}),
         onSubmitted: (_) => _done(),
         decoration: InputDecoration(
           labelText: CalendarStrings.of(context).calendarName,
-          counterText: '',
         ),
       ),
     ),

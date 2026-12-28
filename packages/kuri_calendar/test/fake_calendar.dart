@@ -149,6 +149,7 @@ class FakeCalendarBackend implements Backend {
 
   bool ready = true;
   final _following = <StreamController<Event>>[];
+  int get following => _following.length;
   int _told = 0;
 
   int count(String method) => asked.where((a) => a.$1 == method).length;
