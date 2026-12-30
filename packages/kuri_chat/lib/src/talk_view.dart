@@ -83,6 +83,12 @@ typedef MeantMessage = ({
 /// One more thing that may be done with a message, in its menu.
 typedef MessageChoice = ({IconData icon, String label, VoidCallback onPressed});
 
+/// What a shell has to show of an address that a message has, or null. It
+/// stands under the message, and in place of one that says nothing else: that
+/// has no more than such addresses, without words of their own.
+/// Like [WithMessage] it is asked each time a message is drawn.
+typedef OfLink = Widget? Function(BuildContext context, Uri link);
+
 /// What a shell lets one do with a message beside what the chat does; none
 /// for one that it has nothing for. It is not asked of one that was taken
 /// back. It is asked each time a message is drawn, not when the menu opens: it
@@ -99,6 +105,7 @@ class TalkView extends StatefulWidget {
     this.onThere,
     this.atNew,
     this.withMessage,
+    this.ofLink,
   });
 
   final Chats chats;
@@ -112,6 +119,7 @@ class TalkView extends StatefulWidget {
 
   final AtNew? atNew;
   final WithMessage? withMessage;
+  final OfLink? ofLink;
 
   @override
   State<TalkView> createState() => _TalkViewState();
@@ -579,6 +587,7 @@ class _TalkViewState extends State<TalkView> {
         }),
         act: _try,
         withMessage: widget.withMessage,
+        ofLink: widget.ofLink,
       ),
       _OnItsWay(:final unsent) => _UnsentRow(
         key: row.key,
@@ -637,6 +646,7 @@ class MessageRow extends StatefulWidget {
     required this.onChange,
     required this.act,
     this.withMessage,
+    this.ofLink,
   });
 
   final Chats chats;
@@ -655,6 +665,7 @@ class MessageRow extends StatefulWidget {
   /// Does something that the home may refuse, and says so if it does.
   final Future<void> Function(Future<void> Function() what) act;
   final WithMessage? withMessage;
+  final OfLink? ofLink;
 
   @override
   State<MessageRow> createState() => _MessageRowState();
@@ -781,6 +792,22 @@ class _MessageRowState extends State<MessageRow> {
     );
   }
 
+  /// Of more addresses than these in one message, the first are shown.
+  static const _mostOfLinks = 4;
+
+  Map<Uri, Widget> _ofLinks(BuildContext context) {
+    final shown = <Uri, Widget>{};
+    final ofLink = widget.ofLink;
+    if (ofLink == null || m.recalled) return shown;
+    for (final link in m.blocks.whereType<Link>()) {
+      final to = openable(link.url);
+      if (to == null || shown.containsKey(to)) continue;
+      if (ofLink(context, to) case final widget?) shown[to] = widget;
+      if (shown.length == _mostOfLinks) break;
+    }
+    return shown;
+  }
+
   @override
   Widget build(BuildContext context) {
     final words = ChatStrings.of(context);
@@ -793,6 +820,20 @@ class _MessageRowState extends State<MessageRow> {
       ChatStrings.clock(m.at),
       style: TextStyle(fontSize: 12, color: wab.mutedColor),
     );
+    final ofLinks = _ofLinks(context);
+    // Whether it says no more than what is shown of its addresses.
+    final only =
+        ofLinks.isNotEmpty &&
+        m.blocks.every(
+          (b) => switch (b) {
+            // With words of its own it says those.
+            Link(:final url, :final text) =>
+              (text == null || text == url) &&
+                  ofLinks.containsKey(openable(url)),
+            Words(:final text) => text.trim().isEmpty,
+            _ => false,
+          },
+        );
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -830,13 +871,21 @@ class _MessageRowState extends State<MessageRow> {
               fontStyle: FontStyle.italic,
             ),
           )
-        else
-          Said(
-            blocks: m.blocks,
-            names: _chats.names,
-            openLink: _chats.host.openLink,
-            after: m.edited ? words.edited : null,
-          ),
+        else ...[
+          if (!only || m.edited)
+            Said(
+              blocks: only ? const [] : m.blocks,
+              names: _chats.names,
+              openLink: _chats.host.openLink,
+              after: m.edited ? words.edited : null,
+            ),
+          for (final MapEntry(key: link, value: shown) in ofLinks.entries)
+            Padding(
+              key: ValueKey(link),
+              padding: const EdgeInsets.only(top: 4),
+              child: shown,
+            ),
+        ],
         if (m.reactions.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),

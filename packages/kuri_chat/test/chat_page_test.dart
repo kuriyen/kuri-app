@@ -1313,6 +1313,105 @@ void main() {
     expect(find.byIcon(Icons.info_outline), findsOneWidget);
   });
 
+  shows('has under a message what a shell shows of its addresses', (t) async {
+    final pressed = <Uri>[], asked = <Uri>{};
+    final app = chatWith(
+      ofLink: (shell) => (context, link) {
+        asked.add(link);
+        if (link.host != 'ours.example') return null;
+        return TextButton(
+          onPressed: () => pressed.add(link),
+          child: Text('of ${link.path}'),
+        );
+      },
+    );
+    Map<String, Object?> link(String url) => {'type': 'link', 'url': url};
+    Map<String, Object?> text(String text) => {'type': 'text', 'text': text};
+    final page = await open(
+      t,
+      app: app,
+      before: (home) {
+        household(home);
+        home
+          ..say(
+            direct,
+            'bo',
+            '',
+            blocks: [
+              text('look: '),
+              link('https://ours.example/a'),
+              text(' '),
+              link('https://ours.example/a'),
+              text(' '),
+              link('https://other.example/b'),
+            ],
+          )
+          ..say(
+            direct,
+            'bo',
+            '',
+            blocks: [
+              for (var i = 0; i < 6; i++) link('https://ours.example/n$i'),
+            ],
+          )
+          ..say(
+            direct,
+            'bo',
+            '',
+            blocks: [
+              {...link('https://ours.example/worded'), 'text': 'not yet'},
+              {...link('javascript:alert(1)'), 'text': 'press'},
+            ],
+          )
+          ..change(
+            direct,
+            home.say(direct, 'bo', 'before'),
+            (m) => m
+              ..blocks = [
+                link('https://ours.example/two'),
+                text(' '),
+                link('https://ours.example/three'),
+              ]
+              ..edits += 1,
+          )
+          ..say(
+            direct,
+            'ana',
+            '',
+            blocks: [link('https://ours.example/alone')],
+          );
+      },
+    );
+    await page.tap('Bo');
+    expect(asked, contains(Uri.parse('https://other.example/b')));
+    expect(asked, isNot(contains(Uri.parse('javascript:alert(1)'))));
+    // With words of its own, it says those.
+    expect(message('not yet'), findsOne);
+    expect(find.text('of /worded'), findsOne);
+    // Two and a space are no more than two, changed or not.
+    expect(find.text('of /two'), findsOne);
+    expect(message('https://ours.example/two'), findsNothing);
+    expect(message('https://ours.example/three'), findsNothing);
+    expect(message('changed'), findsOne);
+    expect(find.text('of /a'), findsOneWidget);
+    expect(find.textContaining('look: https://ours.example/a'), findsOne);
+    expect(find.textContaining('of /b'), findsNothing);
+    // It says nothing else, so its address is not said too.
+    expect(find.text('of /alone'), findsOneWidget);
+    expect(message('https://ours.example/alone'), findsNothing);
+    // Not all of many, and then they are said.
+    expect(find.text('of /n3'), findsOneWidget);
+    expect(find.text('of /n4'), findsNothing);
+    expect(find.textContaining('https://ours.example/n5'), findsOne);
+    await page.tap('of /alone');
+    expect(pressed.single, Uri.parse('https://ours.example/alone'));
+    // One that was taken back has none.
+    await t.longPress(find.text('of /alone'));
+    await t.pumpAndSettle();
+    await page.tap('Take back');
+    expect(find.text('of /alone'), findsNothing);
+  });
+
   shows('has in the menu of a message what a shell puts there', (tester) async {
     final told = <MeantMessage>[], asked = <String>[];
     final app = chatWith(

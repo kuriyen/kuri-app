@@ -13,9 +13,11 @@ It follows what happens from when the shell starts it, before its page is
 shown: whoever is written to is told of it wherever in the shell they are.
 
 A shell that has something to offer about messages not read yet puts it on the
-line they begin at, what is about a conversation beside its name, and what
-may be done with a message in its menu:
-`chatWith(atNew: …, atTop: …, withMessage: …)` is `chatApp` with those.
+line they begin at, what is about a conversation beside its name, what may be
+done with a message in its menu, and what it has to show of an address under
+the message that has it:
+`chatWith(atNew: …, atTop: …, withMessage: …, ofLink: …)` is `chatApp` with
+those.
 
 - `lib/src/api.dart`: the contract's calls and answers.
 - `lib/src/blocks.dart`: what a message says, from what a person types and

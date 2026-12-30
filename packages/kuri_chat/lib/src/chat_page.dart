@@ -39,6 +39,7 @@ class ChatPage extends StatefulWidget {
     this.atNew,
     this.atTop,
     this.withMessage,
+    this.ofLink,
   });
 
   final Chats chats;
@@ -46,6 +47,7 @@ class ChatPage extends StatefulWidget {
   final AtNew? atNew;
   final AtTop? atTop;
   final WithMessage? withMessage;
+  final OfLink? ofLink;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -234,6 +236,7 @@ class _ChatPageState extends State<ChatPage> {
             to: to,
             atNew: widget.atNew,
             withMessage: widget.withMessage,
+            ofLink: widget.ofLink,
             // The place is the conversation's from then on: named again, the
             // message is gone to again.
             onThere: () {
