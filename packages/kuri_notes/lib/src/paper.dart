@@ -816,11 +816,12 @@ class Paper extends ChangeNotifier {
               'time': final int time,
               'of': final List<Object?> of,
             })
-              _Doing(
-                Change.again(method, id, args),
-                DateTime.fromMillisecondsSinceEpoch(time),
-                of: of.whereType<String>(),
-              ),
+              if (Change.again(method, id, args) case final change?)
+                _Doing(
+                  change,
+                  DateTime.fromMillisecondsSinceEpoch(time),
+                  of: of.whereType<String>(),
+                ),
         ]);
         for (final MapEntry(:key, :value) in words.entries) {
           if ((key, value) case (

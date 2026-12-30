@@ -257,10 +257,13 @@ sealed class To {
   static const To first = First();
   static const To last = Last();
 
-  factory To._read(Object? written) => switch (written) {
+  factory To._read(Object? written) => _whole(written) ?? last;
+
+  static To? _whole(Object? written) => switch (written) {
     {'type': 'first'} => first,
+    {'type': 'last'} => last,
     {'type': 'after', 'item': final String item} => After(item),
-    _ => last,
+    _ => null,
   };
 
   Map<String, Object?> get written => switch (this) {
@@ -351,8 +354,49 @@ final class Change {
   Change.unshare(String dot) : this._('unshare', {'with': dot});
   Change.delete() : this._('delete', const {});
 
-  /// One that was sent before, perhaps.
-  Change.again(this.method, this.id, this.args);
+  Change._again(this.method, this.id, this.args);
+
+  /// One that a device kept, and that was sent before, perhaps: as it was,
+  /// with nothing else in it. Null if it is none that is kept, or not whole.
+  static Change? again(String method, String id, Map<String, Object?> args) {
+    List<String> ids(List<Object?> items) => [...items.whereType<String>()];
+    final said = switch ((method, args)) {
+      ('title', {'title': final String title}) => {'title': title},
+      ('write', {'seen': final String seen, 'text': final String text}) => {
+        'seen': seen,
+        'text': text,
+      },
+      // It has words, which are not dropped for want of a place.
+      ('add', {'items': final List<Object?> items}) => {
+        'items': [
+          for (final item in items)
+            if (item case {'id': final String id, 'text': final String text})
+              {'id': id, 'text': text},
+        ],
+        'to': To._read(args['to']).written,
+      },
+      (
+        'reword',
+        {
+          'item': final String item,
+          'seen': final String seen,
+          'text': final String text,
+        },
+      ) =>
+        {'item': item, 'seen': seen, 'text': text},
+      ('tick', {'items': final List<Object?> items, 'done': final bool done}) =>
+        {'items': ids(items), 'done': done},
+      ('move', {'item': final String item}) => switch (To._whole(args['to'])) {
+        final to? => {'item': item, 'to': to.written},
+        null => null,
+      },
+      ('remove', {'items': final List<Object?> items}) => {'items': ids(items)},
+      _ => null,
+    };
+    if (said == null) return null;
+    if (said['items'] case []) return null;
+    return Change._again(method, id, said);
+  }
 
   final String method;
   final String id;

@@ -2,6 +2,7 @@
 // how often, and what becomes of words that two people write at once.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_notes/src/api.dart';
@@ -253,6 +254,82 @@ void main() {
       expect(paper.draft(Paper.text)?.text, 'Leeks');
     });
   }
+
+  test('what is kept is sent only if it is whole, and as it was', () async {
+    final shop = all.list('ana', 'Shop', ['Milk']);
+    final other = all.list('ana', 'Other', []);
+    final milk = shop.items.single.id;
+    host.store['draft/${shop.id}'] = jsonEncode({
+      'words': <String, Object?>{},
+      'adding': '',
+      'doing': [
+        for (final (id, method, args) in [
+          ('c1', 'delete', <String, Object?>{}),
+          ('c2', 'share', {'with': 'bo'}),
+          ('c3', 'tick', {'done': true}),
+          ('c4', 'title', {'title': 7}),
+          ('c5', 'more', <String, Object?>{}),
+          (
+            'c9',
+            'move',
+            {
+              'item': milk,
+              'to': {'type': 'after'},
+            },
+          ),
+          (
+            'c10',
+            'remove',
+            {
+              'items': [7],
+            },
+          ),
+          (
+            'c6',
+            'tick',
+            {
+              'items': [milk, 7],
+              'done': true,
+              'note': other.id,
+              'id': 'c7',
+            },
+          ),
+          (
+            'c8',
+            'add',
+            {
+              'items': [
+                {'id': 'e1', 'text': 'Eggs', 'more': 1},
+                {'id': 'e2'},
+              ],
+              'to': {'type': 'first'},
+            },
+          ),
+        ])
+          {
+            'method': method,
+            'id': id,
+            'args': args,
+            'time': 0,
+            'of': <Object>[],
+          },
+      ],
+    });
+    final paper = await open(shop);
+    await quiet(20);
+    expect(items(paper), ['Eggs', '✓Milk']);
+    expect(host.store, isEmpty);
+    expect(ana.last('note.add')['items'], [
+      {'id': 'e1', 'text': 'Eggs'},
+    ]);
+    expect(
+      [
+        for (final (method, args) in ana.asked)
+          if (args['id'] case final id?) (method, id, args['note']),
+      ],
+      [('note.tick', 'c6', shop.id), ('note.add', 'c8', shop.id)],
+    );
+  });
 
   test('what they kept is not held against what is old', () async {
     final soup = all.text('ana', 'Soup', 'Leeks', shared: ['bo']);
