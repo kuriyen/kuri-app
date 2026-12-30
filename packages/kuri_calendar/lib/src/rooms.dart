@@ -30,7 +30,10 @@ typedef AskedRooms = ({String calendar, String event, String? on});
 /// them. Which there are only the shell knows, so it shows them as well: apart
 /// from the people, and of none of them is it asked who they are.
 abstract interface class Rooms {
-  /// Whether [dot] is one, by its look alone.
+  /// Whether [dot] is one, by its look alone: no person's id may ever look like
+  /// that, and of one id the answer is always the same. A person who was taken
+  /// for a room would be on no page, though still invited: not among the
+  /// people, nor counted, nor looked at for whether they have time.
   bool has(String dot);
 
   /// Where an event is written: those that are [chosen], and choosing others.
@@ -49,13 +52,16 @@ abstract interface class Rooms {
 
   /// The person has made an event that has any, or moved it, or invited one
   /// more: so its rooms are asked now, or were. The page is there as before,
-  /// and does not wait.
+  /// and does not wait. Where a room was taken off and nothing else changed there
+  /// is nothing to ask, and this is not called.
   void asked(BuildContext context, AskedRooms event);
 }
 
 /// Has the person choose when [dots], rooms among them, have time for what is
 /// [minutes] long, from [from] on: when that begins, or null if they chose
-/// none. [event] is what it is about, if that is there already.
+/// none. [event] is what it is about, if that is there already. The page looks
+/// no further at what comes back, not even whether it is over: it is written in
+/// the form, and the person sees it there before they save.
 typedef FindTime =
     Future<DateTime?> Function(
       BuildContext context, {
