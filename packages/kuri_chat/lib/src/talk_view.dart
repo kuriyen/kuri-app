@@ -85,7 +85,8 @@ typedef MessageChoice = ({IconData icon, String label, VoidCallback onPressed});
 
 /// What a shell lets one do with a message beside what the chat does; none
 /// for one that it has nothing for. It is not asked of one that was taken
-/// back.
+/// back. It is asked each time a message is drawn, not when the menu opens: it
+/// has to be quick, and to change nothing.
 typedef WithMessage =
     List<MessageChoice> Function(BuildContext context, MeantMessage meant);
 
