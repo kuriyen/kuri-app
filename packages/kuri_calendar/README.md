@@ -24,6 +24,8 @@ shown: the service reminds nobody, and whoever shows a calendar does.
 - `lib/src/calendar_page.dart`, with `hours.dart`, `weeks.dart`, `side.dart`,
   `event_panel.dart`, `event_form.dart`, `repeat_form.dart`, `free.dart` and
   `sharing.dart`: the screens.
+- `lib/src/rooms.dart`: what a shell may add: rooms that are invited as people
+  are, and another way to find a time for everyone.
 - `lib/src/strings.dart`: every word on them, in English and Chinese.
 
 Some rules of the screens:

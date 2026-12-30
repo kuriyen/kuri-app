@@ -40,6 +40,8 @@ void main() {
     Size size = wide,
     String place = '',
     Locale locale = const Locale('en'),
+    Rooms? rooms,
+    FindTime? findTime,
   }) async {
     tester.view
       ..physicalSize = size
@@ -61,6 +63,8 @@ void main() {
             calendars: calendars,
             coming: coming,
             who: shell.who,
+            rooms: rooms,
+            findTime: findTime,
           ),
         ),
       ),
@@ -740,11 +744,14 @@ void main() {
       ..physicalSize = wide
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    all.on('bo', day, 11, 'Tiles', guests: ['ana', 'cy']);
+    all.on('bo', day, 11, 'Tiles', guests: ['ana', 'room_1', 'cy']);
     final told = <Meant>[];
     final asked = <String>[];
+    // Without anything of its own it is as it is by itself.
+    expect(calendarWith().contracts, calendarApp.contracts);
     final app = calendarWith(
       contracts: const {'meet/1'},
+      rooms: (_) => _Rooms(),
       withEvent: (shell) =>
           (context, meant) => TextButton(
             onPressed: () => told.add(meant),
@@ -778,6 +785,167 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testPage('rooms are the shell’s to show, and no people', (tester) async {
+    all
+            .on('ana', day, 11, 'Tiles', guests: ['bo', 'room_1'])
+            .answers['room_1'] =
+        Reply.no;
+    final rooms = _Rooms();
+    await open(tester, place: 'e/own_ana/e1/2026-12-24', rooms: rooms);
+    expect(find.text('1 guest'), findsOneWidget);
+    expect(find.text('rooms {room_1: Reply.no} of e1'), findsOneWidget);
+    await press(tester, find.byTooltip(en.delete));
+    expect(find.text(en.deleteAsk(1)), findsOneWidget);
+    await press(tester, find.text(en.keep));
+
+    await press(tester, find.byTooltip(en.edit));
+    expect(find.byType(InputChip), findsOneWidget, reason: 'Bo alone');
+    expect(rooms.chosen, ['room_1']);
+    expect(rooms.most, maxGuests - 1);
+    expect(rooms.meeting!.event, (calendar: 'own_ana', event: 'e1'));
+    expect(rooms.meeting!.when['start'], '2026-12-24T11:00:00');
+    await tester.enterText(find.widgetWithText(TextField, '11:00'), '99:99');
+    await tester.pump();
+    expect(rooms.meeting, isNull, reason: 'that is no time');
+    await tester.enterText(find.widgetWithText(TextField, '99:99'), '10:30');
+    await press(tester, find.text('choose'));
+    expect(rooms.meeting!.when['start'], '2026-12-24T10:30:00');
+    await press(tester, find.text(en.save));
+    final to = sent('change')['to']! as Map;
+    expect((to['now'] as Map)['guests'], ['bo', 'room_1', 'room_2']);
+    // And the shell says what they answer.
+    expect(rooms.said, [(calendar: 'own_ana', event: 'e1', on: null)]);
+  });
+
+  testPage('a new one has a room, and is told of', (tester) async {
+    final rooms = _Rooms();
+    await open(tester, rooms: rooms);
+    await press(tester, find.text(en.newEvent));
+    expect(rooms.meeting!.event, isNull);
+    await press(tester, find.text('choose'));
+    await press(tester, find.text(en.save));
+    expect((sent('add')['event']! as Map)['guests'], ['room_2']);
+    expect(rooms.said, hasLength(1));
+  });
+
+  testPage('one that is drawn elsewhere asks its rooms again', (tester) async {
+    all.on('ana', day, 11, 'Tiles', guests: ['room_1']).answers['room_1'] =
+        Reply.yes;
+    all.on('ana', day, 15, 'Tea');
+    final rooms = _Rooms();
+    await open(tester, rooms: rooms);
+    for (final title in ['Tea', 'Tiles']) {
+      final mouse = await tester.startGesture(
+        tester.getCenter(on(title)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.moveBy(const Offset(0, 30));
+      await mouse.moveBy(const Offset(0, 30));
+      await mouse.up();
+      await tester.pumpAndSettle();
+    }
+    expect(rooms.said, [
+      (calendar: 'own_ana', event: 'e1', on: null),
+    ], reason: 'Tea has none');
+  });
+
+  const daily = Repeat(Every.day, count: 4);
+
+  testPage('one time of it is moved, and its rooms are asked', (tester) async {
+    all.on('ana', day, 11, 'Tiles', guests: ['room_1', 'bo'], repeat: daily);
+    final rooms = _Rooms();
+    await open(tester, place: 'e/own_ana/e1/2026-12-25', rooms: rooms);
+    await press(tester, find.byTooltip(en.edit));
+    // From this time on, of which there are three.
+    expect(rooms.meeting!.when['start'], '2026-12-25T11:00:00');
+    expect((rooms.meeting!.repeat!['until']! as Map)['times'], 3);
+    // Another room and off again: that is nobody else who comes.
+    await press(tester, find.text('choose'));
+    await press(tester, find.text('drop'));
+    await tester.enterText(find.widgetWithText(TextField, '11:00'), '10:00');
+    await press(tester, find.text(en.save));
+    await press(tester, find.text(en.scope(Scope.one)));
+    expect(rooms.said, [(calendar: 'own_ana', event: 'e1', on: '2026-12-25')]);
+
+    // Called otherwise, it has its rooms as before.
+    await press(tester, find.byTooltip(en.edit));
+    await tester.enterText(find.widgetWithText(TextField, 'Tiles'), 'Tea');
+    await press(tester, find.text(en.save));
+    await press(tester, find.text(en.scope(Scope.all)));
+    expect(rooms.said, hasLength(1));
+  });
+
+  testPage('one that was put on another day repeats as it did', (tester) async {
+    final tuesday = Day(2026, 12, 22);
+    final e = all.on(
+      'ana',
+      tuesday,
+      11,
+      'Tiles',
+      guests: ['room_1'],
+      repeat: const Repeat(Every.week, weekdays: [2]),
+    );
+    e.once[tuesday.plus(7)] = e.plan.what.copy(
+      when: e.plan.what.when.plusDays(8),
+    );
+    final rooms = _Rooms();
+    await open(tester, place: 'e/own_ana/e1/2026-12-29', rooms: rooms);
+    await press(tester, find.byTooltip(en.edit));
+    final at = rooms.meeting!;
+    final first = Day.parse((at.when['start']! as String).split('T').first);
+    expect(Repeat.read(at.repeat!).dates(first).first, first);
+  });
+
+  testPage('rooms are no people elsewhere either', (tester) async {
+    all.on('ana', day, 11, 'Tiles', guests: ['room_1']);
+    await open(tester, place: 'e/own_ana/e1', rooms: _Rooms());
+    await press(tester, find.byTooltip(en.delete));
+    expect(find.text(en.deleteAsk(0)), findsOneWidget);
+    await press(tester, find.text(en.keep));
+    // Without another way to find a time, the page looks for the rooms too.
+    await press(tester, find.byTooltip(en.edit));
+    expect(find.text(en.findFree), findsNothing, reason: 'nobody is invited');
+    await press(tester, find.text(en.invite));
+    await press(tester, find.text('Bo'));
+    await press(tester, find.text(en.add));
+    expect(sent('busy')['dots'], ['ana', 'bo']);
+    await press(tester, find.text(en.findFree));
+    expect(sent('busy')['dots'], ['room_1', 'ana', 'bo']);
+  });
+
+  testPage('a time is found by the shell', (tester) async {
+    all.on('ana', day, 11, 'Tiles', guests: ['bo', 'room_1']);
+    final asked = <Object?>[];
+    DateTime? found;
+    await open(
+      tester,
+      place: 'e/own_ana/e1/2026-12-24',
+      rooms: _Rooms(),
+      findTime:
+          (
+            context, {
+            required dots,
+            required from,
+            required minutes,
+            required event,
+          }) async {
+            asked.add((dots.join(' '), from, minutes, event?.event));
+            return found;
+          },
+    );
+    await press(tester, find.byTooltip(en.edit));
+    await press(tester, find.text(en.findFree));
+    expect(asked, [('ana bo room_1', DateTime(2026, 12, 24, 11), 60, 'e1')]);
+    expect(find.text('11:00'), findsWidgets, reason: 'none was chosen');
+    // An instant, however it is told.
+    found = DateTime(2026, 12, 25, 14).toUtc();
+    await press(tester, find.text(en.findFree));
+    await press(tester, find.text(en.save));
+    final what = ((sent('change')['to']! as Map)['now'] as Map)['what'] as Map;
+    expect((what['when'] as Map)['start'], '2026-12-25T14:00:00');
+    expect((what['when'] as Map)['end'], '2026-12-25T15:00:00');
+  });
+
   testWidgets('it runs as a program by itself', (tester) async {
     tester.view
       ..physicalSize = wide
@@ -798,4 +966,48 @@ void main() {
       Place.read(odd);
     }
   });
+}
+
+/// Rooms by their look, and what the page had to say of them.
+class _Rooms implements Rooms {
+  Meeting? meeting;
+  List<String> chosen = const [];
+  int most = 0;
+  final said = <AskedRooms>[];
+
+  @override
+  bool has(String dot) => dot.startsWith('room_');
+
+  @override
+  Widget choosing(
+    BuildContext context, {
+    required Meeting? meeting,
+    required List<String> chosen,
+    required int most,
+    required ValueChanged<List<String>> onChosen,
+  }) {
+    this
+      ..meeting = meeting
+      ..chosen = chosen
+      ..most = most;
+    return Row(
+      children: [
+        TextButton(
+          onPressed: () => onChosen([...chosen, 'room_2']),
+          child: const Text('choose'),
+        ),
+        TextButton(
+          onPressed: () => onChosen([...chosen]..remove('room_2')),
+          child: const Text('drop'),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget withEvent(BuildContext context, RoomsOf rooms) =>
+      Text('rooms ${rooms.answers} of ${rooms.event}');
+
+  @override
+  void asked(BuildContext context, AskedRooms event) => said.add(event);
 }

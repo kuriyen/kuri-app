@@ -175,6 +175,7 @@ final class CalendarStrings {
   String get repeats => _('Repeats', '重复');
   String get place => _('Place', '地点');
   String get notes => _('Notes', '描述');
+  String get rooms => _('Rooms', '会议室');
   String guests(int n) => _(n == 1 ? '1 guest' : '$n guests', '$n 位参与者');
   String answers({
     required int yes,

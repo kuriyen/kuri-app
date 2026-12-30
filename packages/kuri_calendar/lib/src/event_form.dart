@@ -15,31 +15,46 @@ import 'free.dart';
 import 'month_grid.dart';
 import 'parts.dart';
 import 'repeat_form.dart';
+import 'rooms.dart';
 import 'strings.dart';
 import 'when.dart';
 
 /// What to begin with.
 typedef Beginning = ({What what, List<String> guests, String? calendar});
 
+/// An event as it was made or changed, and whether its rooms are asked for that:
+/// about [on] alone, if only that time of it was changed.
+typedef Written = ({EventView event, bool asks, Day? on});
+
 /// Makes an event that is [from] at first; the event, once it is made.
-Future<EventView?> makeEvent(
+Future<Written?> makeEvent(
   BuildContext context, {
   required Calendars calendars,
   required Who who,
   required Beginning from,
+  Rooms? rooms,
+  FindTime? findTime,
 }) => _open(
   context,
-  (narrow) =>
-      _EventForm(calendars: calendars, who: who, from: from, narrow: narrow),
+  (narrow) => _EventForm(
+    calendars: calendars,
+    who: who,
+    from: from,
+    rooms: rooms,
+    findTime: findTime,
+    narrow: narrow,
+  ),
 );
 
 /// Changes [event], which is looked at as it is on [on].
-Future<EventView?> changeEvent(
+Future<Written?> changeEvent(
   BuildContext context, {
   required Calendars calendars,
   required Who who,
   required EventView event,
   required Day on,
+  Rooms? rooms,
+  FindTime? findTime,
 }) => _open(
   context,
   (narrow) => _EventForm(
@@ -52,16 +67,18 @@ Future<EventView?> changeEvent(
     ),
     seen: event,
     on: on,
+    rooms: rooms,
+    findTime: findTime,
     narrow: narrow,
   ),
 );
 
-Future<EventView?> _open(
+Future<Written?> _open(
   BuildContext context,
   Widget Function(bool narrow) form,
 ) {
   final narrow = MediaQuery.sizeOf(context).width < narrowWidth;
-  return showDialog<EventView>(
+  return showDialog<Written>(
     context: context,
     barrierDismissible: false,
     builder: (_) => narrow
@@ -108,6 +125,8 @@ class _EventForm extends StatefulWidget {
     required this.narrow,
     this.seen,
     this.on,
+    this.rooms,
+    this.findTime,
   });
 
   final Calendars calendars;
@@ -115,6 +134,8 @@ class _EventForm extends StatefulWidget {
   final Beginning from;
   final EventView? seen;
   final Day? on;
+  final Rooms? rooms;
+  final FindTime? findTime;
   final bool narrow;
 
   @override
@@ -291,6 +312,52 @@ class _EventFormState extends State<_EventForm> {
     _end = Wall(_nextDay ? day.plus(1) : day, minute);
   }
 
+  /// The event as it is written, if it is not there yet.
+  Plan get _made {
+    final now = _now;
+    var when = now.when;
+    if (_repeat case final repeat?) {
+      final first = repeat.dates(when.first).firstOrNull;
+      if (first != null) when = when.plusDays(first.since(when.first));
+    }
+    return Plan(
+      now.copy(when: when),
+      repeat: _repeat,
+      guests: _guests,
+    );
+  }
+
+  /// What [seen] becomes at [scope], by what is written.
+  Plan _changed(EventView seen, Scope scope, Day on) => eventOf(
+    seen,
+    _was,
+    _now,
+    scope: scope,
+    on: on,
+    repeat: _repeatsNew ? _repeat : null,
+    once: _rule == null && _repeatWas != null,
+    guests: _othersChanged ? _guests : null,
+  );
+
+  /// When rooms are to be had: for one that repeats, from the time on that is
+  /// looked at. Which times are meant is not said before it is saved.
+  Meeting get _meeting {
+    final seen = _seen;
+    final Plan plan;
+    if (seen == null) {
+      plan = _made;
+    } else {
+      final on = widget.on ?? _was.when.first;
+      final first = !seen.repeats || on == seen.event.what.when.first;
+      plan = _changed(seen, first ? Scope.all : Scope.from, on);
+    }
+    return (
+      when: plan.what.when.written,
+      repeat: plan.repeat?.written,
+      event: seen == null ? null : (calendar: seen.calendar, event: seen.id),
+    );
+  }
+
   Future<void> _save() async {
     if (!_ready) return;
     final words = CalendarStrings.of(context);
@@ -315,6 +382,11 @@ class _EventFormState extends State<_EventForm> {
       _saving = true;
       _says = null;
     });
+    final asks =
+        seen == null ||
+        now.when != _was.when ||
+        _repeatsNew ||
+        _guests.any((d) => _isRoom(d) && !widget.from.guests.contains(d));
     String idFor(Object? what) {
       final text = jsonEncode([_calendar, seen?.version, scope.name, what]);
       if (_sent != text) {
@@ -327,32 +399,14 @@ class _EventFormState extends State<_EventForm> {
     try {
       final EventView? done;
       if (seen == null) {
-        var when = now.when;
-        if (_repeat case final repeat?) {
-          final first = repeat.dates(when.first).firstOrNull;
-          if (first != null) when = when.plusDays(first.since(when.first));
-        }
-        final event = Plan(
-          now.copy(when: when),
-          repeat: _repeat,
-          guests: _guests,
-        );
+        final event = _made;
         done = await _calendars.add(
           _calendar!,
           event,
           id: idFor(event.written),
         );
       } else {
-        final event = eventOf(
-          seen,
-          _was,
-          now,
-          scope: scope,
-          on: on,
-          repeat: _repeatsNew ? _repeat : null,
-          once: _rule == null && _repeatWas != null,
-          guests: _othersChanged ? _guests : null,
-        );
+        final event = _changed(seen, scope, on);
         done = await _calendars.change(
           seen,
           event,
@@ -362,7 +416,17 @@ class _EventFormState extends State<_EventForm> {
         );
       }
       _calendars.writing = false;
-      navigator.pop(done);
+      navigator.pop(
+        done == null
+            ? null
+            : (
+                event: done,
+                asks: asks,
+                on: seen != null && seen.repeats && scope == Scope.one
+                    ? on
+                    : null,
+              ),
+      );
     } on BackendError catch (e) {
       if (!mounted) return;
       if (e.code == 'changed' && seen != null) {
@@ -413,6 +477,38 @@ class _EventFormState extends State<_EventForm> {
     }
     _calendars.writing = false;
     if (mounted) Navigator.pop(context);
+  }
+
+  bool _isRoom(String dot) => widget.rooms?.has(dot) ?? false;
+
+  /// The event, if it is there already.
+  ({String calendar, String event})? get _itself => switch (widget.seen) {
+    null => null,
+    final seen => (calendar: seen.calendar, event: seen.id),
+  };
+
+  /// The rooms among the guests, whom the shell shows; people are the page's.
+  Widget _chooseRooms(BuildContext context, Rooms rooms) {
+    final chosen = [
+      for (final dot in _guests)
+        if (rooms.has(dot)) dot,
+    ];
+    final timely = !_backwards && (_allDay || !_badStart && !_badEnd);
+    return rooms.choosing(
+      context,
+      meeting: timely ? _meeting : null,
+      chosen: chosen,
+      most: maxGuests - _guests.length + chosen.length,
+      // Whoever stays keeps their place: else it is not as it was.
+      onChosen: (now) => _set(
+        () => _guests = [
+          for (final dot in _guests)
+            if (!rooms.has(dot) || now.contains(dot)) dot,
+          for (final dot in now)
+            if (!_guests.contains(dot)) dot,
+        ],
+      ),
+    );
   }
 
   Future<void> _invite() async {
@@ -739,6 +835,11 @@ class _EventFormState extends State<_EventForm> {
                     ),
                   ),
                   _row(Icons.group_outlined, _people(words, calendar)),
+                  if (widget.rooms case final rooms?)
+                    _row(
+                      Icons.meeting_room_outlined,
+                      _chooseRooms(context, rooms),
+                    ),
                   _row(
                     Icons.place_outlined,
                     TextField(
@@ -900,6 +1001,10 @@ class _EventFormState extends State<_EventForm> {
         builder: (context, _) {
           final names = _calendars.names;
           final here = _zone == _calendars.host.zone;
+          final people = [
+            for (final dot in _guests)
+              if (!_isRoom(dot)) dot,
+          ];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -908,7 +1013,7 @@ class _EventFormState extends State<_EventForm> {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (final dot in _guests)
+                  for (final dot in people)
                     InputChip(
                       backgroundColor: Colors.transparent,
                       avatar: Sign(dot: names[dot], size: 22),
@@ -930,12 +1035,18 @@ class _EventFormState extends State<_EventForm> {
                 ],
               ),
               // The clocks elsewhere are not known here.
-              if (_guests.isNotEmpty && !_allDay && here && !_backwards)
+              if (people.isNotEmpty && !_allDay && here && !_backwards)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: FreeList(
                     calendars: _calendars,
-                    dots: [if (calendar != null) calendar.owner, ..._guests],
+                    dots: [if (calendar != null) calendar.owner, ...people],
+                    rooms: [
+                      for (final dot in _guests)
+                        if (_isRoom(dot)) dot,
+                    ],
+                    findTime: widget.findTime,
+                    event: _itself,
                     start: _start,
                     end: _end,
                     but: _wasHere,

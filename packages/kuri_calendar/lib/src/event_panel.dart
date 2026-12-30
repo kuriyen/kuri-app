@@ -11,6 +11,7 @@ import 'api.dart';
 import 'calendars.dart';
 import 'day.dart';
 import 'parts.dart';
+import 'rooms.dart';
 import 'strings.dart';
 import 'when.dart';
 
@@ -21,6 +22,17 @@ typedef Meant = ({String calendar, String event, List<String> people});
 /// What a shell puts with an event, under when and where it is; null for
 /// nothing.
 typedef WithEvent = Widget? Function(BuildContext context, Meant meant);
+
+/// What of the guests of [event] are [rooms].
+RoomsOf roomsOf(Rooms rooms, EventView event) => (
+  calendar: event.calendar,
+  event: event.id,
+  on: event.on == null ? null : '${event.on}',
+  answers: {
+    for (final MapEntry(:key, :value) in event.guests.entries)
+      if (rooms.has(key)) key: value,
+  },
+);
 
 class EventPanel extends StatefulWidget {
   const EventPanel({
@@ -34,6 +46,7 @@ class EventPanel extends StatefulWidget {
     required this.onCopy,
     this.onFound,
     this.withEvent,
+    this.rooms,
   });
 
   final Calendars calendars;
@@ -49,6 +62,7 @@ class EventPanel extends StatefulWidget {
   /// Told once of when it is.
   final ValueChanged<Day>? onFound;
   final WithEvent? withEvent;
+  final Rooms? rooms;
 
   @override
   State<EventPanel> createState() => _EventPanelState();
@@ -167,7 +181,7 @@ class _EventPanelState extends State<EventPanel> {
       final sure = await askSure(
         context,
         title: words.delete,
-        text: words.deleteAsk(e.guests.length),
+        text: words.deleteAsk(_people(e).length),
         no: words.keep,
         yes: words.delete,
       );
@@ -179,6 +193,12 @@ class _EventPanelState extends State<EventPanel> {
       if (mounted) widget.onClose();
     });
   }
+
+  /// Who is invited, and what they answered: rooms are none of them.
+  Map<String, Reply?> _people(EventView e) => {
+    for (final MapEntry(:key, :value) in e.guests.entries)
+      if (!(widget.rooms?.has(key) ?? false)) key: value,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -299,7 +319,8 @@ class _EventPanelState extends State<EventPanel> {
       ),
     );
 
-    int count(Reply? r) => e.guests.values.where((g) => g == r).length;
+    final guests = _people(e);
+    int count(Reply? r) => guests.values.where((g) => g == r).length;
 
     return Column(
       children: [
@@ -362,7 +383,7 @@ class _EventPanelState extends State<EventPanel> {
                     event: e.id,
                     people: [
                       e.organiser,
-                      for (final dot in e.guests.keys)
+                      for (final dot in guests.keys)
                         if (dot != e.organiser) dot,
                     ],
                   ))
@@ -401,14 +422,21 @@ class _EventPanelState extends State<EventPanel> {
                   ],
                 ),
               ),
-              if (e.guests.isNotEmpty)
+              if (widget.rooms case final rooms?
+                  when guests.length < e.guests.length)
+                row(
+                  Icons.meeting_room_outlined,
+                  words.rooms,
+                  rooms.withEvent(context, roomsOf(rooms, e)),
+                ),
+              if (guests.isNotEmpty)
                 row(
                   Icons.group_outlined,
-                  words.guests(e.guests.length),
+                  words.guests(guests.length),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(words.guests(e.guests.length)),
+                      Text(words.guests(guests.length)),
                       Text(
                         words.answers(
                           yes: count(Reply.yes),
@@ -420,7 +448,7 @@ class _EventPanelState extends State<EventPanel> {
                       ),
                       const SizedBox(height: 4),
                       for (final MapEntry(key: dot, value: reply)
-                          in e.guests.entries)
+                          in guests.entries)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 3),
                           child: Row(

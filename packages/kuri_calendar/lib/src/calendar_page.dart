@@ -17,6 +17,7 @@ import 'event_form.dart';
 import 'event_panel.dart';
 import 'hours.dart';
 import 'parts.dart';
+import 'rooms.dart';
 import 'side.dart';
 import 'strings.dart';
 import 'weeks.dart';
@@ -93,12 +94,16 @@ class CalendarPage extends StatefulWidget {
     required this.coming,
     required this.who,
     this.withEvent,
+    this.rooms,
+    this.findTime,
   });
 
   final Calendars calendars;
   final Coming coming;
   final Who who;
   final WithEvent? withEvent;
+  final Rooms? rooms;
+  final FindTime? findTime;
 
   @override
   State<CalendarPage> createState() => _CalendarPageState();
@@ -247,6 +252,8 @@ class _CalendarPageState extends State<CalendarPage> {
       context,
       calendars: _calendars,
       who: widget.who,
+      rooms: widget.rooms,
+      findTime: widget.findTime,
       from: (
         what:
             like ??
@@ -261,8 +268,9 @@ class _CalendarPageState extends State<CalendarPage> {
       ),
     );
     if (made == null || !mounted) return;
+    _asked(made);
     // It may be on days that are not shown.
-    final day = made.what.when.first;
+    final day = made.event.what.when.first;
     final (first, last) = _window(_shape ?? _usual);
     if (day < first || day > last) _to(day: day);
   }
@@ -274,8 +282,26 @@ class _CalendarPageState extends State<CalendarPage> {
       who: widget.who,
       event: event,
       on: on,
+      rooms: widget.rooms,
+      findTime: widget.findTime,
     );
-    if (done != null && mounted) _along(event, done, on);
+    if (done == null || !mounted) return;
+    _along(event, done.event, on);
+    _asked(done);
+  }
+
+  /// The shell says what becomes of the rooms that are asked: its own part of
+  /// the page may not be in sight.
+  void _asked(Written written) {
+    final rooms = widget.rooms;
+    final event = written.event;
+    if (rooms == null || !written.asks) return;
+    if (!event.event.guests.any(rooms.has)) return;
+    rooms.asked(context, (
+      calendar: event.calendar,
+      event: event.id,
+      on: written.on == null ? null : '${written.on}',
+    ));
   }
 
   /// The one that is open may be another event now, or at another time:
@@ -355,7 +381,11 @@ class _CalendarPageState extends State<CalendarPage> {
         scope: scope,
         on: what.date,
       );
-      if (done != null && mounted) _along(event, done, what.date);
+      if (done != null && mounted) {
+        _along(event, done, what.date);
+        final on = event.repeats && scope == Scope.one ? what.date : null;
+        _asked((event: done, asks: true, on: on));
+      }
       // It is drawn where it was until it is read again.
       await _calendars.settled();
     } on BackendError catch (e) {
@@ -383,6 +413,7 @@ class _CalendarPageState extends State<CalendarPage> {
                 onEdit: _edit,
                 onCopy: _copy,
                 withEvent: widget.withEvent,
+                rooms: widget.rooms,
                 onFound: _placed
                     ? null
                     : (day) => setState(() {

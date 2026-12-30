@@ -11,6 +11,7 @@ import 'api.dart';
 import 'calendars.dart';
 import 'day.dart';
 import 'parts.dart';
+import 'rooms.dart';
 import 'strings.dart';
 
 /// Whether someone who is busy so is at [start] to [end]: null for no, or
@@ -77,10 +78,20 @@ class FreeList extends StatefulWidget {
     required this.end,
     required this.onTime,
     this.but,
+    this.rooms = const [],
+    this.findTime,
+    this.event,
   });
 
   final Calendars calendars;
   final List<String> dots;
+
+  /// Which have to be free as well, and are not told of here.
+  final List<String> rooms;
+
+  /// Finds a time in place of [nextFree]; and what it is about.
+  final FindTime? findTime;
+  final ({String calendar, String event})? event;
   final Wall start;
   final Wall end;
   final (DateTime, DateTime)? but;
@@ -111,13 +122,16 @@ class _FreeListState extends State<FreeList> {
     }
   }
 
-  Future<Map<String, List<BusyTime>?>> _ask(Day first, Day last) =>
-      widget.calendars.client.busy(
-        widget.dots.take(maxDots).toList(),
-        first,
-        last,
-        zone: widget.calendars.host.zone,
-      );
+  Future<Map<String, List<BusyTime>?>> _ask(
+    Day first,
+    Day last, {
+    List<String> also = const [],
+  }) => widget.calendars.client.busy(
+    [...also, ...widget.dots].take(maxDots).toList(),
+    first,
+    last,
+    zone: widget.calendars.host.zone,
+  );
 
   Future<void> _read() async {
     final mine = ++_asked;
@@ -141,7 +155,18 @@ class _FreeListState extends State<FreeList> {
     try {
       final now = Wall.of(widget.calendars.now());
       final from = widget.start.compareTo(now) < 0 ? now : widget.start;
-      final busy = await _ask(from.day, from.day.plus(14));
+      if (widget.findTime case final find?) {
+        final at = await find(
+          context,
+          dots: [...widget.dots, ...widget.rooms],
+          from: localOf(from),
+          minutes: widget.end.since(widget.start),
+          event: widget.event,
+        );
+        if (at != null && mounted) widget.onTime(Wall.of(at.toLocal()));
+        return;
+      }
+      final busy = await _ask(from.day, from.day.plus(14), also: widget.rooms);
       if (!mounted) return;
       final at = nextFree(
         busy.values.nonNulls,
