@@ -36,10 +36,11 @@ final class Ends extends Told {
   final BackendError why;
 }
 
-/// `chat.follow`, as kuri-dot writes it: `{event, cursor?, …}`. It ends each
-/// minute, so that the home is asked again whether the device may listen.
-final class ChatWire implements StreamWire {
-  const ChatWire();
+/// `follow`, as kuri-dot writes it for each of its services:
+/// `{event, cursor?, …}`. It ends each minute, so that the home is asked again
+/// whether the device may listen.
+final class FollowWire implements StreamWire {
+  const FollowWire();
 
   @override
   Map<String, Object?> asked(Map<String, Object?> args, String? from) => {
@@ -66,7 +67,7 @@ final class ChatWire implements StreamWire {
           ),
         );
     }
-    throw const BackendError('bad_answer', message: 'not an event of chat');
+    throw const BackendError('bad_answer', message: 'not an event');
   }
 
   /// Its storage failed, as it may for a moment.
@@ -119,7 +120,10 @@ class LinkBackend implements Backend {
   /// [reach] gives a client of the home's service of a name.
   LinkBackend(
     Future<LinkClient> Function(String service) reach, {
-    this.wires = const {('chat/1', 'chat.follow'): ChatWire()},
+    this.wires = const {
+      ('chat/1', 'chat.follow'): FollowWire(),
+      ('calendar/1', 'calendar.follow'): FollowWire(),
+    },
     this.takes = const {('pub-drive/1', 'put'): PutWire()},
     this.silence = const Duration(seconds: 50),
     this.steady = const Duration(seconds: 5),

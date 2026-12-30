@@ -1,16 +1,19 @@
 // The list the shell is given, and what may be in it.
 
-import 'dart:ui';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_calendar/kuri_calendar.dart';
 import 'package:kuri_chat/kuri_chat.dart';
 import 'package:kuri_drive/kuri_drive.dart';
+import 'package:kuri_home/backend.dart';
 import 'package:kuri_library/kuri_library.dart';
 import 'package:kuri_pub_app/apps.dart';
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/patch.dart';
 import 'package:kuri_shell/kuri_shell.dart';
+import 'package:kuri_shell/testing.dart';
 import 'package:kuri_look/kai.dart';
 
 /// The services an app of this page may call. A change to the page is code
@@ -19,10 +22,12 @@ import 'package:kuri_look/kai.dart';
 /// are another program's, and what pairs this page leaves them out.
 const _services = {'pub', 'pub-library', 'chat', 'calendar', 'pub-drive'};
 
+const _packages = [libraryApp, chatApp, calendarApp, driveApp];
+
 void main() {
   final apps = homeApps(
     Front(),
-    packages: const [libraryApp, chatApp, calendarApp, driveApp],
+    packages: _packages,
     shelf: () => throw StateError('not shown'),
     hooks: PatchHooks(openLink: (_) {}, pickArchive: () async => null),
   );
@@ -32,6 +37,32 @@ void main() {
       expect(app.services.difference(_services), isEmpty, reason: app.id);
     }
   });
+
+  for (final app in _packages) {
+    testWidgets('${app.id} asks for nothing that this page cannot carry', (
+      tester,
+    ) async {
+      // A home that never answers: which streams there are is known here.
+      final backend = LinkBackend((_) => Completer<Never>().future);
+      final running = app.start(
+        Shell(
+          who: FakeWho(const Dot(id: 'ana', name: 'Ana')),
+          backend: backend,
+          host: FakeHost(),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: Builder(builder: running.page)),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 10));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      running.stop();
+      await tester.pump(const Duration(minutes: 1));
+    });
+  }
 
   test('what is written on gold can be read, light and dark', () {
     double contrast(Color a, Color b) {
