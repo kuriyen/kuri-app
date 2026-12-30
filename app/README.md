@@ -55,11 +55,12 @@ web.
 
 ## The shell
 
-Once paired, the page is a shell (`packages/kuri_frame`) around the home's apps, each a
-tab: Library, Chat, Patch, Depot, then Settings. The list is `lib/apps.dart`, and
-adding an app is adding an entry to it. What the shell and an app owe each
-other is [kuri_shell's](../packages/kuri_shell/README.md) to say; an app never
-names the shell it runs in.
+Once paired, the page is a shell (`packages/kuri_frame`) around the home's
+apps, each a tab: Library, Chat, Calendar, Notes, Drive, Patch, Depot, then
+Settings. The list is `lib/apps.dart`, and adding an app is adding an entry to
+it. What the shell and an app owe each other is
+[kuri_shell's](../packages/kuri_shell/README.md) to say; an app never names
+the shell it runs in.
 
 - **Who is here** is what the home's chat says of whoever this browser was
   paired for (`packages/kuri_home/lib/home_who.dart`), or no more than that
@@ -125,6 +126,14 @@ comes. Where the page is paired as one of a person of the home, with app
 what is missing. It reminds the person of what begins while the page is open.
 It is a package, [`kuri_calendar`](../packages/kuri_calendar/README.md).
 
+## Notes
+
+**Notes** is what the home's people write down, and their lists of things to
+do, each seen by who made it and those they share it with. Where the page is
+paired as one of a person of the home, with app `note`, it speaks to the
+home's kuri-dot, as Chat does; elsewhere it says what is missing. It is a
+package, [`kuri_notes`](../packages/kuri_notes/README.md).
+
 ## Files
 
 **Drive** is the folders the home shares with a person: what is in them is
@@ -142,7 +151,7 @@ A page is paired for a person, with the apps it is to reach:
 ```sh
 kuri-link-gateway pair browser --role page --person ana \
   --app pub --app pub-library --app chat --app calendar \
-  --app pub-drive
+  --app note --app pub-drive
 ```
 
 ## Build

@@ -279,6 +279,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  kuri_notes:
+    dependency: "direct main"
+    description:
+      path: "../packages/kuri_notes"
+      relative: true
+    source: path
+    version: "0.1.0"
   kuri_shell:
     dependency: "direct main"
     description:

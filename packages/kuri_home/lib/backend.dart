@@ -123,6 +123,7 @@ class LinkBackend implements Backend {
     this.wires = const {
       ('chat/1', 'chat.follow'): FollowWire(),
       ('calendar/1', 'calendar.follow'): FollowWire(),
+      ('note/1', 'note.follow'): FollowWire(),
     },
     this.takes = const {('pub-drive/1', 'put'): PutWire()},
     this.silence = const Duration(seconds: 50),

@@ -1,5 +1,5 @@
 name: kuri_pub_app
-description: "The home's page: its library, chat, calendars, mods and depot in one shell."
+description: "The home's page: its library, chat, calendars, notes, mods and depot in one shell."
 publish_to: 'none'
 version: 0.1.0
 
@@ -31,6 +31,9 @@ dependencies:
   # The calendars.
   kuri_calendar:
     path: ../packages/kuri_calendar
+  # The notes.
+  kuri_notes:
+    path: ../packages/kuri_notes
   kuri_drive:
     path: ../packages/kuri_drive
   # The library.

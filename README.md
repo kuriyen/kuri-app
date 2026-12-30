@@ -1,9 +1,9 @@
 # The Kuri app
 
 The app people use their home with: its library, its chat, its calendars, its
-files, its mods and its apps, in a browser first. The services it talks to are
-at home and have repositories of their own; this one holds the pages and
-nothing else.
+notes, its files, its mods and its apps, in a browser first. The services it
+talks to are at home and have repositories of their own; this one holds the
+pages and nothing else.
 
 It began as the front end of [kuri-pub](https://github.com/kuriyen/kuri-pub),
 and its history here is that front end's.
@@ -17,7 +17,8 @@ and its history here is that front end's.
   so that one app runs in more than one shell; `kuri_library`
   ([its README](packages/kuri_library/README.md)), `kuri_chat`
   ([its README](packages/kuri_chat/README.md)), `kuri_calendar`
-  ([its README](packages/kuri_calendar/README.md)) and `kuri_drive`
+  ([its README](packages/kuri_calendar/README.md)), `kuri_notes`
+  ([its README](packages/kuri_notes/README.md)) and `kuri_drive`
   ([its README](packages/kuri_drive/README.md)) are such apps; `kuri_frame` is
   such a shell ([its README](packages/kuri_frame/README.md)); `kuri_home`
   pairs a browser, keeps its connection and speaks to the home's services;

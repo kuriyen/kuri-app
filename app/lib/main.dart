@@ -13,6 +13,7 @@ import 'package:kuri_home/paired_page.dart';
 import 'package:kuri_library/kuri_library.dart';
 import 'package:kuri_link/kuri_link.dart' show KuriLinkLib;
 import 'package:kuri_look/kai.dart';
+import 'package:kuri_notes/kuri_notes.dart';
 import 'package:kuri_shell/kuri_shell.dart';
 
 import 'apps.dart';
@@ -30,7 +31,7 @@ Future<void> main() async {
   runApp(
     KuriPub(
       front: front,
-      packages: const [libraryApp, chatApp, calendarApp, driveApp],
+      packages: const [libraryApp, chatApp, calendarApp, notesApp, driveApp],
       device: thisDevice(),
     ),
   );

@@ -9,6 +9,7 @@ import 'package:kuri_chat/kuri_chat.dart';
 import 'package:kuri_drive/kuri_drive.dart';
 import 'package:kuri_home/backend.dart';
 import 'package:kuri_library/kuri_library.dart';
+import 'package:kuri_notes/kuri_notes.dart';
 import 'package:kuri_pub_app/apps.dart';
 import 'package:kuri_pub_app/front.dart';
 import 'package:kuri_pub_app/patch.dart';
@@ -20,9 +21,16 @@ import 'package:kuri_look/kai.dart';
 /// that the home's assistant may have written, so none is here that acts for
 /// an owner, speaks to an assistant, or says what the page is to become: those
 /// are another program's, and what pairs this page leaves them out.
-const _services = {'pub', 'pub-library', 'chat', 'calendar', 'pub-drive'};
+const _services = {
+  'pub',
+  'pub-library',
+  'chat',
+  'calendar',
+  'note',
+  'pub-drive',
+};
 
-const _packages = [libraryApp, chatApp, calendarApp, driveApp];
+const _packages = [libraryApp, chatApp, calendarApp, notesApp, driveApp];
 
 void main() {
   final apps = homeApps(
