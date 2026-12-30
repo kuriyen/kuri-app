@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_calendar/src/api.dart';
@@ -112,6 +113,33 @@ void main() {
     calendars.lookAt('bo', false);
     await quiet();
     expect(calendars.beside, isEmpty);
+  });
+
+  test('no more are looked at than may be, once they are named', () async {
+    final who = _Later(_unnamed.first.$2);
+    calendars = Calendars(
+      Shell(who: who, backend: ana, host: host),
+      now: () => DateTime(2026, 12, 24, 8),
+    )..start();
+    addTearDown(calendars.stop);
+    await quiet();
+    expect(calendars.lookAt('bo', true), isTrue);
+    final many = [for (var n = 0; n < maxDots; n++) 'dot$n'];
+    host.store
+      ..clear()
+      ..['shown'] = jsonEncode({
+        'beside': many,
+        'hidden': <String>[],
+        'colours': <String, int>{},
+      });
+    who.come();
+    await quiet(10);
+    // Whoever shows no calendar is not looked at after that.
+    final looked = [
+      for (final (_, args) in ana.asked)
+        if (args['of'] case final List<Object?> of) of,
+    ];
+    expect(looked.last, many);
   });
 
   for (final (what, before) in _unnamed) {

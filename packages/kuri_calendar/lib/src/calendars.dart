@@ -248,7 +248,8 @@ class Calendars extends ChangeNotifier {
     if (on && _besideDots.length >= maxDots) return false;
     _change(() {
       _besideDots.remove(dot);
-      if (!on) return;
+      // Of what is kept under their name there may be more.
+      if (!on || _besideDots.length >= maxDots) return;
       _besideDots.add(dot);
       _hidden.remove(ownOf(dot));
     });
