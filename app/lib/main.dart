@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:kuri_calendar/kuri_calendar.dart';
 import 'package:kuri_chat/kuri_chat.dart';
 import 'package:kuri_drive/kuri_drive.dart';
 import 'package:kuri_frame/kuri_frame.dart';
@@ -29,7 +30,7 @@ Future<void> main() async {
   runApp(
     KuriPub(
       front: front,
-      packages: const [libraryApp, chatApp, driveApp],
+      packages: const [libraryApp, chatApp, calendarApp, driveApp],
       device: thisDevice(),
     ),
   );

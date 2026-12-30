@@ -1,8 +1,9 @@
 # The Kuri app
 
-The app people use their home with: its library, its chat, its files, its
-mods and its apps, in a browser first. The services it talks to are at home and have
-repositories of their own; this one holds the pages and nothing else.
+The app people use their home with: its library, its chat, its calendars, its
+files, its mods and its apps, in a browser first. The services it talks to are
+at home and have repositories of their own; this one holds the pages and
+nothing else.
 
 It began as the front end of [kuri-pub](https://github.com/kuriyen/kuri-pub),
 and its history here is that front end's.
