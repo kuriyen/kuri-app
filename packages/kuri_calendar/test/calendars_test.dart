@@ -16,6 +16,12 @@ import 'fake_calendar.dart';
 
 final day = Day(2026, 12, 24);
 
+/// How a shell may say that it does not know yet who is here.
+const _unnamed = [
+  ('of whom nothing is said', null),
+  ('for whom one stands in', Dot(id: 'home', name: '', standsIn: true)),
+];
+
 Future<void> quiet([int ms = 0]) =>
     Future<void>.delayed(Duration(milliseconds: ms));
 
@@ -107,6 +113,45 @@ void main() {
     await quiet();
     expect(calendars.beside, isEmpty);
   });
+
+  for (final (what, before) in _unnamed) {
+    test('what they keep is read once they are named, $what', () async {
+      final family = all.make('ana', 'Family');
+      all.on('bo', day, 9, 'Secret');
+      final who = _Later(before);
+      calendars = Calendars(
+        Shell(who: who, backend: ana, host: host),
+        now: () => DateTime(2026, 12, 24, 8),
+      )..start();
+      addTearDown(calendars.stop);
+      await quiet();
+      calendars.paint(family, 3);
+      expect(calendars.shows(ownOf('ana')), isTrue);
+      await quiet();
+      // From here on it is kept under their name.
+      host.store
+        ..clear()
+        ..['shown'] =
+            '{"beside":["bo"],"hidden":["${ownOf('ana')}"],'
+            '"colours":{"$family":1,"${ownOf('ana')}":5}}';
+      who.come();
+      // Before it was read again, too.
+      calendars.show(family, false);
+      await quiet(10);
+      void asKept() {
+        expect(calendars.shows(ownOf('ana')), isFalse);
+        expect(calendars.colourOf(ownOf('ana')), 5);
+        expect(calendars.colourOf(family), 3, reason: 'changed since');
+        expect(calendars.shows(family), isFalse, reason: 'changed since');
+        expect(calendars.beside.single.owner, 'bo');
+      }
+
+      asKept();
+      calendars.stop();
+      await open();
+      asKept();
+    });
+  }
 
   test('one’s own is found though a colleague’s is shown no more', () async {
     all.on('ana', day, 9, 'Mine');
@@ -471,58 +516,71 @@ void main() {
       expect([for (final n in host.notices.values) n.title], ['Now']);
     });
 
-    test('of nobody’s calendars before it is known who is here', () async {
-      final who = _Later();
-      calendars = Calendars(
-        Shell(who: who, backend: ana, host: host),
-        now: () => now,
+    for (final (what, before) in _unnamed) {
+      test(
+        'of nobody’s calendars before it is known who is here, $what',
+        () async {
+          final who = _Later(before);
+          calendars = Calendars(
+            Shell(who: who, backend: ana, host: host),
+            now: () => now,
+          );
+          coming = Coming(
+            calendars,
+            telling: tellingOf(CalendarStrings.en, calendars),
+          );
+          calendars.start();
+          addTearDown(() {
+            coming.stop();
+            calendars.stop();
+          });
+          all.on('bo', day, 11, 'Tiles', guests: ['ana']);
+          await quiet(20);
+          expect(ana.count('calendar.between'), 0);
+          expect(coming.unanswered, isEmpty);
+          who.come();
+          await quiet(20);
+          expect(
+            [for (final t in coming.unanswered) t.brief!.title],
+            ['Tiles'],
+          );
+        },
       );
-      coming = Coming(
-        calendars,
-        telling: tellingOf(CalendarStrings.en, calendars),
-      );
-      calendars.start();
-      addTearDown(() {
-        coming.stop();
-        calendars.stop();
-      });
-      all.on('bo', day, 11, 'Tiles', guests: ['ana']);
-      await quiet(20);
-      expect(ana.count('calendar.between'), 0);
-      expect(coming.unanswered, isEmpty);
-      who.come();
-      await quiet(20);
-      expect([for (final t in coming.unanswered) t.brief!.title], ['Tiles']);
-    });
+    }
 
-    test('late, who is here is told what they missed, and no more', () async {
-      host
-        ..seen.value = false
-        ..store['reminded'] =
-            '${DateTime(2026, 12, 24, 7).millisecondsSinceEpoch}';
-      all
-        ..on('ana', day, 9, 'Soon', remind: [90])
-        ..on('bo', day, 11, 'Tiles', guests: ['ana']);
-      final who = _Later();
-      calendars = Calendars(
-        Shell(who: who, backend: ana, host: host),
-        now: () => now,
+    for (final (what, before) in _unnamed) {
+      test(
+        'late, who is here is told what they missed, and no more, $what',
+        () async {
+          host
+            ..seen.value = false
+            ..store['reminded'] =
+                '${DateTime(2026, 12, 24, 7).millisecondsSinceEpoch}';
+          all
+            ..on('ana', day, 9, 'Soon', remind: [90])
+            ..on('bo', day, 11, 'Tiles', guests: ['ana']);
+          final who = _Later(before);
+          calendars = Calendars(
+            Shell(who: who, backend: ana, host: host),
+            now: () => now,
+          );
+          coming = Coming(
+            calendars,
+            telling: tellingOf(CalendarStrings.en, calendars),
+          );
+          calendars.start();
+          addTearDown(() {
+            coming.stop();
+            calendars.stop();
+          });
+          await quiet(20);
+          who.come();
+          await quiet(20);
+          expect([for (final n in host.notices.values) n.title], ['Soon']);
+          expect(host.count, 1);
+        },
       );
-      coming = Coming(
-        calendars,
-        telling: tellingOf(CalendarStrings.en, calendars),
-      );
-      calendars.start();
-      addTearDown(() {
-        coming.stop();
-        calendars.stop();
-      });
-      await quiet(20);
-      who.come();
-      await quiet(20);
-      expect([for (final n in host.notices.values) n.title], ['Soon']);
-      expect(host.count, 1);
-    });
+    }
 
     test('put off or declined, it is not said to be soon', () async {
       host.store['reminded'] =
@@ -570,6 +628,10 @@ void main() {
 
 /// It is not known who is here, until they [come].
 class _Later implements Who {
+  _Later([this._before]);
+
+  /// Who stands in for them until then.
+  final Dot? _before;
   final _all = FakeHousehold('ana');
   final _changes = StreamController<Dot?>.broadcast();
   bool _here = false;
@@ -580,7 +642,7 @@ class _Later implements Who {
   }
 
   @override
-  Dot? get me => _here ? _all.me : null;
+  Dot? get me => _here ? _all.me : _before;
 
   @override
   Stream<Dot?> get changes => _changes.stream;

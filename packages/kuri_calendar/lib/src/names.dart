@@ -18,13 +18,18 @@ class Names extends ChangeNotifier {
   Future<void>? _asking;
   bool _disposed = false;
 
-  Dot? get me => _who.me;
+  /// Null until it is known who. One that stands in for them until then has an
+  /// id that no calendar knows.
+  Dot? get me => switch (_who.me) {
+    Dot(standsIn: true) => null,
+    final me => me,
+  };
 
-  bool isMe(String id) => id == _who.me?.id;
+  bool isMe(String id) => id == me?.id;
 
   /// Who [id] is; null until the shell has said.
   Dot? operator [](String id) {
-    if (isMe(id)) return _who.me;
+    if (isMe(id)) return me;
     if (!_asked.contains(id)) {
       _wanted.add(id);
       _asking ??= Future.microtask(_ask);

@@ -42,7 +42,9 @@ Some rules of the screens:
   nothing when it changes. Those are read again when the person comes back to
   the page, and every five minutes while they are on it.
 - The calendars that are shown, their colours, and whose are looked at are kept
-  on the device.
+  on the device, under the person's name. Where the shell has not said yet who
+  they are, that is read once it has, and what they changed meanwhile goes on
+  top.
 
 `test/fake_calendar.dart` is a home's calendars made up for the tests, with the
 service's rules that the page leans on, for any number of people.

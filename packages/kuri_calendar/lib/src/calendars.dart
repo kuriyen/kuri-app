@@ -55,7 +55,9 @@ class Calendars extends ChangeNotifier {
     this.now = DateTime.now,
   }) : client = CalendarClient(shell.backend),
        host = shell.host,
-       names = Names(shell.who);
+       names = Names(shell.who) {
+    names.addListener(_named);
+  }
 
   final CalendarClient client;
   final Host host;
@@ -122,45 +124,98 @@ class Calendars extends ChangeNotifier {
   var _besideDots = <String>[];
   var _hidden = <String>{};
   var _colours = <String, int>{};
-  late final Future<void> _kept = _readKept();
+  late Future<void> _kept = _readKept();
+
+  /// Whose that is, once it was read: null if they were not named yet.
+  String? _whose;
+  bool _had = false;
+
+  /// What the person changed while they were not named: it goes on top of what
+  /// is kept under their name.
+  final _since = <void Function()>[];
 
   static const _key = 'shown';
 
   Future<void> _readKept() async {
-    try {
-      if (jsonDecode(await host.kept(_key) ?? '') case {
-        'beside': final List<Object?> beside,
-        'hidden': final List<Object?> hidden,
-        'colours': final Map<Object?, Object?> colours,
-      }) {
-        _besideDots = [...beside.whereType<String>()];
-        _hidden = {...hidden.whereType<String>()};
-        _colours = {
-          for (final MapEntry(:key, :value) in colours.entries)
-            if ((key, value) case (final String id, final int n)) id: n,
-        };
+    do {
+      final whose = names.me?.id;
+      String? kept;
+      try {
+        kept = await host.kept(_key);
+      } catch (_) {
+        // As if there were none.
       }
-    } catch (_) {
-      // None yet, another version's, or cut short.
-    }
+      _whose = whose;
+      _besideDots = [];
+      _hidden = {};
+      _colours = {};
+      try {
+        if (jsonDecode(kept ?? '') case {
+          'beside': final List<Object?> beside,
+          'hidden': final List<Object?> hidden,
+          'colours': final Map<Object?, Object?> colours,
+        }) {
+          _besideDots = [...beside.whereType<String>()];
+          _hidden = {...hidden.whereType<String>()};
+          _colours = {
+            for (final MapEntry(:key, :value) in colours.entries)
+              if ((key, value) case (final String id, final int n)) id: n,
+          };
+        }
+      } catch (_) {
+        // None yet, another version's, or cut short.
+      }
+      for (final change in _since) {
+        change();
+      }
+    } while (names.me?.id != _whose);
+    _had = true;
+    if (_since.isNotEmpty) _keep();
   }
 
-  void _keep() => unawaited(
-    host.keep(
-      _key,
-      jsonEncode({
-        'beside': _besideDots,
-        'hidden': [..._hidden],
-        'colours': _colours,
+  /// They are named now, and what they keep is under that name.
+  void _named() {
+    final me = names.me?.id;
+    if (_done || !_had || me == null || me == _whose) return;
+    _had = false;
+    _kept = _readKept();
+    unawaited(
+      _kept.then((_) {
+        if (_done) return;
+        _spoil();
+        notifyListeners();
+        unawaited(refresh());
       }),
-    ),
-  );
+    );
+  }
+
+  void _change(void Function() what) {
+    what();
+    if (!_had || _whose == null || _whose != names.me?.id) _since.add(what);
+    _keep();
+  }
+
+  void _keep() {
+    // Read again first, or it would be written over.
+    if (!_had || _whose != names.me?.id) return;
+    if (_whose != null) _since.clear();
+    unawaited(
+      host.keep(
+        _key,
+        jsonEncode({
+          'beside': _besideDots,
+          'hidden': [..._hidden],
+          'colours': _colours,
+        }),
+      ),
+    );
+  }
 
   bool shows(String calendar) => !_hidden.contains(calendar);
 
   void show(String calendar, bool on) {
-    if (on ? !_hidden.remove(calendar) : !_hidden.add(calendar)) return;
-    _keep();
+    if (on == shows(calendar)) return;
+    _change(() => on ? _hidden.remove(calendar) : _hidden.add(calendar));
     _spoil();
     notifyListeners();
   }
@@ -180,8 +235,7 @@ class Calendars extends ChangeNotifier {
       colours;
 
   void paint(String calendar, int colour) {
-    _colours[calendar] = colour;
-    _keep();
+    _change(() => _colours[calendar] = colour);
     notifyListeners();
   }
 
@@ -192,17 +246,18 @@ class Calendars extends ChangeNotifier {
   bool lookAt(String dot, bool on) {
     if (on == looksAt(dot)) return true;
     if (on && _besideDots.length >= maxDots) return false;
-    if (on) {
+    _change(() {
+      _besideDots.remove(dot);
+      if (!on) return;
       _besideDots.add(dot);
       _hidden.remove(ownOf(dot));
-    } else {
-      _besideDots.remove(dot);
+    });
+    if (!on) {
       _beside = [
         for (final c in _beside)
           if (c.owner != dot) c,
       ];
     }
-    _keep();
     _spoil();
     unawaited(refresh());
     notifyListeners();
