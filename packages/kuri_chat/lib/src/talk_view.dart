@@ -86,6 +86,8 @@ typedef MessageChoice = ({IconData icon, String label, VoidCallback onPressed});
 /// What a shell has to show of an address that a message has, or null. It
 /// stands under the message, and in place of one that says nothing else: that
 /// has no more than such addresses, without words of their own.
+/// The address is then not to be seen: so a shell answers for what is its own
+/// alone, null for all else, and what it shows says what it is.
 /// Like [WithMessage] it is asked each time a message is drawn.
 typedef OfLink = Widget? Function(BuildContext context, Uri link);
 
