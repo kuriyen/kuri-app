@@ -232,6 +232,35 @@ void main() {
       running.stop();
     });
 
+    test('who it is, is known before the app hears of it', () async {
+      chat = const BackendError('denied');
+      own = _people('ann');
+      final keeps = <String>[];
+      final host = FakeHost();
+      final home = await HomeWho.ask(backend, paired: _paired, gone: 'gone');
+      namedBy(
+        KuriApp(
+          id: 'calendar',
+          names: const {'en': 'Calendar'},
+          icon: const IconData(0),
+          contracts: const {'calendar/1'},
+          start: (shell) {
+            shell.who.changes.listen((dot) => keeps.add('told ${dot!.id}'));
+            return _Still();
+          },
+        ),
+        'calendar/1',
+        'calendar.people',
+        known: (at, me) {
+          expect(at, same(host));
+          keeps.add('known ${me.id}');
+        },
+      ).start(Shell(who: home, backend: backend, host: host));
+      await pumpEventQueue();
+      expect(keeps, containsAllInOrder(['known ann', 'told ann']));
+      expect(keeps.where((k) => k.endsWith('ann')), hasLength(2));
+    });
+
     test('it says whom one reaches, and the chat names others', () async {
       chat = _people('ann', with_: ['bo', 'cy']);
       own = _people('ann', with_: ['bo']);
@@ -269,8 +298,12 @@ void main() {
     test('stopped, it is asked no more', () {
       fakeAsync((time) {
         chat = own = const BackendError('unreachable', offline: true);
-        start().then((all) => all.$2.stop());
+        Running? running;
+        start().then((all) => running = all.$2);
+        // It failed, and waits to ask again.
         time.elapse(const Duration(seconds: 1));
+        running!.stop();
+        expect(time.nonPeriodicTimerCount, 0);
         final asked = backend.calls.length;
         time.elapse(const Duration(minutes: 5));
         expect(backend.calls, hasLength(asked));

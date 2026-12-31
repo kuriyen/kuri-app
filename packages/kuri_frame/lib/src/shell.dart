@@ -576,6 +576,13 @@ final class _Declared implements Backend {
   ]) async => _for(contract).download(contract, method, args);
 }
 
+/// Has what an app keeps by [host] kept as [me]'s from now on. The shell does
+/// so by itself for whom its own `who` names; this is for an app that is told
+/// by another who is here.
+void keepAs(Host host, Dot me) {
+  if (host is _AppHost) host.account = me.id;
+}
+
 final class _AppHost implements Host {
   _AppHost(this._shell, this.app, this.account);
 

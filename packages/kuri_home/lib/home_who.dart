@@ -9,11 +9,14 @@ import 'package:kuri_shell/kuri_shell.dart';
 /// [app], which is told who is here by [method] of [contract], its own service.
 /// Each service of a home says whom one may reach by it, and says so to
 /// somebody who has not the chat too.
+///
+/// [known] hears who it is before the app does: what that keeps is theirs.
 KuriApp namedBy(
   KuriApp app,
   String contract,
   String method, {
   String gone = 'Someone who left',
+  void Function(Host host, Dot me)? known,
 }) => KuriApp(
   id: app.id,
   names: app.names,
@@ -23,7 +26,13 @@ KuriApp namedBy(
   small: app.small,
   settings: app.settings,
   start: (shell) {
-    final who = HomeWho.of(shell, contract, method, gone: gone);
+    final who = HomeWho.of(
+      shell,
+      contract,
+      method,
+      gone: gone,
+      known: (me) => known?.call(shell.host, me),
+    );
     return _Named(
       app.start(Shell(who: who, backend: shell.backend, host: shell.host)),
       who,
@@ -58,7 +67,8 @@ class HomeWho implements Who {
   HomeWho._(this._backend, this._me, this._gone, this.again)
     : _contract = 'chat/1',
       _method = 'chat.people',
-      _house = null;
+      _house = null,
+      _known = null;
 
   /// As [method] of [contract] says it, for an app of [shell]. Until it does,
   /// who is here is whom the shell says, and one that the service does not
@@ -68,8 +78,10 @@ class HomeWho implements Who {
     String contract,
     String method, {
     required String gone,
+    void Function(Dot me)? known,
     this.again = const Duration(seconds: 30),
   }) : _backend = shell.backend,
+       _known = known,
        _contract = contract,
        _method = method,
        _gone = gone,
@@ -123,6 +135,7 @@ class HomeWho implements Who {
   }
 
   final Backend _backend;
+  final void Function(Dot me)? _known;
   final String _contract, _method;
 
   /// Who else knows people here.
@@ -185,6 +198,7 @@ class HomeWho implements Who {
   void _become(Dot me) {
     if (me == _me || _changes.isClosed) return;
     _me = me;
+    _known?.call(me);
     _changes.add(me);
   }
 
@@ -221,15 +235,15 @@ class HomeWho implements Who {
   /// Those of [ids] that are known here, once it was asked.
   Future<Map<String, Dot>> _knownOf(Set<String> ids) async {
     await named(ids);
-    return {for (final id in ids) id: ?_known(id)};
+    return {for (final id in ids) id: ?_find(id)};
   }
 
-  Dot? _known(String id) => id == _me.id ? _me : _others[id];
+  Dot? _find(String id) => id == _me.id ? _me : _others[id];
 
   @override
   Future<Map<String, Dot>> named(Iterable<String> ids) async {
     final all = ids.toSet();
-    if (all.any((id) => _known(id) == null) &&
+    if (all.any((id) => _find(id) == null) &&
         (_asking != null || !_asked.isRunning || _asked.elapsed >= again)) {
       try {
         await _ask();
@@ -240,7 +254,7 @@ class HomeWho implements Who {
     // Someone of the home who has not this service.
     final rest = {
       for (final id in all)
-        if (_known(id) == null) id,
+        if (_find(id) == null) id,
     };
     final known = switch (_house) {
       final HomeWho house when rest.isNotEmpty => await house._knownOf(rest),
@@ -248,7 +262,7 @@ class HomeWho implements Who {
     };
     return {
       for (final id in all)
-        id: _known(id) ?? known[id] ?? Dot(id: id, name: _gone, gone: _heard),
+        id: _find(id) ?? known[id] ?? Dot(id: id, name: _gone, gone: _heard),
     };
   }
 

@@ -31,7 +31,7 @@ import 'words.dart';
 final homePackages = [
   libraryApp,
   chatApp,
-  namedBy(calendarApp, 'calendar/1', 'calendar.people'),
+  namedBy(calendarApp, 'calendar/1', 'calendar.people', known: keepAs),
   notesApp,
   driveApp,
 ];

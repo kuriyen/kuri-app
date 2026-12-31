@@ -523,6 +523,23 @@ void main() {
     expect(w.started, hasLength(2));
   });
 
+  testWidgets('one app may be told by another who is here', (tester) async {
+    final w = _World(
+      at: 'chat/c/7',
+      me: const Dot(id: 'home', name: '', standsIn: true),
+    );
+    await w.show(tester);
+    final chat = w.of('chat').shell.host, library = w.of('library').shell.host;
+    keepAs(chat, _ann);
+    await chat.keep('draft/1', 'half');
+    await library.keep('at', 'p. 7');
+    // The shell hears it later: the first is theirs already.
+    w.who.sign(_ann);
+    await tester.pumpAndSettle();
+    expect(await chat.kept('draft/1'), 'half');
+    expect(await library.kept('at'), isNull);
+  });
+
   testWidgets('one named after another stood in for them is the same one', (
     tester,
   ) async {

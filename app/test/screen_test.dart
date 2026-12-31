@@ -94,8 +94,12 @@ void main() {
     );
     await open({'space': golden('space_unsaid')});
     expect(find.text('3.0 TiB kept here'), findsOne);
-    for (final no in ['no such method', 'denied']) {
-      await open({'space': LinkError(fault: FaultCode.app, message: no)});
+    for (final no in [
+      FaultCode.methodNotFound,
+      FaultCode.denied,
+      FaultCode.app,
+    ]) {
+      await open({'space': LinkError(fault: no, message: 'no')});
       expect(find.textContaining('kept here'), findsNothing);
       expect(find.textContaining('could not be read'), findsNothing);
       expect(find.text('mod.bg3  3'), findsOne);
