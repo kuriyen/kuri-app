@@ -247,9 +247,10 @@ class _Browser implements Device {
 
   @override
   void openLink(Uri link) {
-    // A letter too: where the browser hands it to a web page, that page would
-    // take the place of this one.
-    if (!const {'https', 'http', 'mailto'}.contains(link.scheme)) return;
+    // A letter and a call too: where the browser hands them to a web page, that
+    // page would take the place of this one; and it asks whether to leave this
+    // one before it hands them to anything.
+    if (!const {'https', 'http', 'mailto', 'tel'}.contains(link.scheme)) return;
     web.window.open('$link', '_blank', 'noopener,noreferrer');
   }
 
