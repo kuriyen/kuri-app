@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:cbor/simple.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuri_home/home_who.dart';
 import 'package:kuri_shell/kuri_shell.dart';
@@ -173,4 +174,112 @@ void main() {
     await who.named(['di']);
     expect(chat.asked, 1);
   });
+
+  group('for an app with a service of its own', () {
+    late FakeBackend backend;
+    late Object chat, own;
+    setUp(() {
+      backend = FakeBackend();
+      for (final (contract, method, answer) in [
+        ('chat/1', 'chat.people', () => chat),
+        ('calendar/1', 'calendar.people', () => own),
+      ]) {
+        backend.on(contract, method, (_) {
+          final now = answer();
+          if (now is Exception) throw now;
+          return now;
+        });
+      }
+    });
+
+    /// What an app is given by a shell that asks the chat.
+    Future<(HomeWho, Running)> start() async {
+      final home = await HomeWho.ask(
+        backend,
+        paired: _paired,
+        gone: 'Someone who left',
+        again: Duration.zero,
+      );
+      late Shell given;
+      final running = namedBy(
+        KuriApp(
+          id: 'calendar',
+          names: const {'en': 'Calendar'},
+          icon: const IconData(0),
+          contracts: const {'calendar/1'},
+          start: (shell) {
+            given = shell;
+            return _Still();
+          },
+        ),
+        'calendar/1',
+        'calendar.people',
+      ).start(Shell(who: home, backend: backend, host: FakeHost()));
+      return (given.who as HomeWho, running);
+    }
+
+    test('it says who is here where there is no chat', () async {
+      chat = const BackendError('denied');
+      own = _people('ann', with_: ['bo']);
+      final (who, running) = await start();
+      final heard = <String?>[];
+      who.changes.listen((dot) => heard.add(dot?.id));
+      await pumpEventQueue();
+      expect(heard.last, 'ann');
+      expect(who.me.standsIn, isFalse);
+      expect((await who.reachable('b')).dots.single.id, 'bo');
+      expect((await who.named(['cy']))['cy']!.gone, isTrue);
+      running.stop();
+    });
+
+    test('it says whom one reaches, and the chat names others', () async {
+      chat = _people('ann', with_: ['bo', 'cy']);
+      own = _people('ann', with_: ['bo']);
+      final (who, running) = await start();
+      expect(who.me.id, 'ann', reason: 'as the shell says, until it answers');
+      expect((await who.reachable('cy')).dots, isEmpty);
+      final named = await who.named(['bo', 'cy', 'di']);
+      expect(named.values.map((d) => (d.name, d.gone)), [
+        ('bo', false),
+        ('cy', false),
+        ('Someone who left', true),
+      ]);
+      running.stop();
+    });
+
+    test('it is asked again until it is reached', () {
+      fakeAsync((time) {
+        chat = const BackendError('denied');
+        own = const BackendError('unreachable', offline: true);
+        HomeWho? who;
+        Running? running;
+        start().then((all) => (who, running) = all);
+        time.elapse(const Duration(seconds: 40));
+        expect(who!.me, _paired);
+        own = _people('ann');
+        time.elapse(const Duration(seconds: 30));
+        expect(who!.me.id, 'ann');
+        final asked = backend.calls.length;
+        time.elapse(const Duration(minutes: 5));
+        expect(backend.calls, hasLength(asked));
+        running!.stop();
+      });
+    });
+
+    test('stopped, it is asked no more', () {
+      fakeAsync((time) {
+        chat = own = const BackendError('unreachable', offline: true);
+        start().then((all) => all.$2.stop());
+        time.elapse(const Duration(seconds: 1));
+        final asked = backend.calls.length;
+        time.elapse(const Duration(minutes: 5));
+        expect(backend.calls, hasLength(asked));
+      });
+    });
+  });
+}
+
+class _Still extends Running {
+  @override
+  Widget page(BuildContext context) => const SizedBox();
 }

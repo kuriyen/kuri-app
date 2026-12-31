@@ -8,6 +8,7 @@ import 'package:kuri_chat/kuri_chat.dart';
 import 'package:kuri_drive/kuri_drive.dart';
 import 'package:kuri_frame/kuri_frame.dart';
 import 'package:kuri_home/depot.dart';
+import 'package:kuri_home/home_who.dart';
 import 'package:kuri_home/page.dart';
 import 'package:kuri_home/paired_page.dart';
 import 'package:kuri_library/kuri_library.dart';
@@ -25,16 +26,20 @@ import 'settings.dart';
 import 'shelf.dart';
 import 'words.dart';
 
+/// Each asks who is here of the shell, which has it from the chat, but for the
+/// calendar: one may have that and no chat.
+final homePackages = [
+  libraryApp,
+  chatApp,
+  namedBy(calendarApp, 'calendar/1', 'calendar.people'),
+  notesApp,
+  driveApp,
+];
+
 Future<void> main() async {
   final ticket = takeTicket();
   final front = Front()..downloads.save = saveFile;
-  runApp(
-    KuriPub(
-      front: front,
-      packages: const [libraryApp, chatApp, calendarApp, notesApp, driveApp],
-      device: thisDevice(),
-    ),
-  );
+  runApp(KuriPub(front: front, packages: homePackages, device: thisDevice()));
   loadKai();
   final ready = () async {
     await KuriLinkLib.init(externalLibrary: await loadLibrary());

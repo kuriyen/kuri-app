@@ -4,14 +4,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kuri_calendar/kuri_calendar.dart';
-import 'package:kuri_chat/kuri_chat.dart';
-import 'package:kuri_drive/kuri_drive.dart';
 import 'package:kuri_home/backend.dart';
-import 'package:kuri_library/kuri_library.dart';
-import 'package:kuri_notes/kuri_notes.dart';
 import 'package:kuri_pub_app/apps.dart';
 import 'package:kuri_pub_app/front.dart';
+import 'package:kuri_pub_app/main.dart';
 import 'package:kuri_pub_app/patch.dart';
 import 'package:kuri_shell/kuri_shell.dart';
 import 'package:kuri_shell/testing.dart';
@@ -30,7 +26,7 @@ const _services = {
   'pub-drive',
 };
 
-const _packages = [libraryApp, chatApp, calendarApp, notesApp, driveApp];
+final _packages = homePackages.cast<KuriApp>();
 
 void main() {
   final apps = homeApps(
