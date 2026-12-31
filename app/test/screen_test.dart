@@ -74,6 +74,34 @@ void main() {
     expect(find.textContaining('2 of 2 files written'), findsOneWidget);
   });
 
+  testWidgets('how full the depot is stands over it, where it says so', (
+    tester,
+  ) async {
+    Future<FakeClient> open(Map<String, Object> more) async {
+      final client = FakeClient({'kinds': golden('kinds'), ...more});
+      final front = Front();
+      await tester.runAsync(() => front.openOn(Depot(client)));
+      await tester.pumpWidget(KuriPub(key: UniqueKey(), front: front));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      return client;
+    }
+
+    await open({'space': golden('space')});
+    expect(
+      find.text('3.0 TiB kept here · 700.0 GiB free of 11.0 TiB'),
+      findsOne,
+    );
+    await open({'space': golden('space_unsaid')});
+    expect(find.text('3.0 TiB kept here'), findsOne);
+    for (final no in ['no such method', 'denied']) {
+      await open({'space': LinkError(fault: FaultCode.app, message: no)});
+      expect(find.textContaining('kept here'), findsNothing);
+      expect(find.textContaining('could not be read'), findsNothing);
+      expect(find.text('mod.bg3  3'), findsOne);
+    }
+  });
+
   testWidgets('what the depot cannot read is said, and asked for again', (
     tester,
   ) async {

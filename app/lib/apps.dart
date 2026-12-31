@@ -39,10 +39,10 @@ List<Entry> homeApps(
     names: const {'en': 'Depot', 'zh': '仓库'},
     icon: Icons.inventory_2_outlined,
     contracts: const {'pub/1'},
-    start: (_) => _Page(
-      () =>
-          (_) => Browse(front: front),
-    ),
+    start: (_) => _Page(() {
+      front.showSpace().ignore();
+      return (_) => Browse(front: front);
+    }),
   ),
 ];
 

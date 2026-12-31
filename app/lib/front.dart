@@ -159,6 +159,21 @@ class Front extends PairedPage {
     return kinds;
   }
 
+  /// How full the depot is; null until it says so, and from one that is older
+  /// than the question or does not let this page ask it.
+  Space? space;
+
+  /// Asks how full it is. Nothing waits for it, and nothing is said where it
+  /// does not answer.
+  Future<void> showSpace() async {
+    try {
+      space = await depot.space();
+    } catch (_) {
+      return; // As last told.
+    }
+    notifyListeners();
+  }
+
   /// What could not be read when it was last asked for, why, and the way to
   /// ask again; null where all was.
   ({String what, Object why, void Function() again})? unread;

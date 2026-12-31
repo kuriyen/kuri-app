@@ -56,6 +56,18 @@ class Page<T> {
   final String? next;
 }
 
+/// How full the depot is, in bytes.
+class Space {
+  const Space(this.blobs, {this.disk});
+
+  /// What all that it keeps takes.
+  final int blobs;
+
+  /// The disk it is on, and what the depot can still write there; null where
+  /// the disk does not say.
+  final ({int total, int free})? disk;
+}
+
 enum Layout { tree, flat }
 
 class Delivered {
@@ -96,6 +108,22 @@ class Depot {
       for (final k in r.cast<Map>())
         KindCount(k['kind'] as String, cborInt(k['names'])),
     ];
+  }
+
+  /// How full it is. The first answer after the home started may take a while:
+  /// it counts what it keeps.
+  Future<Space> space() async {
+    final r = await service.call('space') as Map;
+    return Space(
+      cborInt(r['blobs']),
+      disk: switch (r['disk']) {
+        {'total': final total, 'free': final free} => (
+          total: cborInt(total),
+          free: cborInt(free),
+        ),
+        _ => null,
+      },
+    );
   }
 
   Future<Page<NameEntry>> list(String kind, {String? after}) async {

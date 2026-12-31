@@ -28,7 +28,10 @@ class Browse extends StatelessWidget {
             if (front.depotTrouble case final why?) ...[
               Text('The depot does not answer. ${inWords(why)}'),
               TextButton(
-                onPressed: front.tryDepot,
+                onPressed: () {
+                  front.tryDepot().ignore();
+                  front.showSpace().ignore();
+                },
                 child: const Text('Try again'),
               ),
             ] else if (front.kinds.isEmpty)
@@ -48,6 +51,18 @@ class Browse extends StatelessWidget {
               ),
           ],
         ),
+        if (front.space case final space?)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              [
+                '${size(space.blobs)} kept here',
+                if (space.disk case (:final total, :final free))
+                  '${size(free)} free of ${size(total)}',
+              ].join(' · '),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         const SizedBox(height: 16),
         Expanded(
           child: Row(
