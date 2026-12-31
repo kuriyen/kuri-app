@@ -129,7 +129,10 @@ class HomeWho implements Who {
     final who = HomeWho._(backend, paired, gone, again);
     await who
         ._ask()
-        .catchError((Object _) {}, test: (e) => e is BackendError)
+        .catchError(
+          (Object e) => who._refused = (e as BackendError).code == 'denied',
+          test: (e) => e is BackendError,
+        )
         .timeout(patience, onTimeout: () {});
     return who;
   }
@@ -155,6 +158,10 @@ class HomeWho implements Who {
   /// Whether the service ever said who is here.
   bool get answered => _answered;
   bool _answered = false;
+
+  /// Whether it answered [ask] that this page may not ask it.
+  bool get refused => _refused;
+  bool _refused = false;
 
   /// Whether it did when it was asked last.
   bool _heard = false;

@@ -63,9 +63,13 @@ class ThisApp {
 }
 
 class Front extends PairedPage {
-  Front() {
+  Front({this.letIn = const Duration(seconds: 1)}) {
     connectWith = Connection.toEach;
   }
+
+  /// How long a page paired just now waits before it asks again what the home
+  /// refused it.
+  final Duration letIn;
 
   Depot get depot => connection.depot;
 
@@ -105,15 +109,25 @@ class Front extends PairedPage {
   @override
   Future<void> connected() async {
     final backend = LinkBackend(connection.reach);
-    late final HomeWho who;
-    await Future.wait([
-      HomeWho.ask(
-        backend,
-        paired: Dot(id: connection.home, name: '', standsIn: true),
-        gone: 'Someone who left',
-      ).then((w) => who = w),
-      tryDepot(),
-    ]);
+    var (who, _) = await (_whoIsHere(backend), tryDepot()).wait;
+    // The home writes down what a new pairing may do only a moment after it
+    // is made. Where it let the page into one of the two, once more tells.
+    for (
+      var tries = 5;
+      justPaired && (who.refused || _refused) && tries > 0;
+      tries--
+    ) {
+      if (who.answered || depotTrouble == null) tries = 1;
+      say('Paired. The home is about to let this page in…');
+      await Future<void>.delayed(letIn);
+      final before = who;
+      (who, _) = await (
+        before.refused ? _whoIsHere(backend) : Future.value(before),
+        _refused ? tryDepot() : Future<void>.value(),
+      ).wait;
+      if (who != before) before.dispose();
+    }
+    say('Connected');
     if (depotTrouble case final why? when !who.answered && !homeAnswered(why)) {
       await connection.close?.call();
       throw why;
@@ -122,6 +136,17 @@ class Front extends PairedPage {
     this.who = who;
     notifyListeners();
   }
+
+  Future<HomeWho> _whoIsHere(LinkBackend backend) => HomeWho.ask(
+    backend,
+    paired: Dot(id: connection.home, name: '', standsIn: true),
+    gone: 'Someone who left',
+  );
+
+  bool get _refused => switch (depotTrouble) {
+    LinkError(fault: FaultCode.denied) => true,
+    _ => false,
+  };
 
   /// Asks the depot what it has, and notes why if it does not say.
   Future<void> tryDepot() async {

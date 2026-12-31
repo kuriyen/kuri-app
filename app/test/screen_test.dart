@@ -226,6 +226,95 @@ void main() {
       expect(f.phase, Phase.ready);
     });
 
+    /// Opened by a link, or as [before] paired, at a home that refuses the
+    /// depot and the chat so many times before it lets the page in; and how
+    /// often each was asked.
+    Future<({Front front, int depot, int chat, List<String> said})> opened(
+      WidgetTester tester, {
+      required int depot,
+      required int chat,
+      bool before = false,
+    }) async {
+      SharedPreferences.setMockInitialValues({
+        if (before) ...{
+          'kuri-pub.key': base64.encode(List.filled(32, 7)),
+          'kuri-pub.home': jsonEncode({
+            'id': 'aaaaaaaaaa1',
+            'addrs': [],
+            'relays': [],
+          }),
+        },
+      });
+      final kinds = _Refusing(depot, {'kinds': golden('kinds')});
+      final talk = _Refusing(chat, {'chat.people': people});
+      final said = <String>[];
+      final f = Front(letIn: const Duration(milliseconds: 1))
+        ..freshKey = (() => Uint8List(32))
+        ..pairWith = ((key, ticket) async =>
+            const PeerAddr(id: 'aaaaaaaaaa1', addrs: [], relays: []))
+        ..connectWith = ((key, home) async =>
+            Connection(Depot(kinds), (app) async => talk));
+      f.addListener(() => said.add(f.status));
+      await tester.pumpWidget(KuriPub(front: f));
+      await tester.runAsync(() => f.open(before ? null : 'KURI-LINK:ANY'));
+      await tester.pumpAndSettle();
+      expect(f.phase, Phase.ready);
+      expect(f.status, 'Connected');
+      return (
+        front: f,
+        depot: kinds.times('kinds'),
+        chat: talk.times('chat.people'),
+        said: said,
+      );
+    }
+
+    const letsIn = 'Paired. The home is about to let this page in…';
+
+    testWidgets('is asked again by a page paired just now', (tester) async {
+      final it = await opened(tester, depot: 3, chat: 3);
+      expect((it.depot, it.chat), (4, 4));
+      expect(it.said, contains(letsIn));
+      expect(it.front.depotTrouble, isNull);
+      expect(it.front.who!.me.id, 'ana');
+      expect(find.text('mod.bg3  3'), findsOneWidget);
+    });
+
+    testWidgets('is asked but once by one that was paired before', (
+      tester,
+    ) async {
+      final it = await opened(tester, depot: 99, chat: 99, before: true);
+      expect((it.depot, it.chat), (1, 1));
+      expect(it.said, isNot(contains(letsIn)));
+    });
+
+    testWidgets('is not asked for ever', (tester) async {
+      final it = await opened(tester, depot: 99, chat: 99);
+      expect((it.depot, it.chat), (6, 6));
+      expect(it.front.depotTrouble, isA<LinkError>());
+    });
+
+    testWidgets('is asked once more, alone, where the chat let the page in', (
+      tester,
+    ) async {
+      final it = await opened(tester, depot: 99, chat: 0);
+      expect((it.depot, it.chat), (2, 1));
+      expect(it.front.who!.me.id, 'ana');
+    });
+
+    testWidgets('lets the page in, and the chat a moment later', (
+      tester,
+    ) async {
+      final it = await opened(tester, depot: 0, chat: 1);
+      expect((it.depot, it.chat), (1, 2));
+      expect(it.front.who!.me.id, 'ana');
+    });
+
+    testWidgets('and the chat let it in one after the other', (tester) async {
+      final it = await opened(tester, depot: 3, chat: 2);
+      expect((it.depot, it.chat), (4, 3));
+      expect(it.front.depotTrouble, isNull);
+    });
+
     testWidgets('is there though it has neither a depot nor chat', (
       tester,
     ) async {
@@ -407,4 +496,24 @@ void main() {
     expect(find.text('Deliver to the share'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+/// Refuses each method so many times before it answers it.
+class _Refusing extends FakeClient {
+  _Refusing(this.refusals, super.replies);
+
+  final int refusals;
+
+  /// How often it was asked [method].
+  int times(String method) => asked.where((a) => a.method == method).length;
+
+  @override
+  Future<Uint8List> call({
+    required String method,
+    required List<int> argsCbor,
+  }) async {
+    final reply = await super.call(method: method, argsCbor: argsCbor);
+    if (times(method) > refusals) return reply;
+    throw const LinkError(fault: FaultCode.denied, message: 'no');
+  }
 }
