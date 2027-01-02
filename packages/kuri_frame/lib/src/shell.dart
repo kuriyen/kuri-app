@@ -110,11 +110,13 @@ class _HomeShellState extends State<HomeShell> {
   final _hosts = <String, _AppHost>{};
   final _running = <String, Running>{};
   final _badges = <String, int>{};
-  final _notices =
-      <
-        (String, String),
-        ScaffoldFeatureController<SnackBar, SnackBarClosedReason>
-      >{};
+  final _notices = <(String, String), Notice>{};
+
+  /// The one of them that is shown, and how it is sent away.
+  ((String, String), VoidCallback)? _inFront;
+
+  /// Runs while the page is in sight and [_inFront] is there to be read.
+  Timer? _reads;
   Dot? _me;
 
   /// Counts the accounts there were: the apps of another are other apps.
@@ -140,7 +142,9 @@ class _HomeShellState extends State<HomeShell> {
     // Whoever is here now is not waited for: the page is drawn with them.
     _here(widget.who.me);
     widget.trail.addListener(_moved);
-    _device.visible.addListener(_tell);
+    _device.visible
+      ..addListener(_tell)
+      ..addListener(_read);
     _device.dragged.addListener(_tell);
     _dropped = _device.dropped.listen((files) => _hosts[_at.app]?.drop(files));
     _device
@@ -159,7 +163,10 @@ class _HomeShellState extends State<HomeShell> {
     unawaited(_dropped.cancel());
     unawaited(_changes.cancel());
     widget.trail.removeListener(_moved);
-    _device.visible.removeListener(_tell);
+    _device.visible
+      ..removeListener(_tell)
+      ..removeListener(_read);
+    _reads?.cancel();
     _device.dragged.removeListener(_tell);
     _end();
     super.dispose();
@@ -205,9 +212,7 @@ class _HomeShellState extends State<HomeShell> {
   void _end() {
     // Not at once: the tree may be going away just now.
     if (_closeMore case final close?) scheduleMicrotask(close);
-    for (final notice in [..._notices.values]) {
-      notice.close();
-    }
+    _withdraw((_) => true);
     for (final app in _running.values) {
       app.stop();
     }
@@ -233,7 +238,7 @@ class _HomeShellState extends State<HomeShell> {
     for (final host in _hosts.values) {
       host.seen.value = host.app.id == app && _device.visible.value;
       host.dragged.value = host.seen.value && _device.dragged.value;
-      if (host.seen.value) _withdrawAll(host.app.id);
+      if (host.seen.value) _withdraw((key) => key.$1 == host.app.id);
     }
   }
 
@@ -274,15 +279,30 @@ class _HomeShellState extends State<HomeShell> {
   void _notify(KuriApp app, Notice notice) {
     if (!mounted) return;
     final key = (app.id, notice.id);
-    _notices[key]?.close();
-    final shown = _notices[key] = ScaffoldMessenger.of(context).showSnackBar(
+    if (_inFront case (final front, final close) when front == key) {
+      // What is new of it comes in its place.
+      final others = {..._notices}..remove(key);
+      _notices
+        ..clear()
+        ..[key] = notice
+        ..addAll(others);
+      return close();
+    }
+    _notices[key] = notice;
+    _next();
+  }
+
+  /// Shows the first that waits, if none is shown. Flutter is given one at a
+  /// time: of several it can send away the one in front alone.
+  void _next() {
+    if (!mounted || _inFront != null || _notices.isEmpty) return;
+    final MapEntry(:key, value: notice) = _notices.entries.first;
+    final shown = ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         width: 400,
-        duration: const Duration(seconds: 8),
-        // One with something to press would stay, and the next wait behind it.
-        // Only who hears the page needs longer to come to it.
-        persist: MediaQuery.accessibleNavigationOf(context),
+        // Its time is [_read]'s.
+        persist: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,19 +314,35 @@ class _HomeShellState extends State<HomeShell> {
         ),
         action: SnackBarAction(
           label: ShellWords.of(context).open,
-          onPressed: () => _open(app.id, notice.place),
+          onPressed: () => _open(key.$1, notice.place),
         ),
       ),
     );
+    _inFront = (key, shown.close);
+    _read();
     shown.closed.whenComplete(() {
-      if (_notices[key] == shown) _notices.remove(key);
+      // Another may have come in its place.
+      if (_notices[key] == notice) _notices.remove(key);
+      _inFront = null;
+      _reads?.cancel();
+      _next();
     });
   }
 
-  void _withdrawAll(String app) {
-    for (final key in [..._notices.keys]) {
-      if (key.$1 == app) _notices[key]?.close();
-    }
+  /// A notice goes after 8 seconds, and the next is seen; but not while the page
+  /// is out of sight, where nobody has read it. Who hears the page takes longer
+  /// to come to it, and sends it away by hand.
+  void _read() {
+    _reads?.cancel();
+    if (_inFront == null || !_device.visible.value) return;
+    _reads = Timer(const Duration(seconds: 8), () {
+      if (!MediaQuery.accessibleNavigationOf(context)) _inFront?.$2();
+    });
+  }
+
+  void _withdraw(bool Function((String, String) key) which) {
+    _notices.removeWhere((key, _) => which(key));
+    if (_inFront case (final front, final close) when which(front)) close();
   }
 
   void _badge(String app, int count) => setState(() => _badges[app] = count);
@@ -639,7 +675,7 @@ final class _AppHost implements Host {
   }
 
   @override
-  void withdraw(String id) => _shell._notices[(app.id, id)]?.close();
+  void withdraw(String id) => _shell._withdraw((key) => key == (app.id, id));
   @override
   void badge(int count) {
     if (!_ended) _shell._badge(app.id, count);

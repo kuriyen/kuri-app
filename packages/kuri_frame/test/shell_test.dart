@@ -469,6 +469,62 @@ void main() {
     expect(find.text('second'), findsNothing);
   });
 
+  testWidgets('a notice waits for who is not looking', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    w.device.visible.value = false;
+    w.of('chat').shell.host
+      ..notify(const Notice(id: 'a', title: 'first'))
+      ..notify(const Notice(id: 'b', title: 'second'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(hours: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsOneWidget);
+    // Looked at for a moment, and again: it has all its time then.
+    w.device.visible.value = true;
+    await tester.pump(const Duration(seconds: 5));
+    w.device.visible.value = false;
+    await tester.pump(const Duration(hours: 1));
+    w.device.visible.value = true;
+    await tester.pump(const Duration(seconds: 7));
+    expect(find.text('first'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsNothing);
+    expect(find.text('second'), findsOneWidget);
+    w.of('chat').shell.host.withdraw('b');
+    await tester.pumpAndSettle();
+    expect(find.text('second'), findsNothing);
+  });
+
+  testWidgets('a notice that waits is changed and taken back where it is', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester);
+    final host = w.of('chat').shell.host
+      ..notify(const Notice(id: 'a', title: 'first'))
+      ..notify(const Notice(id: 'b', title: 'second'))
+      ..notify(const Notice(id: 'c', title: 'third'));
+    await tester.pumpAndSettle();
+    host
+      ..withdraw('b')
+      ..notify(const Notice(id: 'c', title: 'third, newer'));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsOneWidget);
+    // The one in front is changed there, before those that wait.
+    host.notify(const Notice(id: 'a', title: 'first, newer'));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsNothing);
+    expect(find.text('first, newer'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pumpAndSettle();
+    expect(find.text('third, newer'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('a notice stays for who hears the page', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(accessibleNavigation: true);
