@@ -574,6 +574,30 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets('the next one sees no notice of the one before', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    ScaffoldMessenger.of(tester.element(find.byType(HomeShell))).showSnackBar(
+      const SnackBar(content: Text('removed'), duration: Duration(seconds: 5)),
+    );
+    await tester.pumpAndSettle();
+    w.of('chat').shell.host
+      ..notify(const Notice(id: 'a', title: 'of Ann'))
+      ..notify(const Notice(id: 'b', title: 'of Ann too'));
+    w.who.sign(_bo);
+    await tester.pump();
+    w.of('chat').shell.host.notify(const Notice(id: 'a', title: 'of Bo'));
+    for (var i = 0; i < 70; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('of Ann'), findsNothing);
+    }
+    expect(find.text('removed'), findsNothing);
+    expect(find.text('of Bo'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('a notice stays for who hears the page', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(accessibleNavigation: true);

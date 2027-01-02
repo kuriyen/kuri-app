@@ -112,8 +112,12 @@ class _HomeShellState extends State<HomeShell> {
   final _badges = <String, int>{};
   final _notices = <(String, String), Notice>{};
 
-  /// The one of them that Flutter has, and how it is sent away.
-  ((String, String), VoidCallback)? _inFront;
+  /// The one of them that Flutter has.
+  ((String, String), ScaffoldFeatureController<SnackBar, SnackBarClosedReason>)?
+  _inFront;
+
+  /// Whose row it stands in.
+  ScaffoldMessengerState? _messenger;
 
   /// Whether [_inFront] is there to be read. What an app says by itself may be
   /// before it.
@@ -219,7 +223,13 @@ class _HomeShellState extends State<HomeShell> {
   void _end() {
     // Not at once: the tree may be going away just now.
     if (_closeMore case final close?) scheduleMicrotask(close);
-    _withdraw((_) => true);
+    _notices.clear();
+    _reads?.cancel();
+    if (_inFront != null) {
+      // The next one sees none of it, not even one that waits its turn.
+      _inFront = null;
+      _messenger!.clearSnackBars();
+    }
     for (final app in _running.values) {
       app.stop();
     }
@@ -304,7 +314,7 @@ class _HomeShellState extends State<HomeShell> {
   void _next() {
     if (!mounted || _inFront != null || _notices.isEmpty) return;
     final MapEntry(:key, value: notice) = _notices.entries.first;
-    final shown = ScaffoldMessenger.of(context).showSnackBar(
+    final shown = (_messenger = ScaffoldMessenger.of(context)).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         width: 400,
@@ -329,9 +339,10 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     );
-    _inFront = (key, shown.close);
+    _inFront = (key, shown);
     _seen = _over = false;
     shown.closed.whenComplete(() {
+      if (_inFront?.$2 != shown) return;
       // Another may have come in its place.
       if (_notices[key] == notice) _notices.remove(key);
       _inFront = null;
@@ -352,7 +363,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   /// Not before it is seen: Flutter would send away what is before it.
-  void _sendAway() => _seen ? _inFront?.$2() : _over = true;
+  void _sendAway() => _seen ? _inFront?.$2.close() : _over = true;
 
   void _withdraw(bool Function((String, String) key) which) {
     _notices.removeWhere((key, _) => which(key));
