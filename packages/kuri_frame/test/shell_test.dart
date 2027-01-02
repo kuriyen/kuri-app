@@ -525,6 +525,55 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets('a notice has its time after what an app says', (tester) async {
+    final w = _World();
+    await w.show(tester);
+    final host = w.of('chat').shell.host;
+    void say() => ScaffoldMessenger.of(tester.element(find.byType(HomeShell)))
+        .showSnackBar(
+          const SnackBar(
+            content: Text('removed'),
+            duration: Duration(seconds: 7),
+          ),
+        );
+    say();
+    await tester.pumpAndSettle();
+    host.notify(const Notice(id: 'a', title: 'first'));
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsNothing);
+
+    // Taken back or said anew behind it, that stays until its own time is over.
+    say();
+    await tester.pumpAndSettle();
+    host
+      ..notify(const Notice(id: 'a', title: 'first'))
+      ..notify(const Notice(id: 'a', title: 'first, newer'))
+      ..notify(const Notice(id: 'b', title: 'second'));
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('removed'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsNothing);
+    expect(find.text('first, newer'), findsOneWidget);
+    say();
+    host.withdraw('a');
+    await tester.pumpAndSettle();
+    expect(find.text('removed'), findsOneWidget);
+    host.withdraw('b');
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('removed'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('a notice stays for who hears the page', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(accessibleNavigation: true);

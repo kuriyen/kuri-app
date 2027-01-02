@@ -112,8 +112,15 @@ class _HomeShellState extends State<HomeShell> {
   final _badges = <String, int>{};
   final _notices = <(String, String), Notice>{};
 
-  /// The one of them that is shown, and how it is sent away.
+  /// The one of them that Flutter has, and how it is sent away.
   ((String, String), VoidCallback)? _inFront;
+
+  /// Whether [_inFront] is there to be read. What an app says by itself may be
+  /// before it.
+  bool _seen = false;
+
+  /// Whether [_inFront] goes as soon as it can be sent away.
+  bool _over = false;
 
   /// Runs while the page is in sight and [_inFront] is there to be read.
   Timer? _reads;
@@ -279,14 +286,14 @@ class _HomeShellState extends State<HomeShell> {
   void _notify(KuriApp app, Notice notice) {
     if (!mounted) return;
     final key = (app.id, notice.id);
-    if (_inFront case (final front, final close) when front == key) {
+    if (_inFront?.$1 == key) {
       // What is new of it comes in its place.
       final others = {..._notices}..remove(key);
       _notices
         ..clear()
         ..[key] = notice
         ..addAll(others);
-      return close();
+      return _sendAway();
     }
     _notices[key] = notice;
     _next();
@@ -303,6 +310,10 @@ class _HomeShellState extends State<HomeShell> {
         width: 400,
         // Its time is [_read]'s.
         persist: true,
+        onVisible: () {
+          _seen = true;
+          _over ? _sendAway() : _read();
+        },
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -319,7 +330,7 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
     _inFront = (key, shown.close);
-    _read();
+    _seen = _over = false;
     shown.closed.whenComplete(() {
       // Another may have come in its place.
       if (_notices[key] == notice) _notices.remove(key);
@@ -334,15 +345,18 @@ class _HomeShellState extends State<HomeShell> {
   /// to come to it, and sends it away by hand.
   void _read() {
     _reads?.cancel();
-    if (_inFront == null || !_device.visible.value) return;
+    if (_inFront == null || !_seen || !_device.visible.value) return;
     _reads = Timer(const Duration(seconds: 8), () {
-      if (!MediaQuery.accessibleNavigationOf(context)) _inFront?.$2();
+      if (!MediaQuery.accessibleNavigationOf(context)) _sendAway();
     });
   }
 
+  /// Not before it is seen: Flutter would send away what is before it.
+  void _sendAway() => _seen ? _inFront?.$2() : _over = true;
+
   void _withdraw(bool Function((String, String) key) which) {
     _notices.removeWhere((key, _) => which(key));
-    if (_inFront case (final front, final close) when which(front)) close();
+    if (_inFront case (final front, _) when which(front)) _sendAway();
   }
 
   void _badge(String app, int count) => setState(() => _badges[app] = count);
