@@ -449,6 +449,42 @@ void main() {
     expect(find.text('new'), findsNothing);
   });
 
+  testWidgets('a notice goes by itself, and lets the next be seen', (
+    tester,
+  ) async {
+    final w = _World();
+    await w.show(tester);
+    w.of('chat').shell.host
+      ..notify(const Notice(id: 'a', title: 'first'))
+      ..notify(const Notice(id: 'b', title: 'second'));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsOneWidget);
+    expect(find.text('second'), findsNothing);
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsNothing);
+    expect(find.text('second'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pumpAndSettle();
+    expect(find.text('second'), findsNothing);
+  });
+
+  testWidgets('a notice stays for who hears the page', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final w = _World();
+    await w.show(tester);
+    w.of('chat').shell.host.notify(const Notice(id: 'a', title: 'first'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsOneWidget);
+    w.of('chat').shell.host.withdraw('a');
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsNothing);
+  });
+
   testWidgets('a count stands beside the app\'s name', (tester) async {
     final w = _World();
     await w.show(tester);

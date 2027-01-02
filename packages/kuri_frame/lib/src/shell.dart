@@ -280,6 +280,9 @@ class _HomeShellState extends State<HomeShell> {
         behavior: SnackBarBehavior.floating,
         width: 400,
         duration: const Duration(seconds: 8),
+        // One with something to press would stay, and the next wait behind it.
+        // Only who hears the page needs longer to come to it.
+        persist: MediaQuery.accessibleNavigationOf(context),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
